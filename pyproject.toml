@@ -1,0 +1,26 @@
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[project]
+name = "butdidit"
+version = "0.1.0rc1"
+description = "Offline regression cases for search and exactly-once claims"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+authors = [{name = "Chas Huggins"}]
+license = "MIT"
+license-files = ["LICENSE"]
+classifiers = ["Private :: Do Not Upload"]
+
+[project.scripts]
+butdidit = "butdidit.__main__:main"
+
+[tool.uv.build-backend]
+module-root = ""
+source-include = ["tests/*.py", "examples/*.py", "FORMAT.md", "CONTRIBUTING.md"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

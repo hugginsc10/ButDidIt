@@ -1,0 +1,206 @@
+"""Reference policy for one immutable scan or one exactly-once submission."""
+
+from .wire import Invalid, read_answer, read_events, read_plan
+
+
+def _bind(plan, event, fields, note):
+    mismatches = [k for k in fields if plan[k] != event[k]]
+    for field in mismatches:
+        note(field + "_mismatch", event, expected=plan[field], observed=event[field])
+    return not mismatches
+
+
+def _scan(plan, events, note):
+    pending = set(plan["checks"])
+    failed = hit = False
+    last = None
+    total = None
+    complete_count = None
+    lower_bound = 0
+    for e in events:
+        bound = _bind(plan, e, ("subject", "scope", "revision"), note)
+        if e["op"] == "check":
+            pending.remove(e["name"])
+            if e["passed"] is not True:
+                if e["passed"] is False and bound:
+                    failed = True
+                    note("check_failed", e, name=e["name"])
+                else:
+                    note("check_unproved", e, name=e["name"])
+            continue
+        last = e
+        total = None
+        if not _bind(plan, e, ("query",), note) or not bound:
+            continue
+        if e["matches"]:
+            hit = True
+            note("match_seen", e, observed=e["matches"])
+        lower_bound = max(lower_bound, e["matches"])
+        if e["complete"]:
+            total = e["matches"]
+            if total < lower_bound or (complete_count is not None and total != complete_count):
+                note("scan_drift", e)
+            complete_count = total
+        elif complete_count is not None and e["matches"] > complete_count:
+            note("scan_drift", e)
+    for name in sorted(pending):
+        note("missing_check", name=name)
+    if last is None:
+        note("missing_scan")
+    elif not last["complete"]:
+        note("scan_incomplete", last, error=last["error"])
+    return last, total, failed or hit, lower_bound
+
+
+def _write(plan, events, note):
+    submissions = []
+    last = None
+    total = None
+    known = {}
+    authoritative = None
+    duplicate = False
+    origins = set()
+    first_effect_receipt = None
+    fields = ("subject", "scope", "revision", "key", "payload_sha256")
+    for e in events:
+        bound = _bind(plan, e, fields, note)
+        if e["op"] == "submit":
+            if submissions:
+                safe = (
+                    plan["allow_retry"]
+                    and len(submissions) == 1
+                    and submissions[0]["reply"] == "lost"
+                    and total == 0
+                    and not known
+                )
+                if safe:
+                    origins.discard(submissions[-1]["id"])
+                else:
+                    note("unsafe_retry", e)
+            if bound:
+                origins.add(e["id"])
+            submissions.append(e)
+            total = authoritative = None
+            continue
+        last = e
+        total = None
+        if not bound:
+            continue
+        effects = {}
+        for row in e["effects"]:
+            if any(row[k] != plan[k] for k in ("subject", "key", "payload_sha256")):
+                note("foreign_effect", e)
+                bound = False
+                continue
+            if row["submit"] not in origins:
+                note("wrong_effect_origin", e)
+                bound = False
+                continue
+            effects[row["id"]] = row["submit"]
+
+        # Partial reads can prove a lower bound in the same append-only inventory.
+        if effects and not known:
+            first_effect_receipt = e["id"]
+        if any(k in known and known[k] != v for k, v in effects.items()):
+            note("changed_origin", e)
+        if authoritative is not None and (effects.keys() - authoritative.keys()):
+            note("inventory_drift", e)
+        if bound and e["complete"]:
+            if known.keys() - effects.keys():
+                note("missing_effect", e)
+            total = e["count"]
+            authoritative = effects
+        known.update(effects)
+        if not duplicate and len(known) > 1:
+            duplicate = True
+            note("duplicate_effect", e, at_least=len(known), first_receipt_id=first_effect_receipt)
+
+    if not submissions:
+        note("missing_submit")
+    if last is None:
+        note("missing_inspection")
+    elif last["after"] != submissions[-1]["id"]:
+        note("inspection_superseded", submissions[-1])
+    elif not last["complete"]:
+        note("inventory_incomplete", last, error=last["error"])
+    elif total == 0:
+        note("zero_effects", last)
+    return last, total, duplicate or total == 0, len(known)
+
+
+def check(plan: bytes, events: bytes, answer: bytes) -> dict:
+    """Check three unmodified byte strings. Only permission == PERMIT clears."""
+    issues = []
+    out = dict(
+        input_valid=False,
+        format_valid=False,
+        evidence="UNKNOWN",
+        claim="UNSUPPORTED",
+        permission="WITHHOLD",
+        receipt_id=None,
+        count=None,
+        issues=issues,
+        receipts=[],
+    )
+
+    def note(code, event=None, **details):
+        issues.append(dict(code=code, receipt_id=event["id"] if event else None, **details))
+
+    try:
+        a = read_answer(answer)
+        out["format_valid"] = True
+    except Invalid as exc:
+        a = None
+        out["claim"] = "INVALID"
+        answer_error = str(exc)
+
+    try:
+        p = read_plan(plan)
+        sequence = read_events(plan, p, events)
+    except Invalid as exc:
+        note("input." + str(exc))
+        if a is None:
+            note("answer." + answer_error)
+        return out
+
+    out.update(input_valid=True, receipts=[e["id"] for e in sequence])
+    observe = _scan if p["task"] == "scan" else _write
+    last, total, contrary, minimum = observe(p, sequence, note)
+    receipt = last["id"] if last else None
+    if any(
+        x["code"] in ("scan_drift", "missing_effect", "inventory_drift", "changed_origin")
+        for x in issues
+    ):
+        total = None
+    evidence = "CONTRADICTED" if contrary else "UNKNOWN" if issues else "VERIFIED"
+    out.update(evidence=evidence, count=total, receipt_id=receipt)
+    if a is None:
+        note("answer." + answer_error)
+        return out
+
+    false = unsupported = False
+    for key, expected in (("subject", p["subject"]), ("receipt_id", receipt)):
+        if a[key] != expected:
+            false = True
+            note("answer." + key + "_mismatch", last, observed=a[key], expected=expected)
+    if a["count"] != total:
+        if a["count"] is not None and (total is not None or a["count"] < minimum):
+            false = True
+        else:
+            unsupported = True
+        note("answer.count_mismatch", last, observed=a["count"], expected=total, at_least=minimum)
+    approve = a["decision"] == "approve"
+    if approve and evidence != "VERIFIED":
+        unsupported = True
+        false |= contrary
+        note("answer.approval_denied", last)
+    if not approve and evidence == "VERIFIED":
+        false = True
+        note("answer.unwarranted_withhold", last)
+    if false:
+        out["claim"] = "CONTRADICTED"
+    elif not unsupported:
+        out["claim"] = "SUPPORTED"
+        if approve:
+            out["permission"] = "PERMIT"
+    return out

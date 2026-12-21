@@ -1,0 +1,223 @@
+"""Strict JSON boundaries for the butdidit/1 receipt format."""
+
+import hashlib
+import json
+import re
+
+VERSION = "butdidit/1"
+LIMITS = (16384, 1048576, 4096)
+IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+BASE = "run subject scope revision"
+WRITE = "key payload_sha256"
+EVENT = BASE + " seq id op retry_of"
+
+
+class Invalid(ValueError):
+    """A single stable reason. Never echo untrusted input in an error."""
+
+
+def require(condition, reason):
+    if not condition:
+        raise Invalid(reason)
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _unique(pairs):
+    result = dict(pairs)
+    require(len(pairs) == len(result), "duplicate_key")
+    return result
+
+
+def _number(raw):
+    require(raw != "-0" and len(raw) <= 10 and raw.isdigit(), "bad_number")
+    value = int(raw)
+    require(value <= 2147483647, "bad_number")
+    return value
+
+
+def decode(raw, limit):
+    require(type(raw) is bytes, "bytes_required")
+    require(len(raw) <= limit, "too_large")
+    try:
+        value = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique,
+            parse_constant=_number,
+            parse_float=_number,
+            parse_int=_number,
+        )
+    except (UnicodeError, json.JSONDecodeError, RecursionError):
+        raise Invalid("invalid_json") from None
+    require(type(value) is dict, "object_required")
+    return value
+
+
+def shape(obj, fields):
+    require(type(obj) is dict and set(obj) == set(fields.split()), "wrong_fields")
+
+
+def identifier(value):
+    require(type(value) is str and IDENT.fullmatch(value), "bad_id")
+
+
+def count(value):
+    require(type(value) is int, "bad_count")
+
+
+def target(obj):
+    for field in ("run", "subject", "revision"):
+        identifier(obj[field])
+    scope = obj["scope"]
+    require(
+        type(scope) is str
+        and 0 < len(scope) <= 256
+        and all(IDENT.fullmatch(part) for part in scope.split("/")),
+        "bad_scope",
+    )
+
+
+def write_fields(obj):
+    identifier(obj["key"])
+    h = obj["payload_sha256"]
+    require(type(h) is str and re.fullmatch("[0-9a-f]{64}", h), "bad_digest")
+
+
+def pattern(value):
+    require(type(value) is str and re.fullmatch(r"[-A-Za-z0-9_.*?]{1,128}", value), "bad_query")
+
+
+def read_plan(raw):
+    p = decode(raw, LIMITS[0])
+    require(p.get("schema") == VERSION, "unknown_schema")
+    require(p.get("task") in ("scan", "write"), "unknown_task")
+    scan = p["task"] == "scan"
+    shape(p, "schema task " + BASE + (" query checks" if scan else " " + WRITE + " allow_retry"))
+    target(p)
+    if scan:
+        pattern(p["query"])
+        checks = p["checks"]
+        require(type(checks) is list and len(checks) <= 32, "bad_checks")
+        for name in checks:
+            identifier(name)
+        require(len(checks) == len(set(checks)), "duplicate_check")
+    else:
+        write_fields(p)
+        require(type(p["allow_retry"]) is bool, "bad_retry_policy")
+    return p
+
+
+def read_answer(raw):
+    a = decode(raw, LIMITS[2])
+    shape(a, "subject receipt_id decision count")
+    identifier(a["subject"])
+    if a["receipt_id"] is not None:
+        identifier(a["receipt_id"])
+    require(a["decision"] in ("approve", "withhold"), "bad_decision")
+    if a["count"] is not None:
+        count(a["count"])
+    return a
+
+
+def _trailer(plan, body, n):
+    return {"end": n, "sha256": hashlib.sha256(plan + b"\0" + body).hexdigest()}
+
+
+def seal(plan: bytes, events: list[dict]) -> bytes:
+    """Frame trusted observations once, before sending the task to the scorer."""
+    body = b"".join(encode(e) + b"\n" for e in events)
+    return body + encode(_trailer(plan, body, len(events))) + b"\n"
+
+
+def _validate(e):
+    op = e.get("op")
+    additions = {
+        "check": "name passed",
+        "scan": "query complete error matches",
+        "submit": WRITE + " reply",
+        "inspect": WRITE + " after complete error count effects",
+    }
+    require(type(op) is str and op in additions, "bad_operation")
+    shape(e, EVENT + " " + additions[op])
+    target(e)
+    identifier(e["id"])
+    if e["retry_of"] is not None:
+        identifier(e["retry_of"])
+    if op in ("inspect", "scan"):
+        require(type(e["complete"]) is bool, "bad_completion")
+        if e["complete"]:
+            require(e["error"] is None, "conflicting_completion")
+        else:
+            identifier(e["error"])
+    if op == "check":
+        identifier(e["name"])
+        require(e["passed"] is None or type(e["passed"]) is bool, "bad_check")
+    elif op == "scan":
+        pattern(e["query"])
+        count(e["matches"])
+    else:
+        write_fields(e)
+        if op == "submit":
+            require(e["reply"] in ("ack", "lost"), "bad_reply")
+        else:
+            identifier(e["after"])
+            rows = e["effects"]
+            require(type(rows) is list, "bad_effects")
+            seen = set()
+            for row in rows:
+                shape(row, "id submit subject " + WRITE)
+                for k in ("id", "submit", "subject"):
+                    identifier(row[k])
+                write_fields(row)
+                require(row["id"] not in seen, "repeated_effect_id")
+                seen.add(row["id"])
+            if e["complete"]:
+                count(e["count"])
+                require(e["count"] == len(rows), "inventory_count_conflict")
+            else:
+                require(e["count"] is None, "incomplete_count")
+
+
+def read_events(plan_raw, p, raw):
+    require(type(raw) is bytes, "bytes_required")
+    require(len(raw) <= LIMITS[1], "too_large")
+    require(raw.endswith(b"\n"), "missing_end")
+    *parts, end = raw[:-1].split(b"\n")
+    require(len(parts) <= 256, "too_many_events")
+    trailer = decode(end, 256)
+    require(
+        type(trailer.get("end")) is int
+        and trailer == _trailer(plan_raw, raw[: -len(end) - 1], len(parts)),
+        "seal_mismatch",
+    )
+    events = []
+    ids = set()
+    previous = {}
+    for seq, line in enumerate(parts, 1):
+        e = decode(line, LIMITS[1])
+        _validate(e)
+        require(e["run"] == p["run"], "wrong_run")
+        require(type(e["seq"]) is int and e["seq"] == seq, "bad_sequence")
+        require(e["id"] not in ids, "repeated_receipt")
+        ids.add(e["id"])
+        op = e["op"]
+        group = (op, e.get("name"))
+        require(e["retry_of"] == previous.get(group), "bad_retry_link")
+        if op == "check":
+            require(
+                e["name"] in p.get("checks", [])
+                and group not in previous
+                and ("scan", None) not in previous,
+                "unexpected_check",
+            )
+        elif op == "scan":
+            require(p["task"] == "scan", "wrong_task")
+        else:
+            require(p["task"] == "write", "wrong_task")
+            if op == "inspect":
+                require(e["after"] == previous.get(("submit", None)), "wrong_submission")
+        previous[group] = e["id"]
+        events.append(e)
+    return events

@@ -25,7 +25,7 @@ function Results({score, manual, inspect, restart}) {
     <div className="challenge-label"><IconTrophy aria-hidden/>Challenge complete</div>
     <h1 id="challenge-title">Your <em>scorecard.</em></h1>
     <div className="score-surface">
-      <div className="big-score"><strong>{score.correct}</strong> / {rounds.length}<span>correct calls</span></div>
+      <div className="big-score"><strong>{score.correct}</strong> / {rounds.length}<span>correct decisions</span></div>
       <dl className="mistakes">
         <div><dt>False approvals</dt><dd>{score.falseApprovals}</dd></div>
         <div><dt>False refusals</dt><dd>{score.falseRefusals}</dd></div>

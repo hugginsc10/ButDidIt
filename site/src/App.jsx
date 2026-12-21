@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconBrandGithub, IconCircleCheck, IconMenu, IconPlayerPlay, IconTrophy, IconX } from "@tabler/icons-react";
 import mask from "./assets/mark.webp";
 import waves from "./assets/waves.webp";
@@ -61,7 +61,7 @@ function Hero({watch}) {
 }
 
 export function App() {
-  const [route, setRoute] = useState(() => readPage(window.location.href));
+  const [route, setRoute] = useState(() => readPage(window.location.href, history.state?.butDidItCase));
   const [game, setGame] = useState({index: 0, answers: []});
   const playing = route.section === "challenge";
   const [dialog, setDialog] = useState(null);
@@ -85,11 +85,19 @@ export function App() {
     setRoute({...readPage(url.href), jump});
   };
   const inspect = id => pick(id, true);
+  useLayoutEffect(() => {
+    // A standalone file has one fragment for both sections and cases. Keep
+    // just the public ID on each entry so Back restores that entry's receipt.
+    if (window.location.protocol === "file:" && history.state?.butDidItCase !== route.id) {
+      history.replaceState({...history.state, butDidItCase: route.id}, "");
+    }
+  }, [route]);
   useEffect(() => {
     const restore = () => {
       setDialog(null);
       const href = window.location.href;
-      setRoute(current => readPage(href, current.id));
+      const saved = history.state?.butDidItCase;
+      setRoute(current => readPage(href, saved === undefined ? current.id : saved));
     };
     window.addEventListener("popstate", restore);
     window.addEventListener("hashchange", restore);

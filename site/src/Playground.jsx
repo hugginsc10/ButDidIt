@@ -97,13 +97,16 @@ function Replay({item, pick, manual, how}) {
         <button type="button" onClick={() => step(1)} className="icon-button" aria-label="Next case"><IconArrowRight size={20} aria-hidden/></button>
       </div>
     </div>
-    <div className="case-split" aria-live="polite" aria-atomic="true">
+    <div className="case-split">
       <div className="story">
-        <span className="index">{item.group} &nbsp; {String(index + 1).padStart(2, "0")} / {String(options.length).padStart(2, "0")}</span>
-        <h3>{item.title}</h3>
-        <p>{item.detail}</p>
-        {item.packet.naive !== item.score.permission &&
-          <p className="weak-note">The weak checker accepts the last count or acknowledgment without checking the full record.</p>}
+        <div aria-live="polite" aria-atomic="true">
+          <span className="index">{item.group} &nbsp; {String(index + 1).padStart(2, "0")} / {String(options.length).padStart(2, "0")}</span>
+          <h3>{item.title}</h3>
+          <p>{item.detail}</p>
+          {item.packet.naive !== item.score.permission &&
+            <p className="weak-note">The weak checker accepts the last count or acknowledgment without checking the full record.</p>}
+          <span className="sr-only">Evidence {item.score.evidence}. Decision {item.score.permission}.</span>
+        </div>
         <CopyButton key={item.id} label="Copy case link" caption="Copy case link"
           text={caseLink(item.id)} manual={manual}/>
       </div>

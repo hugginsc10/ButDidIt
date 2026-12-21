@@ -78,6 +78,7 @@
 .mistakes dd {font:590 23px var(--mono)}
 .share-actions {margin:22px auto 8px;justify-content:center;flex-wrap:wrap;gap:12px}
 .share-actions .copy-action {background:var(--lime);border-color:var(--lime);color:var(--ink);min-width:148px}
+.share-actions .copy-action:focus-visible {outline-color:var(--white)}
 .download-status {color:var(--muted);font-size:15px;min-height:24px}
 .review-head {margin-top:24px;justify-content:space-between}
 .review-head h2 {font-size:24px;letter-spacing:-.03em}

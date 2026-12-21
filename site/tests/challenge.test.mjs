@@ -82,6 +82,17 @@ test("questions are backed by ten distinct recorded approvals with five permits 
   assert.doesNotMatch(describeRound(library["retry-revision"]).context, /^All events match/);
 });
 
+test("players see whether the plan authorizes a retry before they decide", () => {
+  const allowed = library["authorized-retry"];
+  const forbidden = {...allowed, plan: {...allowed.plan, allow_retry: false}};
+  const yes = describeRound(allowed);
+  const no = describeRound(forbidden);
+  assert.match(yes.rule, /plan allows one retry after a lost reply and a settled zero/);
+  assert.match(no.rule, /plan forbids retries/);
+  assert.deepEqual(yes.lines, no.lines);
+  assert.doesNotMatch(yes.rule + no.rule, /PERMIT|WITHHOLD|VERIFIED|UNKNOWN/);
+});
+
 test("every possible score and both kinds of miss agree with the recorded verdicts", () => {
   for (let i = 0; i < 2 ** rounds.length; i++) {
     const choices = rounds.map((_, j) => i & (1 << j) ? "PERMIT" : "WITHHOLD");

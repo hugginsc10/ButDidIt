@@ -38,7 +38,10 @@ export function describeRound(item) {
     rule: scan
       ? (plan.checks.length ? "Syntax must pass. " : "")
         + "Search all of " + plan.scope + "/ at the fixed revision and cite the final scan."
-      : "Require one settled row for the same key and payload. A retry needs a confirmed zero first.",
+      : "Require one settled row. "
+        + (plan.allow_retry
+          ? "The plan allows one retry after a lost reply and a settled zero."
+          : "The plan forbids retries."),
     context: scan
       ? (aligned ? "All events match the planned revision." : "The revision could not be confirmed for every event.")
       : (aligned ? "All events match the planned key and payload." : "The key or payload could not be confirmed for every event."),

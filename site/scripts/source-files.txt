@@ -26,6 +26,7 @@ tests/test_cases.py
 tests/test_checker.py
 tests/test_cli.py
 tests/test_git_scan.py
+tests/test_review_edges.py
 tests/test_sqlite_write.py
 tests/test_two_zeros.py
 two_zeros.py

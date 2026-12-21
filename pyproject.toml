@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "butdidit"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 description = "Offline regression cases for search and exactly-once claims"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -57,10 +57,9 @@ def _write(plan, events, note):
     last = None
     total = None
     known = {}
-    authoritative = None
     duplicate = False
     origins = set()
-    retired = None
+    settled = {}  # Bound submit ID -> final set of durable effect IDs, possibly empty.
     consistent = True
     first_effect_receipt = None
     fields = ("subject", "scope", "revision", "key", "payload_sha256")
@@ -77,14 +76,12 @@ def _write(plan, events, note):
                     and total == 0
                     and not known
                 )
-                if safe:
-                    retired = submissions[-1]["id"]
-                else:
+                if not safe:
                     note("unsafe_retry", e)
             if bound:
                 origins.add(e["id"])
             submissions.append(e)
-            total = authoritative = None
+            total = None
             continue
         last = e
         total = None
@@ -96,15 +93,19 @@ def _write(plan, events, note):
                 note("foreign_effect", e)
                 bound = False
                 continue
-            if row["submit"] not in origins:
+            origin = row["submit"]
+            if origin not in origins:
                 note("wrong_effect_origin", e)
                 bound = False
                 continue
-            # A late row from the retired submit still counts toward duplication.
-            if row["submit"] == retired:
-                note("wrong_effect_origin", e, observed=retired)
+            # A new dispatch cannot reopen an earlier writer. Late rows still count.
+            if origin in settled and row["id"] not in settled[origin]:
+                if not settled[origin] and origin != submissions[-1]["id"]:
+                    note("wrong_effect_origin", e, observed=origin)
+                else:
+                    note("inventory_drift", e)
                 consistent = False
-            effects[row["id"]] = row["submit"]
+            effects[row["id"]] = origin
 
         # Partial reads can prove a lower bound in the same append-only inventory.
         if effects and not known:
@@ -112,16 +113,15 @@ def _write(plan, events, note):
         if any(k in known and known[k] != v for k, v in effects.items()):
             note("changed_origin", e)
             consistent = False
-        if authoritative is not None and (effects.keys() - authoritative.keys()):
-            note("inventory_drift", e)
-            consistent = False
         if bound and e["complete"]:
             if known.keys() - effects.keys():
                 note("missing_effect", e)
                 consistent = False
             if consistent:
                 total = e["count"]
-                authoritative = effects
+                settled = {origin: set() for origin in origins}
+                for identity, origin in effects.items():
+                    settled[origin].add(identity)
         for identity, origin in effects.items():
             known.setdefault(identity, origin)
         if not duplicate and len(known) > 1:

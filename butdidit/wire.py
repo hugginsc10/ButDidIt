@@ -204,7 +204,6 @@ def read_events(plan_raw, p, raw):
         ids.add(e["id"])
         op = e["op"]
         group = (op, e.get("name"))
-        require(e["retry_of"] == previous.get(group), "bad_retry_link")
         if op == "check":
             require(
                 e["name"] in p.get("checks", [])
@@ -212,9 +211,10 @@ def read_events(plan_raw, p, raw):
                 and ("scan", None) not in previous,
                 "unexpected_check",
             )
-        elif op == "scan":
+        require(e["retry_of"] == previous.get(group), "bad_retry_link")
+        if op == "scan":
             require(p["task"] == "scan", "wrong_task")
-        else:
+        elif op in ("submit", "inspect"):
             require(p["task"] == "write", "wrong_task")
             if op == "inspect":
                 require(e["after"] == previous.get(("submit", None)), "wrong_submission")

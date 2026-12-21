@@ -22,6 +22,15 @@ def machine(*args):
 
 
 class CommandTests(unittest.TestCase):
+    def test_export_help_points_to_case_index(self):
+        buf = io.StringIO()
+        with redirect_stdout(buf), self.assertRaises(SystemExit) as exit_info:
+            main(["export", "--help"])
+        self.assertEqual(exit_info.exception.code, 0)
+        self.assertIn("--case ID", buf.getvalue())
+        self.assertIn("README", buf.getvalue())
+        self.assertNotIn(CASE_IDS[0], buf.getvalue())
+
     def test_demo_is_scripted(self):
         status, doc = machine("demo")
         self.assertEqual(status, 0)

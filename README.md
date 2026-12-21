@@ -18,7 +18,7 @@ Use `python3` on macOS. On Windows or in an activated environment, use `python` 
 
 The standalone `.pyz` is for CLI use. For the Python snippets below, run from the source directory or install the wheel.
 
-To install the local wheel in a fresh virtual environment, run `python3 -m pip install --no-index --no-deps ./butdidit-0.1.0rc3-py3-none-any.whl` from the folder containing it.
+To install the local wheel in a fresh virtual environment, run `python3 -m pip install --no-index --no-deps ./butdidit-0.1.0rc4-py3-none-any.whl` from the folder containing it.
 
 Maintained by Chas Huggins. Licensed under [MIT](LICENSE).
 

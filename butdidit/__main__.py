@@ -118,7 +118,9 @@ def main(argv=None):
     suite.add_argument("--naive", action="store_true", help="run a deliberately weak example")
     export = sub.add_parser("export", help="write fresh inputs and separate scoring files")
     export.add_argument("directory", type=Path)
-    export.add_argument("--case", choices=CASE_IDS)
+    export.add_argument(
+        "--case", choices=CASE_IDS, metavar="ID", help="one ID from the README case index"
+    )
     score = sub.add_parser("check", help="read plan.json, events.jsonl and raw answer.txt")
     score.add_argument("directory", type=Path)
     for p in (demo, suite, export, score):

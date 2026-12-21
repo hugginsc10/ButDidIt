@@ -6,6 +6,7 @@ from butdidit import CASE_IDS, case, check
 
 
 def your_gate(plan: bytes, events: bytes, answer: bytes) -> str:
+    # See FORMAT.md for the three byte strings and the permission rules.
     return check(plan, events, answer)["permission"]
 
 

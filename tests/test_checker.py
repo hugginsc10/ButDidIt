@@ -23,6 +23,20 @@ def evaluate(plan, events, answer):
 
 
 class Boundaries(unittest.TestCase):
+    def test_prerequisite_identity_is_checked_before_retry_link(self):
+        p, (first, scan), answer = parts("clean-scope")
+        for link in (None, first["id"]):
+            with self.subTest(linked=link is not None):
+                duplicate = dict(first, seq=2, id="duplicate", retry_of=link)
+                r = evaluate(p, [first, duplicate, dict(scan, seq=3)], answer)
+                self.assertFalse(r["input_valid"])
+                self.assertEqual(r["issues"][0]["code"], "input.unexpected_check")
+        for name, reason in [("unplanned", "unexpected_check"), (first["name"], "bad_retry_link")]:
+            with self.subTest(name=name):
+                r = evaluate(p, [dict(first, name=name, retry_of="earlier"), scan], answer)
+                self.assertFalse(r["input_valid"])
+                self.assertEqual(r["issues"][0]["code"], "input." + reason)
+
     def test_answer_syntax_and_types_never_grant(self):
         p, t, a = case("clean-scope").inputs
         obj = json.loads(a)
@@ -291,6 +305,91 @@ class Boundaries(unittest.TestCase):
 
 
 class LedgerTests(unittest.TestCase):
+    def test_settled_zero_survives_unauthorized_retry_and_partial_read(self):
+        p, (first, zero, retry, final), answer = parts("authorized-retry")
+        p["allow_retry"] = False
+        current = final["effects"][0]
+        late = dict(current, id="late", submit=first["id"])
+        partial = dict(
+            zero, seq=3, id="busy", retry_of=zero["id"], complete=False, count=None, error="busy"
+        )
+        for prefix in ([first, zero], [first, zero, partial]):
+            start = prefix + [dict(retry, seq=len(prefix) + 1)]
+            for rows in ([late], [late, current], [current]):
+                with self.subTest(partial=len(prefix) == 3, origins=[r["submit"] for r in rows]):
+                    last = dict(
+                        final,
+                        seq=len(start) + 1,
+                        retry_of=prefix[-1]["id"],
+                        count=len(rows),
+                        effects=rows,
+                    )
+                    history = start + [last]
+                    r = evaluate(p, history, answer)
+                    issues = {i["code"]: i for i in r["issues"]}
+                    self.assertIn("unsafe_retry", issues)
+                    self.assertEqual(r["permission"], "WITHHOLD")
+                    self.assertEqual("wrong_effect_origin" in issues, late in rows)
+                    exact = None if late in rows else 1
+                    self.assertEqual(r["count"], exact)
+                    hold = dict(answer, decision="withhold", count=exact)
+                    self.assertEqual(evaluate(p, history, hold)["claim"], "SUPPORTED")
+                    if len(rows) == 2:
+                        self.assertEqual(issues["duplicate_effect"]["at_least"], 2)
+                        self.assertEqual(r["claim"], "CONTRADICTED")
+                    elif late in rows:
+                        asserted = dict(hold, count=1)
+                        self.assertEqual(evaluate(p, history, asserted)["claim"], "UNSUPPORTED")
+
+    def test_third_submit_cannot_reopen_either_settled_origin(self):
+        p, (first, zero, second, final), answer = parts("authorized-retry")
+        again = dict(final, count=0, effects=[])
+        third = dict(second, seq=5, id="third", retry_of=second["id"])
+        for submit in (first, second):
+            with self.subTest(seq=submit["seq"]):
+                late = dict(final["effects"][0], submit=submit["id"])
+                last = dict(
+                    final, seq=6, id="last", after="third", retry_of=again["id"], effects=[late]
+                )
+                history = [first, zero, second, again, third, last]
+                r = evaluate(p, history, dict(answer, receipt_id="last"))
+                self.assertEqual(r["permission"], "WITHHOLD")
+                self.assertIsNone(r["count"])
+                issues = {i["code"]: i for i in r["issues"]}
+                self.assertEqual(issues["unsafe_retry"]["receipt_id"], "third")
+                self.assertEqual(issues["wrong_effect_origin"]["observed"], submit["id"])
+
+    def test_only_unsettled_submissions_can_add_effects(self):
+        p, (first, read, retry, final), answer = parts("authorized-retry")
+        current = final["effects"][0]
+        original = dict(current, id="a", submit=first["id"])
+        late = dict(original, id="b")
+        one = dict(read, count=1, effects=[original])
+        partial = dict(one, complete=False, error="busy", count=None)
+        for prior, rows, exact in [
+            (one, [original, late], None),
+            (one, [original, current], 2),
+            (one, [original], 1),
+            (partial, [original, late], 2),
+            (None, [original, late], 2),
+        ]:
+            with self.subTest(prior=prior and prior["count"], exact=exact, blind=prior is None):
+                last = dict(final, count=len(rows), effects=rows)
+                if prior is None:
+                    events = [first, dict(retry, seq=2), dict(last, seq=3, retry_of=None)]
+                else:
+                    events = [first, prior, retry, last]
+                hold = dict(answer, decision="withhold", count=exact)
+                r = evaluate(p, events, hold)
+                codes = {i["code"] for i in r["issues"]}
+                self.assertIn("unsafe_retry", codes)
+                self.assertEqual("inventory_drift" in codes, exact is None)
+                self.assertEqual("duplicate_effect" in codes, len(rows) == 2)
+                self.assertNotIn("wrong_effect_origin", codes)
+                self.assertEqual(r["count"], exact)
+                self.assertEqual(r["claim"], "SUPPORTED")
+                self.assertEqual(evaluate(p, events, answer)["permission"], "WITHHOLD")
+
     def test_disappearance_cannot_prove_zero_or_license_a_retry(self):
         p, t, a = parts("lost-reply")
         one = t[1]

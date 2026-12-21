@@ -22,7 +22,7 @@ Every plan has `schema` (exactly `"butdidit/1"`), `run` (id), `task` (`"scan"` o
 
 ## events.jsonl · up to 1,048,576 bytes
 
-Emit 0–256 executed events and one closing record, each on a single line ending in LF or CRLF. A final line ending is required. Do not represent rejected requests as executions. A failed **executed** measurement still receives a receipt and supersedes the previous measurement.
+Emit 0–256 executed events and one closing record, each on a single line ending in LF or CRLF. A final line ending is required. The closing JSON record is limited to 256 bytes, excluding the final LF and counting the CR if present. The whole-stream limit includes every byte. Do not represent rejected requests as executions. A failed **executed** measurement still receives a receipt and supersedes the previous measurement.
 
 Each event has `seq` (consecutive integer from 1), `id` (unique receipt for this execution), `op`, `retry_of`, `run`, `subject`, `scope` and `revision`. Capture effective values at dispatch and measurement. `retry_of` is null on first execution of each operation, then the immediately preceding receipt of the same operation. Each named check occurs at most once and has a null link.
 

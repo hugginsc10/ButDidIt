@@ -40,7 +40,9 @@ class _Recorder:
             **result,
         )
         self.events.append(event)
-        self.prior[op] = event["id"]
+        # Each named prerequisite runs once and never starts a retry chain.
+        if op != "check":
+            self.prior[op] = event["id"]
         return event["id"]
 
 

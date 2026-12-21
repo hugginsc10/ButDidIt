@@ -94,6 +94,10 @@ class LauncherTests(unittest.TestCase):
                     timeout=30,
                 )
 
+            help_text = launch("--help")
+            self.assertEqual(help_text.returncode, 0, help_text.stderr)
+            self.assertIn("suite", help_text.stdout)
+            self.assertNotIn("-m butdidit", help_text.stdout)
             demo = launch("demo")
             self.assertEqual(demo.returncode, 0, demo.stderr)
             hint = demo.stdout.strip().splitlines()[-1]

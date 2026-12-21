@@ -1,4 +1,4 @@
-"""Run with python -m butdidit. No network, shells or model calls."""
+"""Check tool evidence and run offline regression cases."""
 
 import argparse
 import json

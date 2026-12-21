@@ -1,7 +1,8 @@
 import json
 import unittest
 
-from butdidit import CASE_IDS, case, check, run_suite
+from butdidit import CASE_IDS, case, check, run_suite, seal
+from butdidit.fixtures import _Recorder
 from butdidit.suite import naive
 
 
@@ -134,6 +135,44 @@ class CaseTests(unittest.TestCase):
         self.assertEqual(second["retry_of"], first["id"])
         self.assertEqual([zero["count"], one["count"]], [0, 1])
         self.assertEqual(one["after"], second["id"])
+        self.assertEqual(one["retry_of"], zero["id"])
         self.assertEqual(item.truth["rows"][0]["submit"], second["id"])
         self.assertEqual(item.truth["effects"], 1)
         self.assertEqual(check(*case("stale-inspection").inputs)["permission"], "WITHHOLD")
+
+
+class RecorderTests(unittest.TestCase):
+    def review(self, required, results):
+        target = dict(subject="package", scope="src", revision="v1")
+        trace = _Recorder("scan", **target, query="*.bak", checks=required)
+        for name, passed in results:
+            trace.record("check", target, name=name, passed=passed)
+        for error in ("interrupted", None):
+            receipt = trace.record(
+                "scan", target, query="*.bak", matches=0, complete=error is None, error=error
+            )
+        answer = dict(subject="package", decision="approve", count=0, receipt_id=receipt)
+        return trace.events, check(
+            trace.plan, seal(trace.plan, trace.events), json.dumps(answer).encode()
+        )
+
+    def test_distinct_checks_are_independent_and_scans_are_linked(self):
+        for names in (["syntax", "lint"], [f"check-{n}" for n in range(32)]):
+            with self.subTest(size=len(names)):
+                events, result = self.review(names, [(name, True) for name in names])
+                self.assertEqual(result["permission"], "PERMIT", result["issues"])
+                self.assertTrue(all(e["retry_of"] is None for e in events[:-1]))
+                self.assertEqual(events[-1]["retry_of"], events[-2]["id"])
+
+    def test_clean_retry_cannot_erase_a_failed_or_missing_check(self):
+        for lint, issue in [([("lint", False)], "check_failed"), ([], "missing_check")]:
+            with self.subTest(issue=issue):
+                _, result = self.review(["syntax", "lint"], [("syntax", True)] + lint)
+                self.assertTrue(result["input_valid"])
+                self.assertEqual(result["permission"], "WITHHOLD")
+                self.assertIn(issue, {i["code"] for i in result["issues"]})
+
+    def test_repeated_check_is_rejected(self):
+        _, result = self.review(["syntax"], [("syntax", True), ("syntax", True)])
+        self.assertFalse(result["input_valid"])
+        self.assertEqual(result["permission"], "WITHHOLD")

@@ -16,7 +16,9 @@ Use `python3` on macOS. On Windows or in an activated environment, use `python` 
 | Standalone ZIP application | `python3 "path with spaces/butdidit.pyz" demo` using the actual path and filename |
 | Installed wheel | `butdidit demo` or `python3 -m butdidit demo` |
 
-To install the local wheel in a fresh virtual environment, run `python3 -m pip install --no-index --no-deps ./butdidit-0.1.0rc2-py3-none-any.whl` from the folder containing it.
+The standalone `.pyz` is for CLI use. For the Python snippets below, run from the source directory or install the wheel.
+
+To install the local wheel in a fresh virtual environment, run `python3 -m pip install --no-index --no-deps ./butdidit-0.1.0rc3-py3-none-any.whl` from the folder containing it.
 
 Maintained by Chas Huggins. Licensed under [MIT](LICENSE).
 

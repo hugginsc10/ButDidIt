@@ -48,6 +48,7 @@ jobs:
           python -m examples.sqlite_write lost-reply --export "$RUNNER_TEMP/write-receipt"
           python -m butdidit check "$RUNNER_TEMP/write-receipt" --json
           python -m examples.sqlite_write retry
+          python -m examples.check_caller
 
   site:
     name: Website and downloadable source
@@ -78,9 +79,12 @@ jobs:
           npm run build
           npm test
           npm run offline
+          npm run build:indexable
       - name: Compare the ZIP with this checkout and replay all downloads
         run: |
           cmp ../dist/butdidit.pyz dist/client/files/butdidit.pyz
           cmp ../dist/ButDidIt-source.zip dist/client/files/ButDidIt-source.zip
           python -IBS scripts/verify.py --offline ButDidIt.html
+          cmp dist/client/social.png dist/indexable/social.png
+          python -IBS scripts/verify.py --root dist/indexable
           test -z "$(git status --porcelain)"

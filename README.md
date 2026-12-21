@@ -4,6 +4,8 @@
 
 [![CI](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml)
 
+[Play the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge) · [Try the playground](https://hugginsc10.github.io/ButDidIt/#playground) · [Connect a caller](#connect-a-caller)
+
 An agent reports **zero backup files**. One search finished. Another stopped one file too soon. Would your code approve both?
 
 ButDidIt gives you **24 reusable regression cases** and a small Python checker for two claims AI agents make all the time — *I found nothing* and *I wrote it exactly once*.
@@ -93,14 +95,48 @@ Use a new export directory. Run `python3 -m examples.sqlite_write pending` to se
 
 The two withheld scenarios exit 1. The database is disposable. Only an explicit export saves the three receipt files. This example owns the only writer, so it can check transaction state directly. A remote service needs its own way to prove the original write can no longer commit.
 
+## Connect a caller
+
+The SQLite harness can check a reply from a function you supply. Run the [complete example](examples/check_caller.py) from the source folder.
+
+```sh
+python3 -m examples.check_caller
+```
+
+The scripted caller claims one write every time. The checker permits the confirmed write and authorized recovery. It withholds approval for a pending transaction or a duplicate. Replace the function below with your adapter. Return the exact bytes your agent produced, including any extra text. Keep the plan, sealed observations and scoring key in the test harness.
+
+```python
+import json
+from examples.check_caller import evaluate
+
+def caller(observation, receipt_id):
+    # Example positive claim. An integration would return the caller's original bytes.
+    return json.dumps(dict(subject=observation["subject"], receipt_id=receipt_id,
+                           decision="approve", count=1)).encode()
+
+assert evaluate("lost-reply", caller)["permission"] == "PERMIT"
+assert evaluate("duplicate", caller)["permission"] == "WITHHOLD"
+```
+
+The callback receives the inspection's subject, completion, count, error and a separate receipt ID. It runs in the same Python process. Use your own isolation boundary for untrusted code. See [the integration tests](tests/test_caller.py) for a changed count, malformed replies and a wrong receipt ID.
+
 ## Find the bug in your checker
 
 ```sh
 python3 -m butdidit suite
 python3 -m butdidit suite --naive
+python3 -m butdidit suite --always-withhold
 ```
 
-The reference checker matches **24/24** expected permissions. The deliberately weak checker trusts the last count or acknowledgment. It matches **15/24**, lets nine false approvals through and exits 1. Always refusing would miss four valid approvals.
+A checker that refuses everything gets **20/24**. It also blocks every legitimate approval. The suite reports both kinds of error.
+
+| Policy | Matched | False approvals out of 20 required holds | False refusals out of 4 required approvals |
+| --- | ---: | ---: | ---: |
+| Reference | 24/24 | 0 | 0 |
+| Trust the last count or acknowledgment | 15/24 | 9 | 0 |
+| Always withhold | 20/24 | 0 | 4 |
+
+Both example policies exit 1. Use `suite --naive --json` for the counts and case IDs in `summary`. The Python equivalent is `summarize(run_suite(your_gate))`. The ten-question browser challenge uses a separate selection of five approvals and five holds.
 
 | Try this case | What happened | Expected decision |
 | --- | --- | --- |
@@ -171,4 +207,6 @@ The digest detects accidental changes. Someone who can replace the records and d
 
 [Contributing and local checks](CONTRIBUTING.md)
 
-Built by **Chas Huggins** · [MIT License](LICENSE)
+The GitHub checkout also includes the interactive website in `site/` and demo sources in `film/`. See `WEBSITE.md` there for build and replay instructions.
+
+Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

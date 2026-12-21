@@ -18,7 +18,7 @@ export function Download({path, children, className = "text-link", icon = true})
   </a>;
 }
 
-export function CopyButton({text, label, manual}) {
+export function CopyButton({text, label, manual, caption}) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -36,9 +36,11 @@ export function CopyButton({text, label, manual}) {
     }
   };
   const Icon = copied ? IconCopyCheck : IconCopy;
-  return <button type="button" className="icon-button copy" aria-label={label} title={label} onClick={copy}>
+  return <button type="button" className={caption ? "copy-action" : "icon-button copy"}
+    aria-label={label} title={label} onClick={copy}>
     <Icon aria-hidden stroke={1.7}/>
-    <span role="status" className={copied ? "copied" : "sr-only"}>{copied ? "Copied" : ""}</span>
+    {caption ? <span role="status">{copied ? "Copied!" : caption}</span>
+      : <span role="status" className={copied ? "copied" : "sr-only"}>{copied ? "Copied" : ""}</span>}
   </button>;
 }
 

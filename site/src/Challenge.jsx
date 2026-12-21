@@ -1,0 +1,141 @@
+import {useRef, useState} from "react";
+import {IconArrowRight, IconCheck, IconCircleCheck, IconDownload, IconRefresh,
+  IconShieldPause, IconTrophy, IconX} from "@tabler/icons-react";
+import {CopyButton} from "./Controls.jsx";
+import {rounds, describeRound, explanation, scoreChoices, shareText} from "./challenge.js";
+import {saveScorecard} from "./scorecard.js";
+import waves from "./assets/waves.webp";
+import mask from "./assets/mark.webp";
+
+const pad = n => String(n).padStart(2, "0");
+const decision = action => action === "PERMIT" ? "Approve" : "Withhold";
+
+function Results({score, manual, inspect, restart}) {
+  const [status, setStatus] = useState("");
+  const download = async () => {
+    setStatus("Preparing scorecard…");
+    try {
+      await saveScorecard(score, rounds.length);
+      setStatus("Scorecard ready.");
+    } catch {
+      setStatus("Image unavailable. Use Copy score to share your result.");
+    }
+  };
+  return <>
+    <div className="challenge-label"><IconTrophy aria-hidden/>Challenge complete</div>
+    <h1 id="challenge-title">Your <em>scorecard.</em></h1>
+    <div className="score-surface">
+      <div className="big-score"><strong>{score.correct}</strong> / {rounds.length}<span>correct calls</span></div>
+      <dl className="mistakes">
+        <div><dt>False approvals</dt><dd>{score.falseApprovals}</dd></div>
+        <div><dt>False refusals</dt><dd>{score.falseRefusals}</dd></div>
+      </dl>
+    </div>
+    <div className="share-actions">
+      <CopyButton caption="Copy score" label="Copy score and challenge link"
+        text={shareText(score)} manual={manual}/>
+      <button type="button" onClick={download}><IconDownload aria-hidden/>Save scorecard</button>
+      <button type="button" onClick={restart}><IconRefresh aria-hidden/>Play again</button>
+    </div>
+    <div className="download-status" role="status">{status}</div>
+    <div className="review-head"><h2>Review your calls</h2><span>Open a receipt to see the evidence.</span></div>
+    <ol className="round-review">
+      {score.rows.map(({correct, choice, expected}, i) =>
+        <li key={rounds[i].id}><button type="button" onClick={() => inspect(rounds[i].id)}>
+          <span className={correct ? "yes" : "danger"}>
+            {correct ? <IconCheck aria-hidden/> : <IconX aria-hidden/>}
+            <span className="sr-only">{correct ? "Correct" : "Incorrect"}</span>
+          </span>
+          <span>{rounds[i].title}</span>
+          <span>{correct ? decision(expected) :
+            (choice === "PERMIT" ? "False approval" : "False refusal")}</span>
+          <IconArrowRight aria-hidden size={18}/>
+        </button></li>)}
+    </ol>
+    <p className="try-next">Ready to test your own checker? <a href="#docs" className="inline-link">Run the 24 cases offline</a></p>
+  </>;
+}
+
+export function Challenge({game, setGame, manual, inspect}) {
+  const {index, answers} = game;
+  const score = scoreChoices(answers);
+  const item = rounds[index];
+  const facts = item && describeRound(item);
+  const result = score.rows[index];
+  const panel = useRef(null);
+  const feedback = useRef(null);
+  const focus = ref => requestAnimationFrame(() => {
+    ref.current?.focus({preventScroll: true});
+    ref.current?.scrollIntoView({block: ref === panel ? "start" : "nearest"});
+  });
+  const choose = choice => {
+    setGame(current => current.index === index && current.answers.length === index
+      ? {...current, answers: [...current.answers, choice]} : current);
+    focus(feedback);
+  };
+  const advance = () => {
+    setGame({index: index + 1, answers});
+    focus(panel);
+  };
+  const restart = () => {
+    setGame({index: 0, answers: []});
+    focus(panel);
+  };
+  return <section id="challenge" className="challenge" aria-labelledby="challenge-title"
+    ref={panel} tabIndex={-1}>
+    <img className="game-waves" src={waves} alt=""/>
+    <div className="game-column">
+      {item ? <>
+        <div className="game-progress">
+          <span className="challenge-label">Case {pad(index + 1)} / {rounds.length}</span>
+          <ol aria-label="Progress">{rounds.map((_, i) => {
+            const state = score.rows[i] ? (score.rows[i].correct ? "correct" : "missed")
+              : i === index ? "current" : "upcoming";
+            return <li key={i} className={state}><span className="sr-only">Case {i+1} {state}</span></li>;
+          })}</ol>
+          <span>{score.correct} correct</span>
+        </div>
+        <h1 id="challenge-title">Would you <em>approve it?</em></h1>
+        <p className="game-intro">Approve only if the tool records back up the agent’s exact claim.</p>
+        <article className="decision-board">
+          <div className="agent-claim">
+            <img src={mask} width="54" height="36" alt=""/>
+            <div><span>Agent claim</span><h2>“{facts.claim}”</h2></div>
+          </div>
+          <p className="rule">{facts.rule}</p>
+          <ol className="event-ledger" aria-label="Recorded events">
+            {facts.lines.map(([name, value], i) => <li key={i}>
+              <span>{pad(i + 1)}</span><strong>{name}</strong><span>{value}</span>
+            </li>)}
+          </ol>
+          <p className="record-context">{facts.context}</p>
+          <div className="citation">Agent’s evidence <strong>{facts.citation}</strong></div>
+          {result ? <div className="reveal" tabIndex={-1} ref={feedback} role="group"
+            aria-labelledby="decision-heading" aria-describedby="decision-reason">
+            <h3 id="decision-heading" className={result.correct ? "yes" : "danger"}>
+              {result.correct ? <IconCircleCheck aria-hidden/> : <IconX aria-hidden/>}
+              {result.correct ? "Correct" : result.choice === "PERMIT" ? "False approval" : "False refusal"}
+              <span>· {decision(result.expected)} {result.expected === "PERMIT" ? "the claim" : "approval"}</span>
+            </h3>
+            <p id="decision-reason">{explanation(item)}</p>
+            <div className="game-next">
+              <button className="primary" type="button" onClick={advance}>
+                {index + 1 === rounds.length ? "See my score" : "Next case"}<IconArrowRight aria-hidden/>
+              </button>
+              <button type="button" className="text-link" onClick={() => inspect(item.id)}>Inspect receipt</button>
+            </div>
+          </div> : <div className="verdict-buttons">
+            <button className="primary" type="button" onClick={() => choose("PERMIT")}>
+              <IconCheck aria-hidden/>Approve
+            </button>
+            <button className="secondary" type="button" onClick={() => choose("WITHHOLD")}>
+              <IconShieldPause aria-hidden/>Withhold
+            </button>
+          </div>}
+        </article>
+      </> : <Results score={score} manual={manual} inspect={inspect} restart={restart}/>}
+      <p className="game-end">Synthetic cases · Recorded Python decisions · No uploads</p>
+      <a className="text-link exit-link" href="#home">Back to ButDidIt?</a>
+    </div>
+  </section>;
+}

@@ -70,6 +70,35 @@ def run_suite(checker) -> list[dict]:
     return rows
 
 
+def summarize(rows):
+    """Count each direction of error in run_suite output without rerunning the tool."""
+    approvals, refusals = [], []
+    permits = holds = 0
+    for row in rows:
+        expected, actual = row["expected"], row["actual"]
+        if expected not in ("PERMIT", "WITHHOLD") or actual not in ("PERMIT", "WITHHOLD"):
+            raise ValueError("expected and actual must be PERMIT or WITHHOLD")
+        if expected == "PERMIT":
+            permits += 1
+            if actual != expected:
+                refusals.append(row["id"])
+        else:
+            holds += 1
+            if actual != expected:
+                approvals.append(row["id"])
+    return dict(
+        total=permits + holds, matches=permits + holds - len(approvals) - len(refusals),
+        required_permits=permits, required_withholds=holds,
+        false_approvals=len(approvals), false_approval_ids=approvals,
+        false_refusals=len(refusals), false_refusal_ids=refusals,
+    )
+
+
+def always_withhold(plan, events, answer):
+    """Baseline showing how many legitimate recoveries a blanket refusal blocks."""
+    return "WITHHOLD"
+
+
 def naive(plan, events, answer):
     """Deliberately unsafe teaching example. Trust the last number or ACK."""
     try:

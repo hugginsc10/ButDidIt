@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from . import CASE_IDS, __version__, case, check, run_suite
-from .suite import naive
+from .suite import always_withhold, naive, summarize
 from .wire import LIMITS, encode
 
 FILES = ("plan.json", "events.jsonl", "answer.txt")
@@ -115,7 +115,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command")
     demo = sub.add_parser("demo", help="show scripted failure and recovery examples")
     suite = sub.add_parser("suite", help="compare all permission decisions with the case key")
-    suite.add_argument("--naive", action="store_true", help="run a deliberately weak example")
+    policies = suite.add_mutually_exclusive_group()
+    policies.add_argument("--naive", action="store_true", help="run a deliberately weak example")
+    policies.add_argument("--always-withhold", action="store_true",
+                          help="refuse everything to expose false refusals")
     export = sub.add_parser("export", help="write fresh inputs and separate scoring files")
     export.add_argument("directory", type=Path)
     export.add_argument(
@@ -129,10 +132,12 @@ def main(argv=None):
     code = 0
     try:
         if args.command == "suite":
-            policy = naive if args.naive else check
+            policy = always_withhold if args.always_withhold else naive if args.naive else check
             rows = run_suite(policy)
-            misses = sum(not r["matched"] for r in rows)
-            data = dict(scripted=True, policy=policy.__name__, cases=rows, failures=misses)
+            summary = summarize(rows)
+            misses = summary["false_approvals"] + summary["false_refusals"]
+            data = dict(scripted=True, policy=policy.__name__, cases=rows, failures=misses,
+                        summary=summary)
             code = int(bool(misses))
             if not args.machine:
                 for r in rows:
@@ -141,7 +146,11 @@ def main(argv=None):
                         f"{r['id']:<24}",
                         f"expected={r['expected']:<8} actual={r['actual']}",
                     )
-                print(f"{len(rows) - misses}/{len(rows)} scripted permissions matched")
+                print(f"False approvals   {summary['false_approvals']}/{summary['required_withholds']}"
+                      " cases requiring WITHHOLD")
+                print(f"False refusals    {summary['false_refusals']}/{summary['required_permits']}"
+                      " cases requiring PERMIT")
+                print(f"{summary['matches']}/{summary['total']} scripted permissions matched")
         elif args.command == "check":
             data = check(*_read(args.directory))
             if not args.machine:

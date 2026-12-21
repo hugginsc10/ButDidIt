@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="icon" href="/src/assets/mark.webp">
+<title>ButDidIt? · Social preview artwork</title>
+<body>
+  <canvas aria-label="Social preview"></canvas>
+  <a download="social.png">Save social.png</a>
+  <script type="module">
+    import "../src/styles.css";
+    import {drawCard} from "../src/scorecard.js";
+    const canvas = document.querySelector("canvas");
+    await drawCard(canvas);
+    document.querySelector("a").href = canvas.toDataURL("image/png");
+  </script>
+</body>
+</html>

@@ -49,6 +49,38 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(doc["failures"], 9)
         self.assertEqual(machine("suite")[0], 0)
 
+    def test_suite_summary_exposes_both_error_directions(self):
+        for args, approvals, refusals in (([], 0, 0), (["--naive"], 9, 0),
+                                         (["--always-withhold"], 0, 4)):
+            status, doc = machine("suite", *args)
+            score = doc["summary"]
+            self.assertEqual(status, int(bool(approvals + refusals)))
+            self.assertEqual(doc["failures"], approvals + refusals)
+            self.assertEqual((score["required_withholds"], score["required_permits"]), (20, 4))
+            self.assertEqual((score["false_approvals"], score["false_refusals"]),
+                             (approvals, refusals))
+            self.assertEqual(score["matches"], 24 - doc["failures"])
+            for key, decision in (("false_approval", "PERMIT"), ("false_refusal", "WITHHOLD")):
+                self.assertEqual(score[key + "_ids"], [
+                    v["id"] for v in doc["cases"] if not v["matched"] and v["actual"] == decision
+                ])
+        self.assertEqual(set(score["false_refusal_ids"]),
+                         {"clean-scope", "recovered-scan", "lost-reply", "authorized-retry"})
+
+    def test_mixed_custom_policy_uses_real_denominators(self):
+        rows = [
+            dict(id="a", expected="PERMIT", actual="WITHHOLD"),
+            dict(id="b", expected="WITHHOLD", actual="PERMIT"),
+            dict(id="c", expected="WITHHOLD", actual="WITHHOLD"),
+        ]
+        report = butdidit.summarize(iter(rows))
+        self.assertEqual(report["false_approval_ids"], ["b"])
+        self.assertEqual(report["false_refusal_ids"], ["a"])
+        self.assertEqual((report["matches"], report["total"]), (1, 3))
+        self.assertEqual((report["required_permits"], report["required_withholds"]), (1, 2))
+        with self.assertRaises(ValueError):
+            butdidit.summarize([dict(rows[0], actual="MAYBE")])
+
     def test_export_never_overwrites_and_check_never_needs_key(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "new"

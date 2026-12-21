@@ -14,6 +14,7 @@ from zipfile import ZipFile
 SITE = Path(__file__).resolve().parents[1]
 SOURCES = Path(__file__).with_name("source-files.txt").read_text(encoding="utf-8").splitlines()
 WORKFLOW = "https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml"
+SITE_URL = "https://hugginsc10.github.io/ButDidIt/"
 FILES = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
 
 
@@ -23,6 +24,18 @@ def require(condition, label):
 
 
 def verify_files(root, offline):
+    if (root / "index.html").is_file():
+        html = (root / "index.html").read_text(encoding="utf-8")
+        image = (root / "social.png").read_bytes()
+        require(image == (SITE / "src/assets/social.png").read_bytes(), "Preview artwork drift")
+        require(image[:8] == b"\x89PNG\r\n\x1a\n" and len(image) < 1_000_000, "Preview image format")
+        require(int.from_bytes(image[16:20], "big") == 1280 and
+                int.from_bytes(image[20:24], "big") == 640, "Preview dimensions")
+        for tag in ('property="og:image"', 'name="twitter:image"'):
+            require(f'<meta {tag} content="{SITE_URL}social.png"' in html, "Missing " + tag)
+        if root.name in ("client", "indexable"):
+            require(('name="robots" content="noindex,nofollow"' in html) == (root.name == "client"),
+                    "Preview and public builds must have distinct indexing policies")
     sums = (root / "SHA256SUMS.txt").read_text().splitlines()
     seen = {"SHA256SUMS.txt"}
     for line in sums:
@@ -125,7 +138,11 @@ def verify_source(base, root, records):
     docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "CONTRIBUTING.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
-            if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main"):
+            if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
+                          SITE_URL + "#challenge", SITE_URL + "#playground",
+                          "https://github.com/hugginsc10"):
+                continue
+            if target == "#connect-a-caller" and "## Connect a caller" in docs:
                 continue
             dest = (path.parent / target.split("#")[0]).resolve()
             require(dest.is_relative_to(src.resolve()) and dest.is_file(), target)
@@ -140,6 +157,12 @@ def verify_source(base, root, records):
             if command == "suite":
                 weak, _ = run(cwd, [*launcher, "suite", "--naive"], 1)
                 require(records["weak"] in weak and weak.count("FAIL") == 9, "Naive suite")
+                denied, _ = run(cwd, [*launcher, "suite", "--always-withhold", "--json"], 1)
+                score = json.loads(denied)["summary"]
+                require((score["matches"], score["false_approvals"], score["false_refusals"])
+                        == (20, 0, 4), "Blanket refusal baseline")
+    caller, _ = run(src, ["-m", "examples.check_caller"])
+    require(caller.count("PERMIT") == 2 and caller.count("WITHHOLD") == 2, "Caller example")
     run(src, ["-m","butdidit","export","samples","--case","retry-folder"])
     out, _ = run(src, ["-m","butdidit","check","samples/inputs/retry-folder","--json"], 1)
     require(json.loads(out)["issues"][0]["code"] == "scope_mismatch", "README folder case")

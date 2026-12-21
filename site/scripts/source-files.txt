@@ -13,6 +13,7 @@ demo/ButDidIt.vtt
 demo/preview.jpg
 demo/transcript.md
 examples/__init__.py
+examples/check_caller.py
 examples/git_scan.py
 examples/git_tree.py
 examples/receipts.py
@@ -20,6 +21,7 @@ examples/sqlite_write.py
 examples/test_your_checker.py
 pyproject.toml
 tests/__init__.py
+tests/test_caller.py
 tests/test_cases.py
 tests/test_checker.py
 tests/test_cli.py

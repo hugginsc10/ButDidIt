@@ -14,6 +14,8 @@ npm test
 npm run test:sites
 npm run offline
 python3 -IBS scripts/verify.py --offline ButDidIt.html
+npm run build:indexable
+python3 -IBS scripts/verify.py --root dist/indexable
 npm run preview -- --host 127.0.0.1 --port 4267 --strictPort
 ```
 
@@ -23,6 +25,16 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 - `site/public/SHA256SUMS.txt` lists relative hashes for the distributable files. The standalone build also embeds the checksum file itself.
 - The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
+
+## Share a receipt or take the challenge
+
+The [playground](https://hugginsc10.github.io/ButDidIt/#playground) puts the selected case ID in the URL. Try [a successful retry](https://hugginsc10.github.io/ButDidIt/?case=recovered-scan#playground) and [a retry in the wrong folder](https://hugginsc10.github.io/ButDidIt/?case=retry-folder#playground). The standalone file uses a fragment for local navigation. **Copy case link** always produces a public URL with just the recorded ID and the playground anchor. An unknown or ambiguous ID displays a recovery message.
+
+The [challenge](https://hugginsc10.github.io/ButDidIt/#challenge) draws ten claims from the recorded scenarios. The reader decides before the page reveals the Python checker's verdict and explanation. Five claims merit approval. Five require withholding it. The 24-case regression suite has a different distribution. Both count false approvals and false refusals. These are scripted examples, so the scores cannot measure the reliability of a model.
+
+Answers stay in the current page's memory. Opening a receipt and returning with Back preserves progress. Reloading starts over. The scorecard PNG is drawn locally. Copying a score shares the totals and a fresh challenge link. Neither action uploads answers.
+
+The public GitHub Pages build uses the contents of `dist/indexable/` and an empty `.nojekyll` at the root of the separate `gh-pages` branch. The stable preview image is `social.png`. To regenerate it after an artwork change, run `npm run dev` from `site/`, open `/scripts/preview-card.html` on that server and save the rendered PNG to `src/assets/social.png`. Review it at 1280 × 640 before rebuilding.
 
 ## How downloads are built
 

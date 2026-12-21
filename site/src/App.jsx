@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { IconBook, IconCircleCheck, IconMenu, IconPlayerPlay, IconX } from "@tabler/icons-react";
+import { IconBrandGithub, IconCircleCheck, IconMenu, IconPlayerPlay, IconTrophy, IconX } from "@tabler/icons-react";
 import mask from "./assets/mark.webp";
 import waves from "./assets/waves.webp";
 import { CopyDialog, Film, HowItWorks } from "./Controls.jsx";
@@ -7,6 +7,8 @@ import { Trace } from "./Trace.jsx";
 import { Playground } from "./Playground.jsx";
 import { About, Docs } from "./Docs.jsx";
 import { library } from "./examples.js";
+import { Challenge } from "./Challenge.jsx";
+import { localCaseRoute, readPage, repository } from "./links.js";
 
 function Header() {
   const [menu, setMenu] = useState(false);
@@ -35,15 +37,17 @@ function Header() {
         {menu ? <IconX aria-hidden/> : <IconMenu aria-hidden/>}
       </button>
       <nav id="page-nav" aria-label="Main navigation" className={menu ? "open" : ""} onClick={() => setMenu(false)}>
+        <a href="#challenge" className="challenge-nav">Challenge</a>
         <a href="#playground">Playground</a>
         <a href="#docs">Docs</a>
         <a href="#about">About</a>
+        <a className="source-link" href={repository} aria-label="View on GitHub"><IconBrandGithub size={21} aria-hidden/>GitHub</a>
       </nav>
     </div>
   </header>;
 }
 
-function Hero({watch, how}) {
+function Hero({watch}) {
   return <section className="hero" aria-labelledby="question">
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
     <div className="statement"><IconCircleCheck aria-hidden stroke={1.7}/>Your agent says it’s done. Your CI is green.</div>
@@ -51,13 +55,15 @@ function Hero({watch, how}) {
     <p className="subhead">Verify AI agent claims against <br className="phone"/>what actually ran.</p>
     <div className="actions">
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
-      <button type="button" className="secondary" onClick={how} aria-haspopup="dialog"><IconBook aria-hidden stroke={1.75}/>How it works</button>
+      <a className="secondary" href="#challenge"><IconTrophy aria-hidden stroke={1.75}/>Take the challenge</a>
     </div>
   </section>;
 }
 
 export function App() {
-  const [current, setCurrent] = useState("retry-folder");
+  const [route, setRoute] = useState(() => readPage(window.location.href));
+  const [game, setGame] = useState({index: 0, answers: []});
+  const playing = route.section === "challenge";
   const [dialog, setDialog] = useState(null);
   const opener = useRef(null);
   const open = kind => event => {
@@ -72,29 +78,49 @@ export function App() {
     setDialog(null);
     requestAnimationFrame(() => opener.current?.focus({preventScroll: true}));
   };
-  const inspect = id => {
+  const pick = (id, jump = false) => {
     setDialog(null);
-    setCurrent(id);
-    requestAnimationFrame(() => {
-      const section = document.getElementById("playground");
-      section.focus({preventScroll: true});
-      section.scrollIntoView({block: "start"});
-    });
+    const url = new URL(localCaseRoute(window.location.href, id), window.location.href);
+    if (url.href !== window.location.href) history.pushState(null, "", url);
+    setRoute({...readPage(url.href), jump});
   };
+  const inspect = id => pick(id, true);
   useEffect(() => {
-    const target = document.getElementById(window.location.hash.slice(1));
-    if (target) requestAnimationFrame(() => target.scrollIntoView());
+    const restore = () => {
+      setDialog(null);
+      setRoute(readPage(window.location.href));
+    };
+    window.addEventListener("popstate", restore);
+    window.addEventListener("hashchange", restore);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      window.removeEventListener("hashchange", restore);
+    };
   }, []);
+  useEffect(() => {
+    document.title = playing ? "Would you approve it? · ButDidIt?" : "ButDidIt? · Evidence or vibes?";
+    if (route.jump === false || !route.section) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(route.section);
+      if (!target) return;
+      target.focus({preventScroll: true});
+      if (playing) window.scrollTo(0, 0);
+      else target.scrollIntoView({block: "start"});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [route, playing]);
   return <div className="shell" id="home">
-    <a className="skip" href="#playground">Skip to the playground</a>
+    <a className="skip" href={playing ? "#challenge" : "#playground"}>Skip to the {playing ? "challenge" : "playground"}</a>
     <Header/>
     <main>
-      <Hero watch={open("film")} how={open("how")}/>
-      <Trace manual={manual} inspect={inspect}/>
-      <Playground item={library[current]} pick={setCurrent} manual={manual}/>
-      <Docs manual={manual}/>
+      {playing ? <Challenge game={game} setGame={setGame} manual={manual} inspect={inspect}/> : <>
+        <Hero watch={open("film")}/>
+        <Trace manual={manual} inspect={inspect}/>
+        <Playground item={route.id ? library[route.id] : null} pick={pick} manual={manual} how={open("how")}/>
+        <Docs manual={manual}/>
+      </>}
     </main>
-    <About/>
+    {!playing && <About/>}
     {dialog?.kind === "how" && <HowItWorks close={close} inspect={() => inspect("retry-folder")}/>}
     {dialog?.kind === "film" && <Film close={close} inspect={() => inspect("git-B-retry")}/>}
     {dialog?.kind === "copy" && <CopyDialog dialog={dialog} close={close}/>}

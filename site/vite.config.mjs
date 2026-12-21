@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig(({ mode }) => ({
@@ -20,6 +21,10 @@ export default defineConfig(({ mode }) => ({
     {
       name: "butdidit-indexing",
       apply: "build",
+      generateBundle() {
+        this.emitFile({type: "asset", fileName: "social.png",
+          source: readFileSync(new URL("./src/assets/social.png", import.meta.url))});
+      },
       transformIndexHtml(html) {
         if (mode !== "indexable") return html;
         // The separate, opt-in build never changes the preview or offline HTML.

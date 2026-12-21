@@ -2,6 +2,8 @@ import { IconArrowUp, IconChevronRight } from "@tabler/icons-react";
 import { Command, Download } from "./Controls.jsx";
 import { version } from "./examples.js";
 import mask from "./assets/mark.webp";
+import {profile, repository} from "./links.js";
+import {suiteComparison} from "./challenge.js";
 
 function More({title, children}) {
   return <details className="more">
@@ -35,7 +37,34 @@ export function Docs({manual}) {
       <div className="commands">
         <Command manual={manual}>python3 two_zeros.py</Command>
         <Command manual={manual}>python3 -m butdidit suite --naive</Command>
-        <p>The weak checker matches 15 of 24 expected decisions. It lets nine false approvals through and exits 1.</p>
+        <Command manual={manual}>python3 -m butdidit suite --always-withhold</Command>
+        <p>Both comparison policies exit 1. Each gets a different kind of decision wrong.</p>
+      </div>
+    </div>
+    <div className="suite-scores">
+      <h3>How can refusing everything score 20/24?</h3>
+      <p>Twenty scripted cases require a hold. Four deserve approval. A blanket refusal blocks all four.</p>
+      <table>
+        <caption className="sr-only">Results on the full 24-case Python suite</caption>
+        <thead><tr><th scope="col">Policy</th><th scope="col">Correct</th>
+          <th scope="col">False approvals</th><th scope="col">False refusals</th></tr></thead>
+        <tbody>{suiteComparison.map(({label, correct, falseApprovals, falseRefusals}) =>
+          <tr key={label}><th scope="row">{label}</th><td>{correct}/24</td>
+            <td className={falseApprovals ? "danger" : ""}>{falseApprovals}/20</td>
+            <td className={falseRefusals ? "danger" : ""}>{falseRefusals}/4</td>
+          </tr>)}</tbody>
+      </table>
+      <p>These are regression tests. The <a className="inline-link" href="#challenge">10-case challenge</a> uses a separate selection of recorded examples.</p>
+    </div>
+    <div className="quickstart">
+      <div>
+        <h3>Connect your caller</h3>
+        <p>From the extracted source folder, try a scripted caller against four real SQLite outcomes. Replace the callback with your own agent and return its original response bytes.</p>
+        <a className="inline-link" href={repository + "/blob/main/examples/check_caller.py"}>Read the Python example</a>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 -m examples.check_caller</Command>
+        <p>Two claims pass. A pending write lacks proof. A duplicate contradicts the claim of one write.</p>
       </div>
     </div>
     <div className="guides">
@@ -69,7 +98,8 @@ export function About() {
       <div>
         <div className="eyebrow">About</div>
         <h2 id="about-heading">ButDidIt?</h2>
-        <p className="intro">An open-source Python toolkit by <b>Chas Huggins</b> for checking two claims agents make after using tools.</p>
+        <p className="intro">An open-source Python toolkit by <a className="inline-link" href={profile}>Chas Huggins</a> for checking two claims agents make after using tools.</p>
+        <a className="text-link" href={repository}>View on GitHub</a>
       </div>
       <div className="quotes">
         <blockquote>“I found nothing.”</blockquote>

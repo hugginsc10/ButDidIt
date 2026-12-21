@@ -5,6 +5,7 @@ import {
 } from "@tabler/icons-react";
 import { Badge, Command, CopyButton, Download } from "./Controls.jsx";
 import { groups, inGroup, exitStatus, fileSet } from "./examples.js";
+import { caseLink, firstCase, repository } from "./links.js";
 
 const groupIcons = {"Searches": IconSearch, "Writes": IconDatabase, "Git demo": IconGitBranch};
 
@@ -55,14 +56,25 @@ function Reason({item}) {
   </div>;
 }
 
-export function Playground({item, pick, manual}) {
+export function Playground({item, pick, manual, how}) {
+  if (!item) return <section className="section playground" id="playground" tabIndex={-1}
+    aria-labelledby="missing-replay">
+    <div className="eyebrow">Playground</div>
+    <h2 id="missing-replay">Case unavailable.</h2>
+    <p>This link doesn't identify a recorded case. Check the link or start with the wrong-folder retry.</p>
+    <button type="button" className="primary small" onClick={() => pick(firstCase)}>Open the first case</button>
+  </section>;
+  return <Replay item={item} pick={pick} manual={manual} how={how}/>;
+}
+
+function Replay({item, pick, manual, how}) {
   const options = inGroup(item.group);
   const index = options.indexOf(item);
   const step = offset => pick(options[(index + offset + options.length) % options.length].id);
   return <section className="section playground" id="playground" tabIndex={-1} aria-labelledby="replay-head">
     <div className="eyebrow">Playground</div>
     <h2 id="replay-head">Read the <em>receipt.</em></h2>
-    <p className="intro">Explore 24 scripted cases and the Git demo. Each replay shows what the Python checker decided when it ran locally.</p>
+    <p className="intro">Explore 24 scripted cases and the Git demo. Each replay shows what the Python checker decided when it ran locally. <button type="button" className="inline-link" onClick={how} aria-haspopup="dialog">How it works</button></p>
     <div className="case-controls">
       <div className="case-groups" role="group" aria-label="Case type">
         {groups.map(group => {
@@ -92,6 +104,8 @@ export function Playground({item, pick, manual}) {
         <p>{item.detail}</p>
         {item.packet.naive !== item.score.permission &&
           <p className="weak-note">The weak checker accepts the last count or acknowledgment without checking the full record.</p>}
+        <CopyButton key={item.id} label="Copy case link" caption="Copy case link"
+          text={caseLink(item.id)} manual={manual}/>
       </div>
       <Reason item={item}/>
     </div>
@@ -103,6 +117,7 @@ export function Playground({item, pick, manual}) {
       <div className="file-links">
         <Download path={"packets/" + item.id + ".zip"}>{item.id}.zip</Download>
         <Download path="files/butdidit.pyz">butdidit.pyz</Download>
+        <a className="text-link" href={repository}>View on GitHub</a>
       </div>
     </div>
   </section>;

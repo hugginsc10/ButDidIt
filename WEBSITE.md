@@ -19,7 +19,7 @@ python3 -IBS scripts/verify.py --root dist/indexable
 npm run preview -- --host 127.0.0.1 --port 4267 --strictPort
 ```
 
-Use a trusted checkout. The verifier compares the source ZIP and executable with the checkout before running them. It exercises the README, runs the four SQLite scenarios, checks both CLI policies, replays all 31 ZIP packets with the packaged checker and compares the standalone payload with the built files.
+Use a trusted checkout. The verifier compares the source ZIP and executable with the checkout before running them. It exercises the README, runs the four SQLite scenarios, checks all three CLI policies, replays all 31 ZIP packets with the packaged checker and compares the standalone payload with the built files.
 
 - `site/dist/client/` is the default static preview. `site/ButDidIt.html` is a single-file build with local media, fonts, application code and downloads.
 - `site/public/SHA256SUMS.txt` lists relative hashes for the distributable files. The standalone build also embeds the checksum file itself.
@@ -33,6 +33,8 @@ The [playground](https://hugginsc10.github.io/ButDidIt/#playground) puts the sel
 The [challenge](https://hugginsc10.github.io/ButDidIt/#challenge) draws ten claims from the recorded scenarios. The reader decides before the page reveals the Python checker's verdict and explanation. Five claims merit approval. Five require withholding it. The 24-case regression suite has a different distribution. Both count false approvals and false refusals. These are scripted examples, so the scores cannot measure the reliability of a model.
 
 Answers stay in the current page's memory. Opening a receipt and returning with Back preserves progress. Reloading starts over. The scorecard PNG is drawn locally. Copying a score shares the totals and a fresh challenge link. Neither action uploads answers.
+
+Before publishing, finish a round by keyboard, inspect a receipt and return with Back. Finish the challenge and check that **Copy score** stays legible when hovered, focused and clicked. Open an invalid case URL and activate **Open the first case**. Focus should move to the playground. In the standalone file, a newly selected case in the fragment takes priority over a case query typed at launch.
 
 The public GitHub Pages build uses the contents of `dist/indexable/` and an empty `.nojekyll` at the root of the separate `gh-pages` branch. The stable preview image is `social.png`. To regenerate it after an artwork change, run `npm run dev` from `site/`, open `/scripts/preview-card.html` on that server and save the rendered PNG to `src/assets/social.png`. Review it at 1280 × 640 before rebuilding.
 

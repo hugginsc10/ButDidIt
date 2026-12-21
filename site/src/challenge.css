@@ -9,7 +9,10 @@
   border-radius:9px;padding:0 16px;min-height:46px;font-size:16px;font-weight:625;letter-spacing:-.018em
 }
 .copy-action svg,.share-actions svg {width:20px;height:20px}
-.copy-action:hover,.share-actions button:hover {border-color:var(--lime);color:var(--lime)}
+@media (hover: hover) {
+  .story .copy-action:hover,.share-actions button:not(.copy-action):hover {border-color:var(--lime);color:var(--lime)}
+  .share-actions .copy-action:hover {background:#d2ff80;border-color:#d2ff80;color:var(--ink)}
+}
 .story .copy-action {margin-top:22px;min-width:172px}
 .suite-scores {padding:clamp(24px,3vw,48px) 0 8px;border-top:1px solid var(--line)}
 .suite-scores p {margin-top:12px}

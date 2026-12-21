@@ -10,7 +10,8 @@ test("every public ID round-trips without query data, folder paths or private ho
     assert.equal(link, site + "?case=" + id + "#playground");
     const input = {id, section: "playground"};
     assert.deepEqual(readPage(link), input);
-    for (const url of ["http://localhost:3000/demo/?private=abc#trace", "file:///demo/index.html"]) {
+    for (const url of ["http://localhost:3000/demo/?private=abc#trace", "file:///demo/index.html",
+                       "file:///demo/index.html?case=lost-reply", "file:///demo/index.html?case=missing"]) {
       const resolved = new URL(localCaseRoute(url, id), url);
       assert.deepEqual(readPage(resolved.href), input);
     }
@@ -23,6 +24,8 @@ test("invalid or ambiguous links do not display a different receipt", () => {
     assert.deepEqual(readPage(site + "?case=" + value), {id: null, section: "playground"});
   }
   assert.throws(() => caseLink("__proto__"), RangeError);
+  assert.equal(readPage("file:///demo/index.html?case=lost-reply#case=bogus").id, null);
+  assert.equal(readPage("file:///demo/index.html?case=lost-reply#playground").id, "lost-reply");
   assert.equal(readPage(challengeLink).section, "challenge");
   assert.equal(readPage(site + "#playground").id, "retry-folder");
   assert.equal(readPage(site + "#docs").section, "docs");

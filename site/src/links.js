@@ -16,7 +16,9 @@ export function readPage(href) {
   const url = new URL(href);
   const hash = url.hash.slice(1);
   const offline = hash.startsWith("case=");
-  const keys = url.searchParams.getAll("case");
+  // A local file can only change its fragment with pushState. Prefer that
+  // selection over a query the reader typed when opening the file.
+  const keys = offline && url.protocol === "file:" ? [] : url.searchParams.getAll("case");
   if (offline) keys.push(hash.slice(5));
   const id = !keys.length ? firstCase
     : keys.length === 1 && Object.hasOwn(library, keys[0]) ? keys[0] : null;

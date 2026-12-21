@@ -62,7 +62,7 @@ export function Playground({item, pick, manual, how}) {
     <div className="eyebrow">Playground</div>
     <h2 id="missing-replay">Case unavailable.</h2>
     <p>This link doesn't identify a recorded case. Check the link or start with the wrong-folder retry.</p>
-    <button type="button" className="primary small" onClick={() => pick(firstCase)}>Open the first case</button>
+    <button type="button" className="primary small" onClick={() => pick(firstCase, true)}>Open the first case</button>
   </section>;
   return <Replay item={item} pick={pick} manual={manual} how={how}/>;
 }

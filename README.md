@@ -163,7 +163,7 @@ assert sample.truth["matches"] == ["archive/settings.bak"]
 
 ### Use the checker from another Python project
 
-For an optional install, run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. Run `butdidit demo` or import `case`, `check`, `seal` and `run_suite` from `butdidit`. The `examples/` and demo scripts live in the source tree.
+For an optional install, run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. Run `butdidit demo` or import `case`, `check`, `seal`, `run_suite` and `summarize` from `butdidit`. The `examples/` and demo scripts live in the source tree.
 
 ## Replay a decision
 

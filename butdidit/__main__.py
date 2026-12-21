@@ -71,7 +71,9 @@ def _print_demo(rows):
             print(
                 "  Fixture witness found", row["truth"]["matches"][0], "outside the completed walk."
             )
-    print("\nTry the deliberately weak policy with  python -m butdidit suite --naive")
+    print(
+        "\nRun the same launcher with suite --naive. The weak policy's mistakes deliberately trigger exit 1."
+    )
 
 
 def _export(folder, names):
@@ -157,12 +159,12 @@ def main(argv=None):
                 _print_demo(data["examples"])
     except (OSError, RuntimeError, sqlite3.Error) as exc:
         data = dict(error=type(exc).__name__)
+        if args.command == "export" and isinstance(exc, FileExistsError):
+            data["message"] = "Export needs a new directory."
+        elif isinstance(exc, OSError) and exc.strerror:
+            data["message"] = exc.strerror
         if not getattr(args, "machine", False):
-            print(
-                "Error",
-                data["error"],
-                "(export needs a new directory)" if args.command == "export" else "",
-            )
+            print("Error", data["error"], data.get("message", ""))
         code = 2
     if getattr(args, "machine", False):
         print(json.dumps(data, sort_keys=True))

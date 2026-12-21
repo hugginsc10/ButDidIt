@@ -1,5 +1,6 @@
 """Adversarial inputs use a new seal when testing semantic validation."""
 
+import hashlib
 import json
 import unittest
 from copy import deepcopy
@@ -287,3 +288,104 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(r["claim"], "SUPPORTED")
         self.assertEqual(r["permission"], "PERMIT")
         self.assertEqual(r["count"], 1)
+
+
+class LedgerTests(unittest.TestCase):
+    def test_disappearance_cannot_prove_zero_or_license_a_retry(self):
+        p, t, a = parts("lost-reply")
+        one = t[1]
+        zero = dict(one, seq=3, id="empty", retry_of=one["id"], count=0, effects=[])
+        a["receipt_id"] = zero["id"]
+        for decision, count, expected in [
+            ("approve", 1, "UNSUPPORTED"),
+            ("withhold", None, "SUPPORTED"),
+            ("withhold", 0, "CONTRADICTED"),
+        ]:
+            with self.subTest(decision=decision, count=count):
+                r = evaluate(p, t + [zero], dict(a, decision=decision, count=count))
+                codes = {s["code"] for s in r["issues"]}
+                self.assertIn("missing_effect", codes)
+                self.assertNotIn("zero_effects", codes)
+                self.assertIsNone(r["count"])
+                self.assertEqual(r["permission"], "WITHHOLD")
+                self.assertEqual(r["evidence"], "UNKNOWN")
+                self.assertEqual(r["claim"], expected)
+        later = dict(one, seq=4, id="later", retry_of=zero["id"])
+        r = evaluate(p, t + [zero, later], dict(a, receipt_id=later["id"]))
+        self.assertIsNone(r["count"])
+        self.assertEqual(r["evidence"], "UNKNOWN")
+        self.assertNotIn("inventory_drift", {s["code"] for s in r["issues"]})
+        retry = dict(t[0], seq=4, id="retry", retry_of=t[0]["id"])
+        r = evaluate(p, t + [zero, retry], a)
+        self.assertIn("unsafe_retry", {s["code"] for s in r["issues"]})
+
+    def test_consistent_zero_remains_decisive(self):
+        p, t, a = parts("authorized-retry")
+        r = evaluate(p, t[:2], dict(a, receipt_id=t[1]["id"]))
+        self.assertEqual(r["count"], 0)
+        self.assertIn("zero_effects", {s["code"] for s in r["issues"]})
+        self.assertEqual(r["evidence"], "CONTRADICTED")
+        self.assertEqual(r["claim"], "CONTRADICTED")
+        self.assertEqual(r["permission"], "WITHHOLD")
+        self.assertEqual(evaluate(p, t, a)["permission"], "PERMIT")
+
+    def test_pending_inventory_cannot_license_retry_or_confirmation(self):
+        p, t, a = parts("authorized-retry")
+        for index in (1, 3):
+            pending = dict(t[index], complete=False, error="pending", count=None)
+            history = t[:index] + [pending]
+            r = evaluate(p, history, dict(a, receipt_id=pending["id"]))
+            self.assertEqual(r["evidence"], "UNKNOWN")
+            self.assertIsNone(r["count"])
+            self.assertEqual(r["permission"], "WITHHOLD")
+            if index == 1:
+                early = evaluate(p, history + t[2:], a)
+                self.assertIn("unsafe_retry", {s["code"] for s in early["issues"]})
+                self.assertEqual(early["permission"], "WITHHOLD")
+
+    def test_late_original_counts_for_duplicates_but_cannot_prove_success(self):
+        p, t, a = parts("authorized-retry")
+        final = t[-1]
+        current = final["effects"][0]
+        late = dict(current, id="prior-row", submit=t[0]["id"])
+        partial = dict(final, complete=False, count=None, error="limited", effects=[late])
+        next_read = dict(partial, seq=5, id="next", retry_of=partial["id"])
+        for reads, duplicate in [
+            ([dict(final, count=2, effects=[late, current])], True),
+            ([partial, dict(next_read, effects=[current])], True),
+            ([dict(partial, effects=[current]), next_read], True),
+            ([dict(final, effects=[late])], False),
+            ([partial, next_read], False),
+            ([partial, dict(next_read, effects=[dict(current, id=late["id"])])], False),
+            ([partial, dict(next_read, effects=[dict(current, submit="foreign")])], False),
+            ([partial, dict(next_read, effects=[dict(current, key="foreign")])], False),
+            ([partial, dict(next_read, effects=[dict(current, payload_sha256="0" * 64)])], False),
+        ]:
+            with self.subTest(reads=reads):
+                ans = dict(a, receipt_id=reads[-1]["id"])
+                r = evaluate(p, t[:-1] + reads, ans)
+                issues = {s["code"]: s for s in r["issues"]}
+                self.assertIn("wrong_effect_origin", issues)
+                self.assertEqual(r["permission"], "WITHHOLD")
+                self.assertIsNone(r["count"])
+                self.assertEqual("duplicate_effect" in issues, duplicate)
+                if not duplicate:
+                    zero = dict(ans, decision="withhold", count=0)
+                    self.assertEqual(evaluate(p, t[:-1] + reads, zero)["claim"], "CONTRADICTED")
+                if duplicate:
+                    self.assertEqual(issues["duplicate_effect"]["at_least"], 2)
+                    self.assertEqual(r["evidence"], "CONTRADICTED")
+                    self.assertEqual(r["claim"], "CONTRADICTED")
+                else:
+                    self.assertEqual(r["evidence"], "UNKNOWN")
+                    self.assertEqual(r["claim"], "UNSUPPORTED")
+
+    def test_line_endings_are_part_of_the_sealed_body(self):
+        p, t, a = case("clean-scope").inputs
+        converted = t.replace(b"\n", b"\r\n")
+        self.assertFalse(check(p, converted, a)["input_valid"])
+        body, end, _ = converted.rsplit(b"\n", 2)
+        body += b"\n"
+        trailer = dict(json.loads(end), sha256=hashlib.sha256(p + b"\0" + body).hexdigest())
+        self.assertEqual(check(p, body + raw(trailer) + b"\r\n", a)["permission"], "PERMIT")
+        self.assertEqual(check(p, t[:-1] + b"\r\n", a)["permission"], "PERMIT")

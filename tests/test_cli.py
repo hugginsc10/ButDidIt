@@ -1,10 +1,15 @@
 import io
 import json
+import os
+import subprocess
+import sys
 import unittest
+import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import butdidit
 from butdidit import CASE_IDS
 from butdidit.__main__ import main
 
@@ -66,3 +71,47 @@ class CommandTests(unittest.TestCase):
             answer = root / "inputs" / "clean-scope" / "answer.txt"
             answer.write_bytes(answer.read_bytes() + b" " * 4097)
             self.assertEqual(machine("check", answer.parent)[0], 2)
+
+
+class LauncherTests(unittest.TestCase):
+    def test_renamed_zipapp_needs_no_installed_module(self):
+        with TemporaryDirectory() as tmp:
+            app = Path(tmp) / "Review copy.pyz"
+            with zipfile.ZipFile(app, "w") as archive:
+                for src in Path(butdidit.__file__).parent.glob("*.py"):
+                    archive.write(src, "butdidit/" + src.name)
+                archive.writestr(
+                    "__main__.py", "from butdidit.__main__ import main\nraise SystemExit(main())\n"
+                )
+
+            def launch(*args):
+                return subprocess.run(
+                    [sys.executable, "-IBS", str(app), *args],
+                    cwd=tmp,
+                    env={**os.environ, "PATH": tmp},
+                    text=True,
+                    capture_output=True,
+                    timeout=30,
+                )
+
+            demo = launch("demo")
+            self.assertEqual(demo.returncode, 0, demo.stderr)
+            hint = demo.stdout.strip().splitlines()[-1]
+            self.assertIn("suite --naive", hint)
+            self.assertIn("same launcher", hint)
+            self.assertIn("exit 1", hint)
+            self.assertNotIn("-m butdidit", hint)
+            weak = launch("suite", "--naive")
+            self.assertEqual(weak.returncode, 1, weak.stderr)
+            self.assertIn("15/24", weak.stdout)
+
+    def test_export_error_hint_matches_cause(self):
+        with TemporaryDirectory() as tmp:
+            for dest, exists in [(Path(tmp), True), (Path(tmp) / "absent" / "new", False)]:
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    self.assertEqual(main(["export", str(dest)]), 2)
+                self.assertEqual("new directory" in buf.getvalue(), exists)
+                if not exists:
+                    self.assertIn("FileNotFoundError", buf.getvalue())
+                    self.assertIn(os.strerror(2), buf.getvalue())

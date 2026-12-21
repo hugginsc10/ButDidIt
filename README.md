@@ -3,10 +3,20 @@
 **Evidence or vibes?** A tool said it found zero backup files. Did the retry search the right folder?
 
 ```sh
-python -m butdidit demo
+python3 -m butdidit demo
 ```
 
 Run this from the source directory with Python 3.10+ including SQLite. No install, network, model or credentials required. Private release candidate for review.
+
+Use `python3` on macOS. On Windows or in an activated environment, use `python` if that is your Python 3 launcher. Pick the command for the files you have and replace `demo` with any of the arguments below.
+
+| Starting point | Command |
+| --- | --- |
+| Extracted source directory | `python3 -m butdidit demo` |
+| Standalone ZIP application | `python3 "path with spaces/butdidit.pyz" demo` using the actual path and filename |
+| Installed wheel | `butdidit demo` or `python3 -m butdidit demo` |
+
+To install the local wheel in a fresh virtual environment, run `python3 -m pip install --no-index --no-deps ./butdidit-0.1.0rc2-py3-none-any.whl` from the folder containing it.
 
 Maintained by Chas Huggins. Licensed under [MIT](LICENSE).
 
@@ -26,8 +36,8 @@ The caller and faults are scripted. The searches, transactions, rollbacks, locks
 Run all 24 cases against the reference policy, then against a deliberately weak policy. The weak one trusts the last number or acknowledgment. Expect nine false clears and exit 1 from the second command.
 
 ```sh
-python -m butdidit suite
-python -m butdidit suite --naive
+python3 -m butdidit suite
+python3 -m butdidit suite --naive
 ```
 
 Replace `my_gate` with a function that takes three byte strings. It gets no case ID, answer key or disk witness. Each run creates new opaque IDs. For an individual regression you can use `sample = case("retry-folder")` and call your policy with `*sample.inputs`.
@@ -41,6 +51,13 @@ def my_gate(plan, events, answer):
 def test_my_policy():
     misses = [r for r in run_suite(my_gate) if not r["matched"]]
     assert not misses, misses
+
+def test_narrowed_query():
+    sample = case("retry-query")
+    result = check(*sample.inputs)
+    assert result["permission"] == "WITHHOLD"
+    assert "query_mismatch" in {i["code"] for i in result["issues"]}
+    assert sample.truth["matches"] == ["archive/settings.bak"]
 ```
 
 `run_suite` compares permission only. A checker can return `"PERMIT"`, `"WITHHOLD"` or a dict with a `permission` field. An always-withhold policy loses four valid cases. For richer assertions use `case(name).expected` and `case(name).truth` in your test controller. Keep these away from the policy. See the [unittest and pytest example](examples/test_your_checker.py).
@@ -48,12 +65,11 @@ def test_my_policy():
 ## Inspect or replay
 
 ```sh
-python -m butdidit export samples
-python -m butdidit check samples/inputs/authorized-retry --json
-python -m butdidit check samples/inputs/retry-folder
+python3 -m butdidit export samples --case retry-folder
+python3 -m butdidit check samples/inputs/retry-folder --json
 ```
 
-The last command intentionally exits 1. To export just one case use `export new-directory --case retry-query`. Export requires a new directory. It writes `expected.json` and `truth.json` beside `inputs/`. Only the three files in one input folder are read by `check`. The raw answer can be malformed. The checker never extracts or fixes text.
+This replays the redirected search. Expect `scope_mismatch` and exit 1. For all cases omit `--case retry-folder`. Export requires a new directory. It writes `expected.json` and `truth.json` beside `inputs/`. Only the three files in one input folder are read by `check`. The raw answer can be malformed. The checker never extracts or fixes text.
 
 ```python
 from pathlib import Path
@@ -78,6 +94,8 @@ Add `--json` after any command for machine-readable results. `check` exits 0 for
 ## What to record
 
 Declare the target before the run. Capture **what executed** inside a trusted adapter, including the actual root, revision, applied pattern, completion and readback. A request sent to an opaque tool establishes only the request. Copying requested values into observation fields can create a false clearance. Use [the wire contract](FORMAT.md) and `seal(plan_bytes, events)` at collection time.
+
+**A momentary zero is unsafe for retry.** Mark a write inventory complete only when it is authoritative and every earlier submission has settled. If a timed-out write might still commit, report `complete=false`, `count=null` and an error such as `pending`, even if you see zero or one row. Withhold confirmation and do not retry. A same-key retry requires explicit plan authorization and definitive proof of zero after rollback, cancellation or equivalent serialization. The checker cannot see an unreported queue or prevent a late commit.
 
 The digest catches accidental changes. Anyone able to replace the plan, trace and digest can fabricate evidence. Protect those records separately. The checker evaluates a bounded structured claim. It cannot prove a free-text answer, detect a lying tool, recover missing events, prevent existing writes or establish how a live agent would behave.
 

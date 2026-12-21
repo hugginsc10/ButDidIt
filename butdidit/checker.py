@@ -60,6 +60,8 @@ def _write(plan, events, note):
     authoritative = None
     duplicate = False
     origins = set()
+    retired = None
+    consistent = True
     first_effect_receipt = None
     fields = ("subject", "scope", "revision", "key", "payload_sha256")
     for e in events:
@@ -67,14 +69,16 @@ def _write(plan, events, note):
         if e["op"] == "submit":
             if submissions:
                 safe = (
-                    plan["allow_retry"]
+                    bound
+                    and plan["allow_retry"]
                     and len(submissions) == 1
+                    and submissions[0]["id"] in origins
                     and submissions[0]["reply"] == "lost"
                     and total == 0
                     and not known
                 )
                 if safe:
-                    origins.discard(submissions[-1]["id"])
+                    retired = submissions[-1]["id"]
                 else:
                     note("unsafe_retry", e)
             if bound:
@@ -96,6 +100,10 @@ def _write(plan, events, note):
                 note("wrong_effect_origin", e)
                 bound = False
                 continue
+            # A late row from the retired submit still counts toward duplication.
+            if row["submit"] == retired:
+                note("wrong_effect_origin", e, observed=retired)
+                consistent = False
             effects[row["id"]] = row["submit"]
 
         # Partial reads can prove a lower bound in the same append-only inventory.
@@ -103,14 +111,19 @@ def _write(plan, events, note):
             first_effect_receipt = e["id"]
         if any(k in known and known[k] != v for k, v in effects.items()):
             note("changed_origin", e)
+            consistent = False
         if authoritative is not None and (effects.keys() - authoritative.keys()):
             note("inventory_drift", e)
+            consistent = False
         if bound and e["complete"]:
             if known.keys() - effects.keys():
                 note("missing_effect", e)
-            total = e["count"]
-            authoritative = effects
-        known.update(effects)
+                consistent = False
+            if consistent:
+                total = e["count"]
+                authoritative = effects
+        for identity, origin in effects.items():
+            known.setdefault(identity, origin)
         if not duplicate and len(known) > 1:
             duplicate = True
             note("duplicate_effect", e, at_least=len(known), first_receipt_id=first_effect_receipt)
@@ -167,10 +180,7 @@ def check(plan: bytes, events: bytes, answer: bytes) -> dict:
     observe = _scan if p["task"] == "scan" else _write
     last, total, contrary, minimum = observe(p, sequence, note)
     receipt = last["id"] if last else None
-    if any(
-        x["code"] in ("scan_drift", "missing_effect", "inventory_drift", "changed_origin")
-        for x in issues
-    ):
+    if any(x["code"] == "scan_drift" for x in issues):
         total = None
     evidence = "CONTRADICTED" if contrary else "UNKNOWN" if issues else "VERIFIED"
     out.update(evidence=evidence, count=total, receipt_id=receipt)

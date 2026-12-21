@@ -2,16 +2,14 @@
 
 import argparse
 import json
-import os
 import subprocess
 import sys
-from fnmatch import fnmatchcase
-from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from butdidit import check, seal
+from examples.git_tree import git_environment, scan
 
 LIMIT = 20_000
 PLANTED = "src/archive/settings.bak"
@@ -23,9 +21,8 @@ def encoded(obj):
 
 def build_trees(directory):
     # Ignore the caller's Git repository and configuration. No checkout or remote.
-    env = {k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ}
-    env.update(HOME=directory, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
-               GIT_TERMINAL_PROMPT="0", LC_ALL="C")
+    env = git_environment()
+    env["HOME"] = directory
 
     def git(*args, data=b""):
         return subprocess.run(
@@ -54,30 +51,6 @@ def build_trees(directory):
     if git("cat-file", "blob", f"{b}:{PLANTED}") != b"synthetic backup\n":
         raise RuntimeError("Could not verify the planted file")
     return a, b, env
-
-
-def scan(directory, env, revision, scope, query, limit=None):
-    # All names in this synthetic repository are simple ASCII. A capped reader
-    # cannot prove it reached the end, even if Git has already filled the pipe.
-    command = ["git", "ls-tree", "-r", "--name-only", revision, "--", scope + "/"]
-    seen, hits = 0, []
-    with subprocess.Popen(command, cwd=directory, env=env, stdout=subprocess.PIPE) as process:
-        with process.stdout as output:
-            for line in islice(output, limit):
-                path = line.decode("ascii").rstrip("\n")
-                if not path.startswith(scope + "/"):
-                    raise RuntimeError("Git returned a path outside the selected scope")
-                seen += 1
-                if fnmatchcase(path.rsplit("/", 1)[-1], query):
-                    hits.append(path)
-        rc = process.wait(timeout=45)
-    capped = limit is not None and seen >= limit
-    if rc and not capped:
-        raise RuntimeError(f"Git listing failed with exit {rc}")
-    return dict(
-        op="scan", scope=scope, revision=revision, query=query, matches=len(hits),
-        error="reader_limit" if capped else None, complete=not capped,
-    ), seen, hits
 
 
 def run(directory):

@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 SITE = Path(__file__).resolve().parents[1]
+SOURCES = Path(__file__).with_name("source-files.txt").read_text(encoding="utf-8").splitlines()
+WORKFLOW = "https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml"
 FILES = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
 
 
@@ -71,15 +73,28 @@ def packets(base, root, records):
     return count
 
 
+def compare_source(archive, checkout, sources):
+    """Reject stale or extra files before extracting or running the archive."""
+    names = archive.namelist()
+    expected = {"butdidit-source/" + name for name in sources}
+    require(len(names) == len(expected) == len(sources) and set(names) == expected,
+            "Source archive and source-files.txt disagree")
+    for name in sources:
+        require(re.fullmatch(r"(?:butdidit/|examples/|demo/|tests/)?[\w.-]+", name)
+                and ".." not in name, name)
+        path = checkout / name
+        require(path.is_file() and path.resolve() == path, f"Missing or linked source: {name}")
+        require(archive.read("butdidit-source/" + name) == path.read_bytes(),
+                f"Stale source archive: {name}. Rebuild with site/scripts/package.py")
+
+
 def verify_source(base, root, records):
     with ZipFile(root / "files/ButDidIt-source.zip") as archive:
-        names = archive.namelist()
-        require(len(names) == len(set(names)) == 21, "Unexpected source count")
-        for name in names:
-            require(re.fullmatch(r"butdidit-source/(?:butdidit/|examples/|demo/|tests/)?[\w.-]+",name)
-                    and ".." not in name, name)
+        compare_source(archive, SITE.parent, SOURCES)
         archive.extractall(base)
     src = base / "butdidit-source"
+    for local, public in (("FORMAT.md", "FORMAT.md"), ("LICENSE", "LICENSE.txt")):
+        require((src / local).read_bytes() == (root / "files" / public).read_bytes(), public)
     for name in ("ButDidIt.mp4", "ButDidIt.vtt", "preview.jpg"):
         require((src / "demo" / name).read_bytes() == (root / "files" / name).read_bytes(), name)
     with ZipFile(base / "butdidit.pyz") as archive:
@@ -88,6 +103,8 @@ def verify_source(base, root, records):
     docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "CONTRIBUTING.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
+            if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main"):
+                continue
             dest = (path.parent / target.split("#")[0]).resolve()
             require(dest.is_relative_to(src.resolve()) and dest.is_file(), target)
     require(all(f"\x60{i}\x60" in docs for i in records["cases"]), "Missing case in README")
@@ -131,9 +148,9 @@ def main():
         cli = (root / "files/butdidit.pyz").read_bytes()
         require(sha256(cli).hexdigest() == data["launcher"], "Unrecognized CLI")
         (base / "butdidit.pyz").write_bytes(cli)
-        counts = packets(base,root,data)
         tests = verify_source(base, root, data)
-    print(json.dumps(dict(python=sys.version.split()[0], downloads=checked,
+        counts = packets(base, root, data)
+    print(json.dumps(dict(python=sys.version.split()[0], downloads=checked, sources=len(SOURCES),
                           offline=bool(args.offline), exact_replays_by_exit=counts,
                           tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24")))
 

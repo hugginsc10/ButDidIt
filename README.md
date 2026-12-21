@@ -2,9 +2,13 @@
 
 **Are we running on evidence or vibes?**
 
+[![CI](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml)
+
 An agent reports **zero backup files**. One search finished. Another stopped one file too soon. Would your code approve both?
 
-ButDidIt gives you **24 reusable regression cases** and a small Python checker for two claims agents make all the time — *I found nothing* and *I wrote it exactly once*.
+ButDidIt gives you **24 reusable regression cases** and a small Python checker for two claims AI agents make all the time — *I found nothing* and *I wrote it exactly once*.
+
+Test your own approval logic or check a structured answer against receipts recorded by a tool you control. The examples cover filename searches in fixed snapshots and writes with an authoritative record of their effects.
 
 [![Two searches. Zero matches. Would you ship? Watch the 30-second scripted demo.](demo/preview.jpg)](demo/ButDidIt.mp4)
 
@@ -12,9 +16,11 @@ ButDidIt gives you **24 reusable regression cases** and a small Python checker f
 
 ## Reproduce it
 
-From the extracted source folder, run this with Python 3.10+ including SQLite and Git on your path. No install, network, model or credentials required. Use `python` if that's your Python 3 launcher.
+Use Python 3.10+ with SQLite and Git on your path. Once you have the source, the demo runs offline with no installation, model or API key. If you already extracted the source ZIP, open `butdidit-source` and run just the last line.
 
 ```sh
+git clone https://github.com/hugginsc10/ButDidIt.git
+cd ButDidIt
 python3 two_zeros.py
 ```
 
@@ -29,7 +35,34 @@ The script builds two temporary Git trees. A runs without a cap and reaches the 
 
 To inspect the three receipts, run `python3 two_zeros.py --export receipts` with a new folder name. Then run `python3 -m butdidit check receipts/B-retry --json`. Expect `match_seen` and exit 1.
 
-**No Git?** Run `python3 -m butdidit demo` for a shorter set of search and write examples. If you only have the standalone CLI, run `python3 butdidit.pyz demo`. With that file, substitute `python3 butdidit.pyz` for `python3 -m butdidit` in the commands below. The `two_zeros.py` demo and Python examples come with the source.
+**No Git?** From the source folder, run `python3 -m butdidit demo` for filesystem and SQLite examples. The standalone CLI is in `site/public/files/butdidit.pyz` in the GitHub checkout. If you have just that file, run `python3 butdidit.pyz demo` from its folder. Substitute `python3 butdidit.pyz` for `python3 -m butdidit` in the toolkit commands below.
+
+## Try a real Git search
+
+From a clone of ButDidIt, check the claim “no `*.bak` files under `butdidit/`” and replay the receipt.
+
+```sh
+python3 -m examples.git_scan . butdidit --export git-receipt
+python3 -m butdidit check git-receipt --json
+```
+
+Both commands should permit the claim on a clean copy of this project. Use a fresh export directory. Now keep the same claim of zero matches and change the required folder.
+
+```sh
+python3 -m examples.git_scan . missing-folder
+```
+
+| What Git can establish | Evidence | Decision |
+| --- | --- | --- |
+| The folder exists and a complete search finds no matches | VERIFIED | PERMIT |
+| The required folder is missing or unreadable | UNKNOWN | WITHHOLD |
+| A matching file exists | CONTRADICTED | WITHHOLD |
+
+A missing folder prints `scope_unavailable` and exits 1. Git can return an empty listing for both a missing and an empty folder. [The reader](examples/git_tree.py) checks the folder's type at the pinned tree before listing it.
+
+**Use your own repository.** Stay in the ButDidIt source directory and replace `.` with the root of a trusted local Git repository and `butdidit` with its required folder, for example `python3 -m examples.git_scan ../my-app src --query '*.bak'`. This reads the committed tree at HEAD and ignores working-copy changes. Symlinks, submodules and a reader cap such as `--limit 1` can leave the search incomplete.
+
+[The integration](examples/git_scan.py) makes a real Git call and scripts the caller's answer. To connect your tool, use `collect()` to get the plan, sealed events and receipt ID. Give the caller the ID and tool result. Pass its original structured answer bytes to `check(plan, events, answer)`. Only `PERMIT` clears the action. The checker cannot infer a verdict from free-form chat.
 
 ## Find the bug in your checker
 
@@ -62,6 +95,10 @@ assert sample.truth["matches"] == ["archive/settings.bak"]
 ```
 
 `run_suite(your_gate)` passes three byte strings to your function and compares **permission only**. Return `"PERMIT"`, `"WITHHOLD"` or a dictionary with a `permission` field. Each run generates fresh IDs. Keep case IDs, expected answers and independent observations (`sample.truth`) outside the checker.
+
+### Use the checker from another Python project
+
+For an optional install, run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. Run `butdidit demo` or import `case`, `check`, `seal` and `run_suite` from `butdidit`. The `examples/` and demo scripts live in the source tree.
 
 ## Replay a decision
 

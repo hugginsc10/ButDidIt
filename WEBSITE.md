@@ -24,6 +24,17 @@ The verifier needs a trusted checkout, Python 3.10+ with SQLite and Git. It runs
 - The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
 
+## Refresh the source download
+
+After a documentation, demo or example change, leave the existing trial IDs intact. Ensure dependencies are installed with `npm ci --prefix site` and run these commands from the repository root.
+
+```sh
+python3 -IBS site/scripts/package.py . site/public/files/ButDidIt-vertical.mp4
+python3 -IBS site/scripts/verify.py --root site/public
+```
+
+The packager and verifier share `site/scripts/source-files.txt`. The verifier checks both the inventory and the exact bytes of each file against the checkout. Run `python3 -m unittest discover -s site/tests -v` to exercise the stale-archive checks. Rebuild the site and offline page after updating the downloads.
+
 ## Recreate or update the recordings
 
 The repository root is the toolkit source directory. Pass `.` to the recording and packaging scripts below.

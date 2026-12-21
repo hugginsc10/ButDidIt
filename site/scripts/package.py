@@ -9,14 +9,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "public"
 FILES = PUBLIC / "files"
-SOURCES = """
-CONTRIBUTING.md FORMAT.md LICENSE README.md pyproject.toml two_zeros.py
-butdidit/__init__.py butdidit/__main__.py butdidit/checker.py
-butdidit/fixtures.py butdidit/suite.py butdidit/wire.py
-examples/test_your_checker.py
-tests/test_cases.py tests/test_checker.py tests/test_cli.py tests/test_two_zeros.py
-demo/preview.jpg demo/ButDidIt.mp4 demo/transcript.md demo/ButDidIt.vtt
-""".split()
+SOURCES = Path(__file__).with_name("source-files.txt").read_text(encoding="utf-8").splitlines()
 LICENSES = (
     "react", "react-dom", "scheduler", "@tabler/icons-react",
     "@fontsource-variable/inter", "@fontsource-variable/geist-mono",
@@ -43,6 +36,10 @@ def main():
     src = args.source.resolve()
     source = {}
     for name in SOURCES:
+        if not re.fullmatch(r"(?:butdidit/|examples/|demo/|tests/)?[\w.-]+", name) or ".." in name:
+            raise ValueError(f"Unexpected source path {name}")
+        if name in source:
+            raise ValueError(f"Repeated source path {name}")
         if (src / name).resolve() != src / name:
             raise ValueError(f"Unexpected link in {name}")
         source[name] = (src / name).read_bytes()

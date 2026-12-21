@@ -5,6 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 import {
   library, groups, inGroup, firstAttempts, retries, fileSet, exitStatus, sampleText, searchRows,
 } from "../src/examples.js";
+import toolkit from "../.generated/toolkit.json" with { type: "json" };
 import recording from "../src/replays.json" with { type: "json" };
 
 const keys = object => Object.keys(object).sort();
@@ -108,6 +109,6 @@ test("download names, bytes and published checksums cover only expected files", 
   for (const line of sums) {
     const [expected, path] = line.split("  ");
     assert.equal(sha(await readFile(new URL(path, source))), expected, path);
-    if (path === "files/butdidit.pyz") assert.equal(expected,recording.launcher);
+    if (path === "files/butdidit.pyz") assert.equal(expected,toolkit.sha256);
   }
 });

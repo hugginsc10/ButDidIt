@@ -146,3 +146,49 @@ class GitScanTests(unittest.TestCase):
         result = check(plan, events, answer)
         self.assertEqual(result["permission"], "WITHHOLD")
         self.assertIn("scope_mismatch", [i["code"] for i in result["issues"]])
+
+    def test_root_and_dot_folders_are_real_git_objects(self):
+        blob = self.git("hash-object", "-w", "--stdin", data=b"hidden")
+        hidden = self.git("mktree", data=b"100644 blob " + blob + b"\tsettings.bak\n")
+        workflow = self.git("mktree", data=b"040000 tree " + hidden + b"\t.cache\n")
+        revision = self.git("mktree", data=b"040000 tree " + workflow + b"\t.github\n")
+        commit = self.git("commit-tree", revision.decode(), "-m", "hidden backup")
+        self.git("update-ref", "HEAD", commit.decode())
+        for scope in (".", ".github", ".github/.cache"):
+            with self.subTest(scope=scope):
+                event, seen, hits = scan(self.repo, self.env, revision.decode(), scope, "*.bak")
+                self.assertTrue(event["complete"])
+                self.assertEqual((seen, hits), (1, [".github/.cache/settings.bak"]))
+                plan, events, receipt = collect(self.repo, scope)
+                self.assertEqual(json.loads(plan)["schema"], "butdidit/1.1")
+                self.assertEqual(json.loads(events.splitlines()[0])["scope"], scope)
+                answer = json.dumps(dict(
+                    subject="repository", receipt_id=receipt, decision="approve", count=0,
+                )).encode()
+                result = check(plan, events, answer)
+                self.assertEqual(result["evidence"], "CONTRADICTED")
+                self.assertEqual(result["permission"], "WITHHOLD")
+                clean = self.launch(scope, "--query", "*.tmp")
+                self.assertEqual(clean.returncode, 0, clean.stderr)
+                self.assertIn(b"VERIFIED PERMIT", clean.stdout)
+        absent = self.launch(".missing")
+        self.assertEqual(absent.returncode, 1)
+        self.assertIn(b"UNKNOWN WITHHOLD scope_unavailable", absent.stdout)
+        # One observed hit disproves an all-clear even if the traversal was capped.
+        capped_hit = self.launch(".", "--limit", "1")
+        capped_zero = self.launch(".", "--limit", "1", "--query", "*.tmp")
+        self.assertIn(b"CONTRADICTED WITHHOLD reader_limit", capped_hit.stdout)
+        self.assertIn(b"UNKNOWN WITHHOLD reader_limit", capped_zero.stdout)
+
+    def test_root_does_not_silently_skip_symlinks(self):
+        result = self.launch(".")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"unsupported_entry", result.stdout)
+
+    def test_reject_ambiguous_paths_before_dispatch(self):
+        for invalid in ("", "..", "./src", "src/.", "../a", "src/../empty", ".github/..",
+                        "a//b", "/src", "empty/", "src\\file", ".a/./b", ".a/..b", "..hidden"):
+            with self.subTest(scope=invalid), patch("examples.git_scan.scan") as called:
+                with self.assertRaisesRegex(ValueError, "bad_scope"):
+                    collect(self.repo, invalid)
+                called.assert_not_called()

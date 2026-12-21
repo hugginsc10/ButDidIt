@@ -26,3 +26,6 @@ __pycache__/
 /receipts/
 /samples/
 /git-receipt/
+/write-receipt/
+/site/public/
+/site/.generated/

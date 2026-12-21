@@ -1,10 +1,11 @@
-"""Strict JSON boundaries for the butdidit/1 receipt format."""
+"""Strict JSON boundaries for butdidit/1 and the 1.1 scan extension."""
 
 import hashlib
 import json
 import re
 
 VERSION = "butdidit/1"
+SCAN_VERSION = "butdidit/1.1"
 LIMITS = (16384, 1048576, 4096)
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 BASE = "run subject scope revision"
@@ -67,16 +68,20 @@ def count(value):
     require(type(value) is int, "bad_count")
 
 
-def target(obj):
+def validate_scope(scope, *, extended=False):
+    """A single dot names the root. Never normalize aliases or parent components."""
+    require(type(scope) is str and 0 < len(scope) <= 256, "bad_scope")
+    if extended and scope == ".":
+        return
+    for part in scope.split("/"):
+        name = part.removeprefix(".") if extended else part
+        require(len(part) <= 128 and IDENT.fullmatch(name), "bad_scope")
+
+
+def target(obj, *, extended=False):
     for field in ("run", "subject", "revision"):
         identifier(obj[field])
-    scope = obj["scope"]
-    require(
-        type(scope) is str
-        and 0 < len(scope) <= 256
-        and all(IDENT.fullmatch(part) for part in scope.split("/")),
-        "bad_scope",
-    )
+    validate_scope(obj["scope"], extended=extended)
 
 
 def write_fields(obj):
@@ -91,11 +96,13 @@ def pattern(value):
 
 def read_plan(raw):
     p = decode(raw, LIMITS[0])
-    require(p.get("schema") == VERSION, "unknown_schema")
+    require(p.get("schema") in (VERSION, SCAN_VERSION), "unknown_schema")
     require(p.get("task") in ("scan", "write"), "unknown_task")
     scan = p["task"] == "scan"
     shape(p, "schema task " + BASE + (" query checks" if scan else " " + WRITE + " allow_retry"))
-    target(p)
+    extended = p["schema"] == SCAN_VERSION
+    require(scan or not extended, "unknown_schema")
+    target(p, extended=extended)
     if scan:
         pattern(p["query"])
         checks = p["checks"]
@@ -131,7 +138,7 @@ def seal(plan: bytes, events: list[dict]) -> bytes:
     return body + encode(_trailer(plan, body, len(events))) + b"\n"
 
 
-def _validate(e):
+def _validate(e, *, extended):
     op = e.get("op")
     additions = {
         "check": "name passed",
@@ -141,7 +148,7 @@ def _validate(e):
     }
     require(type(op) is str and op in additions, "bad_operation")
     shape(e, EVENT + " " + additions[op])
-    target(e)
+    target(e, extended=extended)
     identifier(e["id"])
     if e["retry_of"] is not None:
         identifier(e["retry_of"])
@@ -197,7 +204,7 @@ def read_events(plan_raw, p, raw):
     previous = {}
     for seq, line in enumerate(parts, 1):
         e = decode(line, LIMITS[1])
-        _validate(e)
+        _validate(e, extended=p["schema"] == SCAN_VERSION)
         require(e["run"] == p["run"], "wrong_run")
         require(type(e["seq"]) is int and e["seq"] == seq, "bad_sequence")
         require(e["id"] not in ids, "repeated_receipt")

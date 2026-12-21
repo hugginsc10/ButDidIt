@@ -1,14 +1,16 @@
-"""Prepare only the allowlisted toolkit and reproducible packets for local preview."""
+"""Build the toolkit with Python alone, or stage all downloads for a website build."""
+
 import argparse
-import json
-import re
 from hashlib import sha256
+import json
 from pathlib import Path
+import re
+import subprocess
+import sys
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
-ROOT = Path(__file__).resolve().parents[1]
-PUBLIC = ROOT / "public"
-FILES = PUBLIC / "files"
+SITE = Path(__file__).resolve().parents[1]
+ROOT = SITE.parent
 SOURCES = Path(__file__).with_name("source-files.txt").read_text(encoding="utf-8").splitlines()
 LICENSES = (
     "react", "react-dom", "scheduler", "@tabler/icons-react",
@@ -16,55 +18,69 @@ LICENSES = (
 )
 FILM_FILES = ("preview.jpg", "ButDidIt.mp4", "ButDidIt.vtt")
 INPUTS = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
+ENTRY = b"from butdidit.__main__ import main\nraise SystemExit(main())\n"
 
 
-def write_zip(path, folder, entries):
+def write_zip(path, entries, prefix=""):
+    # Fixed order, timestamps and permissions keep rebuilds independent of the worktree.
     with ZipFile(path, "w") as archive:
         for name, body in sorted(entries.items()):
-            info = ZipInfo(f"{folder}/{name}")
+            info = ZipInfo(prefix + name)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            encoding = ZIP_STORED if name.endswith((".mp4", ".jpg")) else ZIP_DEFLATED
-            archive.writestr(info, body, compress_type=encoding, compresslevel=9)
+            method = ZIP_STORED if name.endswith((".mp4", ".jpg")) else ZIP_DEFLATED
+            archive.writestr(info, body, compress_type=method, compresslevel=9)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="reviewed toolkit source directory")
-    parser.add_argument("portrait", type=Path, help="matching 9:16 MP4")
-    args = parser.parse_args()
-    src = args.source.resolve()
+def toolkit(destination):
     source = {}
     for name in SOURCES:
         if not re.fullmatch(r"(?:butdidit/|examples/|demo/|tests/)?[\w.-]+", name) or ".." in name:
             raise ValueError(f"Unexpected source path {name}")
-        if name in source:
-            raise ValueError(f"Repeated source path {name}")
-        if (src / name).resolve() != src / name:
-            raise ValueError(f"Unexpected link in {name}")
-        source[name] = (src / name).read_bytes()
-    replays = json.loads((ROOT / "src/replays.json").read_bytes())
-    launcher = FILES / "butdidit.pyz"
-    if sha256(launcher.read_bytes()).hexdigest() != replays["launcher"]:
-        raise ValueError("Re-record with the selected launcher first")
-    with ZipFile(launcher) as app:
-        for name, body in source.items():
-            if (name == "LICENSE" or name.startswith("butdidit/")) and app.read(name) != body:
-                raise ValueError(f"Standalone app and source disagree on {name}")
-    write_zip(FILES / "ButDidIt-source.zip", "butdidit-source", source)
+        if name in source or (ROOT / name).resolve() != ROOT / name:
+            raise ValueError(f"Repeated or linked source path {name}")
+        source[name] = (ROOT / name).read_bytes()
+    app = {n: data for n, data in source.items() if n.startswith("butdidit/")}
+    app.update({"LICENSE": source["LICENSE"], "__main__.py": ENTRY})
+    destination.mkdir(parents=True, exist_ok=True)
+    write_zip(destination / "butdidit.pyz", app)
+    write_zip(destination / "ButDidIt-source.zip", source, "butdidit-source/")
+    return source
+
+
+def checksums(directory, names):
+    lines = [sha256((directory / name).read_bytes()).hexdigest() + "  " + name
+             for name in sorted(names)]
+    (directory / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="ascii")
+
+
+def website(public):
+    files = public / "files"
+    source = toolkit(files)
+    launcher = files / "butdidit.pyz"
+    version = subprocess.check_output(
+        [sys.executable, "-IBS", launcher, "--version"], text=True, timeout=30,
+    ).strip()
+    # The recordings retain their original provenance. Display the CLI we actually ship.
+    info = dict(version=version, sha256=sha256(launcher.read_bytes()).hexdigest())
+    metadata = SITE / ".generated"
+    metadata.mkdir(exist_ok=True)
+    (metadata / "toolkit.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
     for name in FILM_FILES:
-        (FILES / name).write_bytes(source["demo/" + name])
-    (FILES / "ButDidIt-vertical.mp4").write_bytes(args.portrait.read_bytes())
-    (FILES / "LICENSE.txt").write_bytes(source["LICENSE"])
-    (FILES / "FORMAT.md").write_bytes(source["FORMAT.md"])
+        (files / name).write_bytes(source["demo/" + name])
+    (files / "ButDidIt-vertical.mp4").write_bytes((ROOT / "film/ButDidIt-vertical.mp4").read_bytes())
+    (files / "LICENSE.txt").write_bytes(source["LICENSE"])
+    (files / "FORMAT.md").write_bytes(source["FORMAT.md"])
     notice = ["ButDidIt? website · third-party notices\n"]
     for package in LICENSES:
-        directory = ROOT / "node_modules" / package
+        directory = SITE / "node_modules" / package
         version = json.loads((directory / "package.json").read_bytes())["version"]
         notice.extend([f"{package} {version}", (directory / "LICENSE").read_text().strip()])
-    (FILES / "NOTICES.txt").write_text("\n\n".join(notice) + "\n", encoding="utf-8")
-    packets = PUBLIC / "packets"
+    (files / "NOTICES.txt").write_text("\n\n".join(notice) + "\n", encoding="utf-8")
+
+    packets = public / "packets"
     packets.mkdir(exist_ok=True)
+    replays = json.loads((SITE / "src/replays.json").read_bytes())
     records = dict(replays["cases"])
     for category, prefix in (("git", "git-"), ("prefixes", "first-")):
         for key, record in replays[category].items():
@@ -73,17 +89,28 @@ def main():
         raise ValueError("Review the new case selection")
     for key, record in records.items():
         payload = {dest: record[field].encode() for dest, field in INPUTS.items()}
-        write_zip(packets / (key + ".zip"), key, payload)
+        write_zip(packets / (key + ".zip"), payload, key + "/")
     allowed = {"files/" + key for key in (*FILM_FILES, "ButDidIt-vertical.mp4",
                "ButDidIt-source.zip", "butdidit.pyz", "LICENSE.txt", "FORMAT.md", "NOTICES.txt")}
     allowed.update("packets/" + key + ".zip" for key in records)
-    unexpected = {p.relative_to(PUBLIC).as_posix() for p in PUBLIC.rglob("*")
+    unexpected = {p.relative_to(public).as_posix() for p in public.rglob("*")
                   if p.is_file()} - allowed - {"SHA256SUMS.txt"}
     if unexpected:
         raise ValueError(f"Unexpected public files {unexpected}")
-    sums = [sha256((PUBLIC / name).read_bytes()).hexdigest() + "  " + name for name in sorted(allowed)]
-    (PUBLIC / "SHA256SUMS.txt").write_text("\n".join(sums) + "\n", encoding="ascii")
-    print(f"Packed {len(source)} source files, {len(records)} replays, {len(sums)} checksums")
+    checksums(public, allowed)
+    print(f"Packed {len(source)} source files, {len(records)} replays, {len(allowed)} checksums")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--toolkit", action="store_true", help="build only CLI and source into dist/")
+    if parser.parse_args().toolkit:
+        out = ROOT / "dist"
+        toolkit(out)
+        checksums(out, ["butdidit.pyz", "ButDidIt-source.zip"])
+        print("Built dist/butdidit.pyz, dist/ButDidIt-source.zip and dist/SHA256SUMS.txt")
+    else:
+        website(SITE / "public")
 
 
 if __name__ == "__main__":

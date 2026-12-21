@@ -6,7 +6,7 @@ import sharp from "sharp";
 process.chdir(fileURLToPath(new URL("../",import.meta.url)));
 for (const [source, target, width, tall] of [
   ["demo/ButDidIt.mp4", "demo/preview.jpg", 1200, false],
-  ["downloads/ButDidIt-vertical.mp4", "site/src/assets/portrait.webp", 648, true],
+  ["film/ButDidIt-vertical.mp4", "site/src/assets/portrait.webp", 648, true],
 ]) {
   const frame = execFileSync("ffmpeg", ["-v","error","-i",source,"-vf","select=eq(n\\,78)",
     "-frames:v","1","-q:v","2","-vcodec","mjpeg","-f","image2pipe","pipe:1"], {maxBuffer:4*1024*1024});

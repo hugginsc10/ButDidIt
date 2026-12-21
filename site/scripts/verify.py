@@ -32,6 +32,10 @@ def verify_files(root, offline):
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
     require(len(seen) == 41, "Unreviewed changes to the download set")
+    for folder in ("files", "packets"):
+        actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
+        require(actual == {n for n in seen if n.startswith(folder + "/")},
+                f"Unexpected files in {folder}")
     if offline:
         html = offline.read_text(encoding="utf-8")
         raw = html.split("<script>window.__BDI_FILES__=", 1)[1].split(";</script>", 1)[0]
@@ -88,6 +92,17 @@ def compare_source(archive, checkout, sources):
                 f"Stale source archive: {name}. Rebuild with site/scripts/package.py")
 
 
+def compare_launcher(archive, checkout):
+    """Check every member including the bootstrap before executing the zipapp."""
+    expected = {"__main__.py": b"from butdidit.__main__ import main\nraise SystemExit(main())\n",
+                "LICENSE": (checkout / "LICENSE").read_bytes()}
+    for path in (checkout / "butdidit").glob("*.py"):
+        expected["butdidit/" + path.name] = path.read_bytes()
+    require(sorted(archive.namelist()) == sorted(expected), "Unexpected CLI contents")
+    for name, data in expected.items():
+        require(archive.read(name) == data, f"Stale CLI member: {name}")
+
+
 def verify_source(base, root, records):
     with ZipFile(root / "files/ButDidIt-source.zip") as archive:
         compare_source(archive, SITE.parent, SOURCES)
@@ -97,9 +112,16 @@ def verify_source(base, root, records):
         require((src / local).read_bytes() == (root / "files" / public).read_bytes(), public)
     for name in ("ButDidIt.mp4", "ButDidIt.vtt", "preview.jpg"):
         require((src / "demo" / name).read_bytes() == (root / "files" / name).read_bytes(), name)
-    with ZipFile(base / "butdidit.pyz") as archive:
-        for path in [src / "LICENSE", *(src / "butdidit").glob("*.py")]:
-            require(archive.read(path.relative_to(src).as_posix()) == path.read_bytes(), path.name)
+    vertical = "ButDidIt-vertical.mp4"
+    require((SITE.parent / "film" / vertical).read_bytes() == (root / "files" / vertical).read_bytes(),
+            vertical)
+    cli = base / "butdidit.pyz"
+    with ZipFile(cli) as archive:
+        compare_launcher(archive, SITE.parent)
+    info = json.loads((SITE / ".generated/toolkit.json").read_bytes())
+    version, _ = run(base, ["butdidit.pyz", "--version"])
+    require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest()),
+            "CLI metadata mismatch")
     docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "CONTRIBUTING.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
@@ -127,6 +149,12 @@ def verify_source(base, root, records):
     require(film == records["terminal"], "Git export transcript")
     out, _ = run(src, ["-m","butdidit","check","receipts/B-retry","--json"], 1)
     require(json.loads(out)["issues"][0]["code"] == "match_seen", "README Git case")
+    for scenario, code, evidence in (("lost-reply", 0, "VERIFIED"), ("retry", 0, "VERIFIED"),
+                                     ("pending", 1, "UNKNOWN"), ("duplicate", 1, "CONTRADICTED")):
+        receipt = base / ("write-" + scenario)
+        run(src, ["-m", "examples.sqlite_write", scenario, "--export", str(receipt)], code)
+        out, _ = run(base, ["butdidit.pyz", "check", str(receipt), "--json"], code)
+        require(json.loads(out)["evidence"] == evidence, "SQLite replay " + scenario)
     tests = {}
     for name in ("tests", "examples"):
         _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"])
@@ -146,13 +174,13 @@ def main():
     with TemporaryDirectory(prefix="clean launch ") as temp:
         base = Path(temp)
         cli = (root / "files/butdidit.pyz").read_bytes()
-        require(sha256(cli).hexdigest() == data["launcher"], "Unrecognized CLI")
         (base / "butdidit.pyz").write_bytes(cli)
         tests = verify_source(base, root, data)
         counts = packets(base, root, data)
     print(json.dumps(dict(python=sys.version.split()[0], downloads=checked, sources=len(SOURCES),
                           offline=bool(args.offline), exact_replays_by_exit=counts,
-                          tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24")))
+                          tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24",
+                          sqlite_replays=4)))
 
 
 if __name__ == "__main__":

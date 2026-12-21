@@ -35,7 +35,7 @@ The script builds two temporary Git trees. A runs without a cap and reaches the 
 
 To inspect the three receipts, run `python3 two_zeros.py --export receipts` with a new folder name. Then run `python3 -m butdidit check receipts/B-retry --json`. Expect `match_seen` and exit 1.
 
-**No Git?** From the source folder, run `python3 -m butdidit demo` for filesystem and SQLite examples. The standalone CLI is in `site/public/files/butdidit.pyz` in the GitHub checkout. If you have just that file, run `python3 butdidit.pyz demo` from its folder. Substitute `python3 butdidit.pyz` for `python3 -m butdidit` in the toolkit commands below.
+**No Git?** Run `python3 -m butdidit demo` from the source folder for filesystem and SQLite examples. If you have the standalone CLI, substitute `python3 butdidit.pyz` for `python3 -m butdidit` in the toolkit commands below. To build your own copy from the GitHub checkout, run `python3 -IBS site/scripts/package.py --toolkit`, then `python3 dist/butdidit.pyz demo`.
 
 ## Try a real Git search
 
@@ -60,9 +60,38 @@ python3 -m examples.git_scan . missing-folder
 
 A missing folder prints `scope_unavailable` and exits 1. Git can return an empty listing for both a missing and an empty folder. [The reader](examples/git_tree.py) checks the folder's type at the pinned tree before listing it.
 
-**Use your own repository.** Stay in the ButDidIt source directory and replace `.` with the root of a trusted local Git repository and `butdidit` with its required folder, for example `python3 -m examples.git_scan ../my-app src --query '*.bak'`. This reads the committed tree at HEAD and ignores working-copy changes. Symlinks, submodules and a reader cap such as `--limit 1` can leave the search incomplete.
+To scan the entire committed tree or just its GitHub configuration, try either command.
+
+```sh
+python3 -m examples.git_scan . .
+python3 -m examples.git_scan . .github
+```
+
+The first argument points to a trusted local repository. The second names the required directory under its pinned HEAD. Use `.` for the root, or a name such as `.github/workflows`. These scopes use the scan extension in [the receipt format](FORMAT.md). Parent paths and aliases like `./src` are invalid.
+
+**Use your own repository.** Stay in the ButDidIt source directory and try `python3 -m examples.git_scan ../my-app src --query '*.bak'`. This reads committed files, including hidden ones, and ignores working-copy changes. Symlinks, submodules and a reader cap such as `--limit 1` can leave the search incomplete.
 
 [The integration](examples/git_scan.py) makes a real Git call and scripts the caller's answer. To connect your tool, use `collect()` to get the plan, sealed events and receipt ID. Give the caller the ID and tool result. Pass its original structured answer bytes to `check(plan, events, answer)`. Only `PERMIT` clears the action. The checker cannot infer a verdict from free-form chat.
+
+## Did the write happen twice?
+
+The reply disappeared. Before you retry, check what actually committed. [The SQLite example](examples/sqlite_write.py) opens a temporary database, writes a record and checks the result from a second connection. Every scenario challenges the same scripted claim of exactly one write.
+
+```sh
+python3 -m examples.sqlite_write lost-reply --export write-receipt
+python3 -m butdidit check write-receipt --json
+```
+
+Use a new export directory. Run `python3 -m examples.sqlite_write pending` to see why **zero visible rows can still be unsafe to retry**. Try each scenario by name.
+
+| Scenario | What the adapter observed | Evidence | Decision |
+| --- | --- | --- | --- |
+| `lost-reply` | One committed row. No second submission. | VERIFIED | PERMIT |
+| `pending` | Zero visible rows while the first transaction is open. | UNKNOWN | WITHHOLD |
+| `retry` | Confirmed rollback, settled zero, then one authorized same-key retry. | VERIFIED | PERMIT |
+| `duplicate` | One acknowledged submission produced two durable rows. | CONTRADICTED | WITHHOLD |
+
+The two withheld scenarios exit 1. The database is disposable. Only an explicit export saves the three receipt files. This example owns the only writer, so it can check transaction state directly. A remote service needs its own way to prove the original write can no longer commit.
 
 ## Find the bug in your checker
 

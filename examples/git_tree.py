@@ -6,6 +6,8 @@ import os
 import re
 import subprocess
 
+from butdidit.wire import validate_scope
+
 
 def git_environment():
     # Ignore the caller's GIT_DIR, index, replacement objects and credentials.
@@ -53,7 +55,8 @@ def scan(directory, env, revision, scope, query, limit=None):
 
     # A path filter on ls-tree exits 0 even when the requested folder is absent.
     # Resolve the folder as an object and enumerate that exact subtree instead.
-    target = f"{revision}:{scope}"
+    validate_scope(scope, extended=True)
+    target = revision if scope == "." else f"{revision}:{scope}"
     probe = subprocess.run(
         ["git", "cat-file", "-t", target], cwd=directory, env=env, capture_output=True, timeout=15,
     )
@@ -73,7 +76,7 @@ def scan(directory, env, revision, scope, query, limit=None):
                     name = path.decode("utf-8")
                     seen += 1
                     if fnmatchcase(name.rsplit("/", 1)[-1], query):
-                        hits.append(f"{scope}/{name}")
+                        hits.append(name if scope == "." else f"{scope}/{name}")
             rc = process.wait(timeout=45)
         except (ValueError, OSError, subprocess.TimeoutExpired):
             process.kill()

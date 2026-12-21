@@ -8,10 +8,37 @@ import unittest
 from zipfile import ZipFile
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-compare_source = runpy.run_path(str(SCRIPTS / "verify.py"))["compare_source"]
+verify = runpy.run_path(str(SCRIPTS / "verify.py"))
+compare_source = verify["compare_source"]
+compare_launcher = verify["compare_launcher"]
+build = runpy.run_path(str(SCRIPTS / "package.py"))
 
 
 class SourceArchive(unittest.TestCase):
+    def test_toolkit_build_matches_both_manifests_without_node(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            build["toolkit"](root)
+            with ZipFile(root / "butdidit.pyz") as archive:
+                compare_launcher(archive, SCRIPTS.parents[1])
+            with ZipFile(root / "ButDidIt-source.zip") as archive:
+                compare_source(archive, SCRIPTS.parents[1], verify["SOURCES"])
+
+    def test_rejects_extra_or_changed_cli_members_before_running(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "LICENSE").write_bytes(b"license")
+            (root / "butdidit").mkdir()
+            (root / "butdidit/__init__.py").write_bytes(b"current")
+            members = {"LICENSE": b"license", "__main__.py": build["ENTRY"],
+                       "butdidit/__init__.py": b"current"}
+            for name in ("__main__.py", "butdidit/__init__.py", "extra.py"):
+                with self.subTest(name=name), ZipFile(BytesIO(), "w") as archive:
+                    for path, data in {**members, name: b"changed"}.items():
+                        archive.writestr(path, data)
+                    with self.assertRaisesRegex(ValueError, "Stale CLI member|Unexpected CLI"):
+                        compare_launcher(archive, root)
+
     def test_stale_contributor_guide_fails_before_extraction(self):
         with TemporaryDirectory() as tmp, ZipFile(BytesIO(), "w") as archive:
             root = Path(tmp).resolve()

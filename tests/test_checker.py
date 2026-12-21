@@ -488,3 +488,44 @@ class LedgerTests(unittest.TestCase):
         trailer = dict(json.loads(end), sha256=hashlib.sha256(p + b"\0" + body).hexdigest())
         self.assertEqual(check(p, body + raw(trailer) + b"\r\n", a)["permission"], "PERMIT")
         self.assertEqual(check(p, t[:-1] + b"\r\n", a)["permission"], "PERMIT")
+
+
+class ScopeVersions(unittest.TestCase):
+    def test_new_scopes_require_explicit_scan_schema(self):
+        p, events, answer = parts("clean-scope")
+        for scope in (".", ".github", "src/.cache", ".a/" + "b" * 128, "." + "c" * 127):
+            with self.subTest(scope=scope):
+                ledger = [dict(event, scope=scope) for event in events]
+                old = dict(p, scope=scope)
+                new = dict(old, schema="butdidit/1.1")
+                self.assertFalse(evaluate(old, ledger, answer)["input_valid"])
+                self.assertEqual(evaluate(new, ledger, answer)["permission"], "PERMIT")
+                changed = ledger[:-1] + [dict(ledger[-1], scope="copy")]
+                mismatch = evaluate(new, changed, answer)
+                self.assertIn("scope_mismatch", [issue["code"] for issue in mismatch["issues"]])
+                self.assertEqual(mismatch["permission"], "WITHHOLD")
+                self.assertFalse(evaluate(p, ledger, answer)["input_valid"])
+
+    def test_malformed_plan_and_event_scopes_stay_invalid(self):
+        p, events, answer = parts("clean-scope")
+        p["schema"] = "butdidit/1.1"
+        for bad in ("..", "...", "./src", "src/./ok", "src/../ok", ".git//objects",
+                    "/absolute", "repo/", "repo\\sub", "..x", ".a:b", "b\0c", "a" * 129,
+                    "." + "a" * 128, "a" * 128 + "/" + "b" * 128, None, [], 1):
+            with self.subTest(scope=bad):
+                invalid_event = events[:-1] + [dict(events[-1], scope=bad)]
+                for v in (evaluate(dict(p, scope=bad), events, answer),
+                          evaluate(p, invalid_event, answer)):
+                    self.assertFalse(v["input_valid"])
+                    self.assertEqual(v["permission"], "WITHHOLD")
+                    self.assertEqual(v["issues"][0]["code"], "input.bad_scope")
+
+    def test_extension_does_not_expand_ids_or_writes(self):
+        p, events, answer = parts("clean-scope")
+        p["schema"] = "butdidit/1.1"
+        self.assertFalse(evaluate(dict(p, run=".id"), events, answer)["input_valid"])
+        invalid_event = events[:-1] + [dict(events[-1], id=".id")]
+        self.assertFalse(evaluate(p, invalid_event, answer)["input_valid"])
+        p, events, answer = parts("lost-reply")
+        self.assertFalse(evaluate(dict(p, schema="butdidit/1.1"), events, answer)["input_valid"])
+        self.assertFalse(evaluate(dict(p, scope=".db"), events, answer)["input_valid"])

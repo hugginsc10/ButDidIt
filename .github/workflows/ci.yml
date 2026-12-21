@@ -41,6 +41,13 @@ jobs:
         run: |
           python -m examples.git_scan . butdidit --export "$RUNNER_TEMP/receipt"
           python -m butdidit check "$RUNNER_TEMP/receipt" --json
+          python -m examples.git_scan . .
+          python -m examples.git_scan . .github
+      - name: Record and replay a write with a lost reply
+        run: |
+          python -m examples.sqlite_write lost-reply --export "$RUNNER_TEMP/write-receipt"
+          python -m butdidit check "$RUNNER_TEMP/write-receipt" --json
+          python -m examples.sqlite_write retry
 
   site:
     name: Website and downloadable source
@@ -56,11 +63,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+      - name: Build the toolkit with Python alone and check archive drift detection
+        run: |
+          test -z "$(git ls-files public .generated)"
+          python -IBS scripts/package.py --toolkit
+          python -IBS ../dist/butdidit.pyz suite
+          python -m unittest discover -s tests -p 'test_*.py' -v
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - name: Test archive drift detection
-        run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Build and test the website
         run: |
           npm ci
@@ -68,4 +79,8 @@ jobs:
           npm test
           npm run offline
       - name: Compare the ZIP with this checkout and replay all downloads
-        run: python -IBS scripts/verify.py --offline ButDidIt.html
+        run: |
+          cmp ../dist/butdidit.pyz dist/client/files/butdidit.pyz
+          cmp ../dist/ButDidIt-source.zip dist/client/files/ButDidIt-source.zip
+          python -IBS scripts/verify.py --offline ButDidIt.html
+          test -z "$(git status --porcelain)"

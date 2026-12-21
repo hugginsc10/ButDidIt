@@ -31,19 +31,18 @@ For a reusable case in the portable suite, follow these steps.
 4. Test permission, exact cause and physical outcome separately. A policy that always refuses must fail the positive controls. Never branch on fixture IDs in the checker. Treat a change to the wire contract as a versioned change.
 5. Add the ID to the README. Rerun the commands above. Keep generated data, credentials, machine paths and client logs outside this tree.
 
-## Keep downloads in sync
+## What goes in a pull request
 
-The GitHub checkout includes the website and downloadable source. If you change a file listed in `site/scripts/source-files.txt`, rebuild the source archive and checksums. Add new toolkit files to that list when they belong in the download. For changes to the checker or recorded cases, update the standalone CLI and recordings first. See `WEBSITE.md` in the GitHub checkout for the full process.
+For a Python or documentation change, commit the source, tests and relevant docs. Python with SQLite and Git are all you need for the checks above. CI generates the downloads, compares their contents with the checkout, and replays the saved examples. Keep generated archives, checksums and exported receipts out of commits.
 
-For documentation, demo or example changes, run these commands from the repository root with Node.js 22.12+ and Python 3.10+.
+In a GitHub checkout, add new toolkit files to `site/scripts/source-files.txt` when they belong in the source download. To inspect the CLI and source ZIP yourself, run the following from the repository root.
 
 ```sh
-npm ci --prefix site
-python3 -IBS site/scripts/package.py . site/public/files/ButDidIt-vertical.mp4
-python3 -IBS site/scripts/verify.py --root site/public
+python3 -IBS site/scripts/package.py --toolkit
+python3 dist/butdidit.pyz suite
 ```
 
-Commit the regenerated files along with your change. The verifier compares the source ZIP with the checkout before running its examples. Run it only on code you trust.
+Website changes and deliberate updates to the recorded cases are covered in `WEBSITE.md` in the GitHub checkout.
 
 ## Optional local packaging
 

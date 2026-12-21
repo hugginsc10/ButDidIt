@@ -237,7 +237,7 @@ for(const sec of qa){
 paint(2.6);
 writeFileSync('../qa/frames/'+fmt+'-poster.png',screen.toBuffer('image/png'));
 if(process.argv.includes('--video')){
-  const target=tall?'../downloads/ButDidIt-vertical.mp4':'../demo/ButDidIt.mp4';
+  const target=tall?'ButDidIt-vertical.mp4':'../demo/ButDidIt.mp4';
   const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',W+'x'+H,'-r','30','-i','pipe:0','-i','score.wav','-i','../demo/ButDidIt.vtt',
     '-map','0:v','-map','1:a','-map','2:s:0','-c:s','mov_text','-disposition:s:0','0','-metadata:s:s:0','language=eng','-t','30','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-threads','5','-preset','medium','-crf','15','-profile:v','high','-level','4.1','-color_range','tv','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-movflags','+faststart','-c:a','aac','-b:a','160k','-ar','48000','-metadata','title=ButDidIt? | Two searches, zero matches','-metadata','artist=Chas Huggins',target],
     {stdio:['pipe','ignore','inherit']});

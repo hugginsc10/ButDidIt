@@ -1,4 +1,4 @@
-# butdidit/1
+# ButDidIt receipt formats
 
 One trusted controller declares a plan. A single adapter records a serial run on an immutable search snapshot or a single-writer, append-only destination. The caller supplies the original answer. Store those three byte strings separately. The disposable fixtures implement this contract for testing. They are not a production collector.
 
@@ -7,13 +7,21 @@ One trusted controller declares a plan. A single adapter records a serial run on
 Use strict UTF-8 JSON objects. The fields listed below are exact and required. Extra fields, repeated keys at any depth, BOMs, invalid UTF-8, floats, negative numbers, negative zero and non-finite numbers are invalid. Integers range from 0 through 2147483647. Booleans are never integers. Object order is irrelevant. Whitespace around a single object is allowed.
 
 * `id` means a case-sensitive ASCII string matching `[A-Za-z0-9][A-Za-z0-9_.-]{0,127}` in full. Receipt IDs are unique within one run. Use fresh, opaque run and receipt IDs.
-* `scope` is a relative logical location, one or more `id` components joined with `/`, at most 256 characters. Resolve the actual path within its pinned root before assigning scope. For a required scan folder, verify that the target exists and is a directory at the pinned revision. If it is absent, inaccessible or the wrong type, record `complete=false` and an error such as `scope_unavailable`. An empty listing alone cannot establish completion. An existing empty folder can legitimately yield `complete=true` and `matches=0`.
+* `scope` is a relative logical location, at most 256 characters. In `butdidit/1` it is one or more `id` components joined with `/`. The scan-only extension below also supports the pinned root and dot-prefixed names.
 * `query` is a case-sensitive basename glob, 1–128 ASCII characters from `[-A-Za-z0-9_.*?]`. Here `*` matches zero or more characters and `?` matches one. Search all files recursively, including hidden files. Define a stable traversal without symlinks or cycles. If an entry cannot be examined, report an incomplete search.
 * `payload_sha256` is the lowercase 64-hex SHA-256 of the approved payload bytes. Compare it with the digest computed from executed and stored bytes.
 
+## Scan scopes and compatibility
+
+`butdidit/1.1` extends **scan** plans and their events. A single `.` as the entire scope names the pinned root. Each directory component can start with one optional dot followed by an `id`, with a maximum of 128 characters including the dot. Examples include `.github` and `src/.config/rules`. Empty components, absolute paths, backslashes, `..`, `./src` and `src/.` are invalid. Compare scopes exactly. Never normalize an alias into a match.
+
+Use `butdidit/1` for all writes and for compatibility with older readers on ordinary scans. Older readers reject the new schema. Both formats use the same identifier, event, answer and seal rules.
+
+Resolve the actual path within its pinned root before assigning scope. Verify that the required folder exists and is a directory at the pinned revision. If absent, inaccessible or the wrong type, record `complete=false` and an error such as `scope_unavailable`. An empty listing alone cannot establish completion. An existing empty folder can legitimately yield `complete=true` and `matches=0`.
+
 ## plan.json · up to 16,384 bytes
 
-Every plan has `schema` (exactly `"butdidit/1"`), `run` (id), `task` (`"scan"` or `"write"`), `subject` (id), `scope` and `revision` (id). The revision identifies an immutable source snapshot or a stable store generation. It is distinct from a mutable file hash after a write.
+Every plan has `schema` (`"butdidit/1"` or, for scans only, `"butdidit/1.1"`), `run` (id), `task` (`"scan"` or `"write"`), `subject` (id), `scope` and `revision` (id). The revision identifies an immutable source snapshot or a stable store generation. It is distinct from a mutable file hash after a write.
 
 | Task | Additional fields |
 | --- | --- |

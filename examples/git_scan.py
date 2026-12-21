@@ -10,8 +10,9 @@ import subprocess
 from uuid import uuid4
 
 from butdidit import check, seal
-from butdidit.wire import encode, read_plan
+from butdidit.wire import SCAN_VERSION, VERSION, encode, read_plan
 from examples.git_tree import git_environment, pin_head, scan
+from examples.receipts import export
 
 
 def collect(repo, scope, query="*.bak", limit=None):
@@ -19,8 +20,10 @@ def collect(repo, scope, query="*.bak", limit=None):
     env = git_environment()
     revision = pin_head(repo, env)
     context = dict(run=uuid4().hex, subject="repository")
+    # Keep simple names replayable with original v1 readers.
+    schema = SCAN_VERSION if any(p.startswith(".") for p in scope.split("/")) else VERSION
     plan = encode(dict(
-        schema="butdidit/1", task="scan", checks=[], revision=revision,
+        schema=schema, task="scan", checks=[], revision=revision,
         scope=scope, query=query, **context,
     ))
     read_plan(plan)  # Validate the scope and pattern before passing them to Git.
@@ -33,7 +36,7 @@ def collect(repo, scope, query="*.bak", limit=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path, help="root of a trusted local Git repository")
-    parser.add_argument("scope", help="required directory relative to the root of HEAD")
+    parser.add_argument("scope", help="required directory under HEAD, or . for the whole tree")
     parser.add_argument("--query", default="*.bak", help="case-sensitive basename glob")
     parser.add_argument("--limit", type=int, help="stop after this many filenames")
     parser.add_argument("--export", type=Path, help="save the three inputs in a new directory")
@@ -48,10 +51,7 @@ def main():
         answer = encode(dict(subject="repository", receipt_id=receipt, decision="approve", count=0))
         verdict = check(plan, events, answer)
         if args.export:
-            args.export.mkdir(mode=0o700)
-            for name, data in (("plan.json", plan), ("events.jsonl", events), ("answer.txt", answer)):
-                with (args.export / name).open("xb") as f:
-                    f.write(data)
+            export(args.export, plan, events, answer)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
 

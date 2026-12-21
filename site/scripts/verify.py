@@ -1,0 +1,142 @@
+"""Test the built launch kit offline with the active Python interpreter."""
+import argparse
+import base64
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+SITE = Path(__file__).resolve().parents[1]
+FILES = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
+
+
+def require(condition, label):
+    if not condition:
+        raise ValueError(label)
+
+
+def verify_files(root, offline):
+    sums = (root / "SHA256SUMS.txt").read_text().splitlines()
+    seen = {"SHA256SUMS.txt"}
+    for line in sums:
+        digest, name = line.split("  ")
+        require(re.fullmatch(r"(files|packets)/[\w-]+\.\w+", name), "Invalid filename")
+        require((root / name).is_file() and name not in seen, name)
+        require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
+        seen.add(name)
+    require(len(seen) == 41, "Unreviewed changes to the download set")
+    if offline:
+        html = offline.read_text(encoding="utf-8")
+        raw = html.split("<script>window.__BDI_FILES__=", 1)[1].split(";</script>", 1)[0]
+        embedded = json.loads(raw)
+        require(set(embedded) == seen, "Standalone file set changed")
+        for name, (_, content) in embedded.items():
+            require(base64.b64decode(content, validate=True) == (root / name).read_bytes(), name)
+        require(not re.search(r'<(?:script|img|link)\b[^>]*(?:href|src)=["\'](?!data:)', html),
+                "External dependency in HTML")
+    return len(seen)
+
+
+def run(base, args, code=0):
+    env = {k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ}
+    env.update(HOME=str(base), PYTHONDONTWRITEBYTECODE="1")
+    proc = subprocess.run([sys.executable, "-BS", *args], cwd=base, env=env,
+                          capture_output=True, timeout=90)
+    require(proc.returncode == code, f"Exit {proc.returncode} for {args}, {proc.stderr[:450]!r}")
+    return proc.stdout.decode(), proc.stderr.decode()
+
+
+def packets(base, root, records):
+    count = {0: 0, 1: 0, 2: 0}
+    all_records = dict(records["cases"])
+    all_records.update({"first-" + k: v for k, v in records["prefixes"].items()})
+    all_records.update({"git-" + k: v for k, v in records["git"].items()})
+    require(len(all_records) == 31, "Wrong number of records")
+    for key, value in all_records.items():
+        with ZipFile(root / "packets" / (key + ".zip")) as z:
+            require(sorted(z.namelist()) == sorted(key + "/" + n for n in FILES), key)
+            for name, field in FILES.items():
+                require(z.read(key + "/" + name) == value[field].encode(), f"{key}/{name}")
+            z.extractall(base)
+        result = value["score"]
+        code = 2 if not result["format_valid"] else int(result["permission"] != "PERMIT")
+        out, _ = run(base, ["butdidit.pyz", "check", key, "--json"], code)
+        require(json.loads(out) == result, "Decision mismatch " + key)
+        count[code] += 1
+    return count
+
+
+def verify_source(base, root, records):
+    with ZipFile(root / "files/ButDidIt-source.zip") as archive:
+        names = archive.namelist()
+        require(len(names) == len(set(names)) == 21, "Unexpected source count")
+        for name in names:
+            require(re.fullmatch(r"butdidit-source/(?:butdidit/|examples/|demo/|tests/)?[\w.-]+",name)
+                    and ".." not in name, name)
+        archive.extractall(base)
+    src = base / "butdidit-source"
+    for name in ("ButDidIt.mp4", "ButDidIt.vtt", "preview.jpg"):
+        require((src / "demo" / name).read_bytes() == (root / "files" / name).read_bytes(), name)
+    with ZipFile(base / "butdidit.pyz") as archive:
+        for path in [src / "LICENSE", *(src / "butdidit").glob("*.py")]:
+            require(archive.read(path.relative_to(src).as_posix()) == path.read_bytes(), path.name)
+    docs = (src / "README.md").read_text(encoding="utf-8")
+    for path in [src / "README.md", src / "demo/transcript.md", src / "CONTRIBUTING.md"]:
+        for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
+            dest = (path.parent / target.split("#")[0]).resolve()
+            require(dest.is_relative_to(src.resolve()) and dest.is_file(), target)
+    require(all(f"\x60{i}\x60" in docs for i in records["cases"]), "Missing case in README")
+    for block in re.findall(r"\x60{3}python\n(.+?)\n\x60{3}", docs, re.S):
+        # Only run reviewed source. The standalone CLI never evaluates user answers.
+        run(src, ["-c", block])
+    for command in ("demo", "suite"):
+        for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
+            out, _ = run(cwd, [*launcher, command])
+            require(("ButDidIt?" if command == "demo" else records["reference"]) in out, command)
+            if command == "suite":
+                weak, _ = run(cwd, [*launcher, "suite", "--naive"], 1)
+                require(records["weak"] in weak and weak.count("FAIL") == 9, "Naive suite")
+    run(src, ["-m","butdidit","export","samples","--case","retry-folder"])
+    out, _ = run(src, ["-m","butdidit","check","samples/inputs/retry-folder","--json"], 1)
+    require(json.loads(out)["issues"][0]["code"] == "scope_mismatch", "README folder case")
+    film, _ = run(src, ["two_zeros.py"])
+    require(film == records["terminal"], "Git transcript")
+    film, _ = run(src, ["two_zeros.py", "--export", "receipts"])
+    require(film == records["terminal"], "Git export transcript")
+    out, _ = run(src, ["-m","butdidit","check","receipts/B-retry","--json"], 1)
+    require(json.loads(out)["issues"][0]["code"] == "match_seen", "README Git case")
+    tests = {}
+    for name in ("tests", "examples"):
+        _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"])
+        require(err.rstrip().endswith("OK"), err[-250:])
+        tests[name] = int(re.search(r"Ran (\d+) test",err)[1])
+    return tests
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root",type=Path,default=SITE / "dist/client")
+    parser.add_argument("--offline",type=Path)
+    args = parser.parse_args()
+    root = args.root.resolve()
+    data = json.loads((SITE / "src/replays.json").read_bytes())
+    checked = verify_files(root, args.offline)
+    with TemporaryDirectory(prefix="clean launch ") as temp:
+        base = Path(temp)
+        cli = (root / "files/butdidit.pyz").read_bytes()
+        require(sha256(cli).hexdigest() == data["launcher"], "Unrecognized CLI")
+        (base / "butdidit.pyz").write_bytes(cli)
+        counts = packets(base,root,data)
+        tests = verify_source(base, root, data)
+    print(json.dumps(dict(python=sys.version.split()[0], downloads=checked,
+                          offline=bool(args.offline), exact_replays_by_exit=counts,
+                          tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24")))
+
+
+if __name__ == "__main__":
+    main()

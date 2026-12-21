@@ -1,0 +1,90 @@
+import { IconArrowUp, IconChevronRight } from "@tabler/icons-react";
+import { Command, Download } from "./Controls.jsx";
+import { version } from "./examples.js";
+import mask from "./assets/mark.webp";
+
+function More({title, children}) {
+  return <details className="more">
+    <summary><IconChevronRight aria-hidden size={20}/>{title}</summary>
+    <div>{children}</div>
+  </details>;
+}
+
+export function Docs({manual}) {
+  return <section className="section docs" id="docs" tabIndex={-1} aria-labelledby="docs-heading">
+    <div className="eyebrow">Docs</div>
+    <h2 id="docs-heading">Try it <strong>offline.</strong></h2>
+    <p className="intro">You need Python 3.10+ with SQLite. The Git demo also needs Git. No install, model or API key required.</p>
+    <div className="quickstart">
+      <div>
+        <h3>Run the toolkit</h3>
+        <p>Save the single-file CLI. In your downloads folder, run the built-in examples, then check all 24 cases.</p>
+        <Download className="primary compact" path="files/butdidit.pyz">Download CLI (.pyz)</Download>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz demo</Command>
+        <Command manual={manual}>python3 butdidit.pyz suite</Command>
+      </div>
+    </div>
+    <div className="quickstart">
+      <div>
+        <h3>Recreate the film</h3>
+        <p>Extract the source and open the <code>butdidit-source</code> folder. Run the Git example and try the deliberately weak checker.</p>
+        <Download className="secondary compact" path="files/ButDidIt-source.zip">Download source (.zip)</Download>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 two_zeros.py</Command>
+        <Command manual={manual}>python3 -m butdidit suite --naive</Command>
+        <p>The weak checker matches 15 of 24 expected decisions. It lets nine false approvals through and exits 1.</p>
+      </div>
+    </div>
+    <div className="guides">
+      <More title="How does the checker decide?">
+        <p>A plan sets the target. A trusted tool adapter records what actually ran. ButDidIt compares the events and the caller’s structured answer with the plan. A receipt is the recorded observation cited by that answer.</p>
+        <p><b>Verified</b> means the tool evidence establishes success. <b>Unknown</b> means there’s a gap. <b>Contradicted</b> means the recorded result conflicts with success.</p>
+        <p>The checker also tests the answer. A correct refusal can be supported even when an operation failed. Only <code>PERMIT</code> clears the positive action.</p>
+        <Download path="files/FORMAT.md">Read the input contract (.md)</Download>
+      </More>
+      <More title="How do I test my own checker?">
+        <p>In the source folder, replace <code>your_gate</code> in <code>examples/test_your_checker.py</code>. It receives the bytes of <code>plan.json</code>, <code>events.jsonl</code> and <code>answer.txt</code>. Return <code>PERMIT</code> or <code>WITHHOLD</code>.</p>
+        <Command manual={manual}>python3 -m unittest discover -s examples -v</Command>
+        <p>This compares permission only. Four cases should pass the action. The other twenty should withhold it. Keep the expected outcomes and independent observations outside your checker.</p>
+      </More>
+      <More title="What do the exit codes mean?">
+        <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
+        <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>
+      </More>
+      <More title="Can I use this with my agent?">
+        <p>Any framework can supply the three inputs through an adapter you control. Capture the observed folder, revision, pattern, completion and effects at the tool boundary. Logging what you requested can falsely clear a retry that ran somewhere else.</p>
+        <p>If a timed-out write might still commit, mark the inspection incomplete, report an unknown count and hold the retry. Even a visible zero can change. A safe retry requires an authorized plan and definitive evidence that the earlier write settled with zero effects.</p>
+        <p>The toolkit checks structured claims. It cannot judge free-form prose, detect fabricated receipts or prevent a write. These examples use scripted callers and faults. They say nothing about how often a live agent fails.</p>
+      </More>
+    </div>
+  </section>;
+}
+
+export function About() {
+  return <>
+    <section className="section about" id="about" tabIndex={-1} aria-labelledby="about-heading">
+      <div>
+        <div className="eyebrow">About</div>
+        <h2 id="about-heading">ButDidIt?</h2>
+        <p className="intro">An open-source Python toolkit by <b>Chas Huggins</b> for checking two claims agents make after using tools.</p>
+      </div>
+      <div className="quotes">
+        <blockquote>“I found nothing.”</blockquote>
+        <blockquote>“I wrote it exactly once.”</blockquote>
+        <p>Run the fixtures in your own tests. Searches use disposable files, writes use SQLite, and this page replays recorded examples. It never reads your project or calls a model.</p>
+      </div>
+    </section>
+    <footer>
+      <div className="foot-brand"><img src={mask} width="40" height="27" alt=""/>ButDidIt? <span>v{version}</span></div>
+      <div className="foot-links">
+        <Download icon={false} path="files/LICENSE.txt">MIT License</Download>
+        <Download icon={false} path="files/NOTICES.txt">Notices</Download>
+        <Download icon={false} path="SHA256SUMS.txt">Checksums</Download>
+      </div>
+      <a className="text-link" href="#home">Back to top <IconArrowUp size={17} aria-hidden/></a>
+    </footer>
+  </>;
+}

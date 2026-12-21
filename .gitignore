@@ -1,0 +1,27 @@
+# Generated private reviews, screenshots and recovery bundles stay local.
+review/
+downloads/
+qa/
+REVIEW.md
+site/ButDidIt.html
+site/dist/
+site/design-qa.md
+site/reference/
+film/*.wav
+film/*.ttf
+film/font-dev/
+node_modules/
+__pycache__/
+.DS_Store
+*.log
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+/build/
+/dist/
+.env
+.env.*
+/receipts/
+/samples/

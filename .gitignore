@@ -1,0 +1,18 @@
+# Toolkit is a separate, local-only Git worktree.
+toolkit/
+# Generated private reviews, screenshots and recovery bundles stay local.
+review/
+downloads/
+qa/
+REVIEW.md
+site/ButDidIt.html
+site/dist/
+site/design-qa.md
+site/reference/
+local/*.wav
+local/*.ttf
+local/font-dev/
+node_modules/
+__pycache__/
+.DS_Store
+*.log

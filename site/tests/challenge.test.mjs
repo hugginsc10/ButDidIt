@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {library} from "../src/examples.js";
-import {describeRound, explanation, rounds, scoreChoices, shareText, suiteComparison} from "../src/challenge.js";
+import {describeRound, explanation, rounds, scoreChoices, shareText, suiteComparison, suiteCounts} from "../src/challenge.js";
 import {caseLink, challengeLink, localCaseRoute, readPage, site} from "../src/links.js";
 
 test("every public ID round-trips without query data, folder paths or private hostnames", () => {
@@ -26,6 +26,14 @@ test("invalid or ambiguous links do not display a different receipt", () => {
   assert.throws(() => caseLink("__proto__"), RangeError);
   assert.equal(readPage("file:///demo/index.html?case=lost-reply#case=bogus").id, null);
   assert.equal(readPage("file:///demo/index.html?case=lost-reply#playground").id, "lost-reply");
+  const file = "file:///demo/index.html?case=missing#";
+  assert.equal(readPage(file + "playground").id, null);
+  for (const section of ["home", "challenge", "playground", "docs", "about"]) {
+    assert.deepEqual(readPage(file + section, "git-A"), {id: "git-A", section});
+  }
+  assert.equal(readPage(file + "case=git-B", "git-A").id, "git-B");
+  assert.equal(readPage(file + "case=bogus", "git-A").id, null);
+  assert.equal(readPage(site + "?case=bogus#playground", "git-A").id, null);
   assert.equal(readPage(challengeLink).section, "challenge");
   assert.equal(readPage(site + "#playground").id, "retry-folder");
   assert.equal(readPage(site + "#docs").section, "docs");
@@ -92,6 +100,7 @@ test("every possible score and both kinds of miss agree with the recorded verdic
 });
 
 test("the docs compare the full suite separately from the challenge", () => {
+  assert.deepEqual(suiteCounts, {total: 24, holds: 20, approvals: 4});
   assert.deepEqual(suiteComparison.map(s => [s.rows.length, s.correct, s.falseApprovals, s.falseRefusals]),
     [[24, 20, 0, 4], [24, 15, 9, 0], [24, 24, 0, 0]]);
 });

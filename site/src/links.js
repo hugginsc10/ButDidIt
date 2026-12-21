@@ -12,9 +12,15 @@ export function caseLink(id) {
   return site + "?case=" + encodeURIComponent(id) + "#playground";
 }
 
-export function readPage(href) {
+export function readPage(href, selected) {
   const url = new URL(href);
   const hash = url.hash.slice(1);
+  // Navigating to a section replaces the fragment on standalone files.
+  // Keep the open receipt until the reader chooses an explicit #case= link.
+  if (url.protocol === "file:" && selected !== undefined &&
+      ["home", "challenge", "playground", "docs", "about"].includes(hash)) {
+    return {id: Object.hasOwn(library, selected) ? selected : null, section: hash};
+  }
   const offline = hash.startsWith("case=");
   // A local file can only change its fragment with pushState. Prefer that
   // selection over a query the reader typed when opening the file.

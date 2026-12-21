@@ -1,4 +1,5 @@
 /* Site navigation, direct links and the suite comparison */
+#home:focus {outline:none}
 .challenge-nav {color:var(--purple);font-weight:680}
 .source-link {gap:6px}
 .inline-link {text-decoration:underline;text-underline-offset:.19em;text-decoration-thickness:1px;color:var(--white);font-weight:600}

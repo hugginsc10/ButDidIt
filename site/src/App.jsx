@@ -88,7 +88,8 @@ export function App() {
   useEffect(() => {
     const restore = () => {
       setDialog(null);
-      setRoute(readPage(window.location.href));
+      const href = window.location.href;
+      setRoute(current => readPage(href, current.id));
     };
     window.addEventListener("popstate", restore);
     window.addEventListener("hashchange", restore);
@@ -109,7 +110,7 @@ export function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [route, playing]);
-  return <div className="shell" id="home">
+  return <div className="shell" id="home" tabIndex={-1}>
     <a className="skip" href={playing ? "#challenge" : "#playground"}>Skip to the {playing ? "challenge" : "playground"}</a>
     <Header/>
     <main>

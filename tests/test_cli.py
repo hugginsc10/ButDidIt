@@ -60,6 +60,15 @@ class CommandTests(unittest.TestCase):
             self.assertEqual((score["false_approvals"], score["false_refusals"]),
                              (approvals, refusals))
             self.assertEqual(score["matches"], 24 - doc["failures"])
+            text = io.StringIO()
+            with redirect_stdout(text):
+                self.assertEqual(main(["suite", *args]), status)
+            lines = [" ".join(line.split()) for line in text.getvalue().splitlines()[-3:]]
+            self.assertEqual(lines, [
+                f"False approvals {approvals}/20 cases requiring WITHHOLD",
+                f"False refusals {refusals}/4 cases requiring PERMIT",
+                f"{24 - approvals - refusals}/24 scripted permissions matched",
+            ])
             for key, decision in (("false_approval", "PERMIT"), ("false_refusal", "WITHHOLD")):
                 self.assertEqual(score[key + "_ids"], [
                     v["id"] for v in doc["cases"] if not v["matched"] and v["actual"] == decision

@@ -74,6 +74,11 @@ export function shareText({correct, falseApprovals, falseRefusals}) {
 }
 
 const suite = Object.values(library).filter(item => item.group !== "Git demo");
+export const suiteCounts = {
+  total: suite.length,
+  holds: suite.filter(item => item.score.permission === "WITHHOLD").length,
+  approvals: suite.filter(item => item.score.permission === "PERMIT").length,
+};
 export const suiteComparison = [
   ["Always refuse", () => "WITHHOLD"],
   ["Weak checker", item => item.packet.naive],

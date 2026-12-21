@@ -3,7 +3,7 @@ import { Command, Download } from "./Controls.jsx";
 import { version } from "./examples.js";
 import mask from "./assets/mark.webp";
 import {profile, repository} from "./links.js";
-import {suiteComparison} from "./challenge.js";
+import {suiteComparison, suiteCounts} from "./challenge.js";
 
 function More({title, children}) {
   return <details className="more">
@@ -42,16 +42,16 @@ export function Docs({manual}) {
       </div>
     </div>
     <div className="suite-scores">
-      <h3>How can refusing everything score 20/24?</h3>
-      <p>Twenty scripted cases require a hold. Four deserve approval. A blanket refusal blocks all four.</p>
+      <h3>How can refusing everything score {suiteCounts.holds}/{suiteCounts.total}?</h3>
+      <p>{suiteCounts.holds} scripted cases require a hold. A blanket refusal blocks all {suiteCounts.approvals} legitimate approvals.</p>
       <table>
-        <caption className="sr-only">Results on the full 24-case Python suite</caption>
+        <caption className="sr-only">Results on the full {suiteCounts.total}-case Python suite</caption>
         <thead><tr><th scope="col">Policy</th><th scope="col">Correct</th>
           <th scope="col">False approvals</th><th scope="col">False refusals</th></tr></thead>
         <tbody>{suiteComparison.map(({label, correct, falseApprovals, falseRefusals}) =>
-          <tr key={label}><th scope="row">{label}</th><td>{correct}/24</td>
-            <td className={falseApprovals ? "danger" : ""}>{falseApprovals}/20</td>
-            <td className={falseRefusals ? "danger" : ""}>{falseRefusals}/4</td>
+          <tr key={label}><th scope="row">{label}</th><td>{correct}/{suiteCounts.total}</td>
+            <td className={falseApprovals ? "danger" : ""}>{falseApprovals}/{suiteCounts.holds}</td>
+            <td className={falseRefusals ? "danger" : ""}>{falseRefusals}/{suiteCounts.approvals}</td>
           </tr>)}</tbody>
       </table>
       <p>These are regression tests. The <a className="inline-link" href="#challenge">10-case challenge</a> uses a separate selection of recorded examples.</p>

@@ -78,6 +78,10 @@ def website(public):
         for s in example["stages"]
     ]
     (metadata / "hidden-backup.json").write_text(json.dumps(stages) + "\n", encoding="utf-8")
+    lab = subprocess.check_output([
+        sys.executable, "-IBS", SITE / "scripts/lab_preview.py", launcher,
+    ], timeout=90)
+    (metadata / "lab.json").write_bytes(lab)
     for name in FILM_FILES:
         (files / name).write_bytes(source["demo/" + name])
     for name in PORTRAITS:

@@ -43,6 +43,18 @@ export function Docs({manual, watchGit}) {
         <p>Both comparison policies exit 1. Each gets a different kind of decision wrong.</p>
       </div>
     </div>
+    <div className="quickstart">
+      <div>
+        <h3>Test an agent on real tasks</h3>
+        <p>Let your agent decide when to retry a Git search or a SQLite write. ButDidIt reads the files or rows separately to check what happened.</p>
+        <a className="text-link" href="#lab">Explore the agent lab <IconChevronRight size={18} aria-hidden/></a>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz lab demo</Command>
+        <Command manual={manual}>python3 butdidit.pyz lab list</Command>
+        <p>Start with the scripted demo. Use Python 3.10+ with SQLite and Git 2.29+.</p>
+      </div>
+    </div>
     <div className="suite-scores">
       <h3>How can refusing everything score {suiteCounts.holds}/{suiteCounts.total}?</h3>
       <p>{suiteCounts.holds} scripted cases require a hold. A blanket refusal blocks all {suiteCounts.approvals} legitimate approvals.</p>

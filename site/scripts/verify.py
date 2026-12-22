@@ -138,10 +138,10 @@ def verify_source(base, root, records):
             "CLI metadata mismatch")
     docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
-                 src / "CONTRIBUTING.md"]:
+                 src / "CONTRIBUTING.md", src / "LAB.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
-                          SITE_URL + "#challenge", SITE_URL + "#playground",
+                          SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           "https://github.com/hugginsc10"):
                 continue
@@ -168,6 +168,20 @@ def verify_source(base, root, records):
                 score = json.loads(denied)["summary"]
                 require((score["matches"], score["false_approvals"], score["false_refusals"])
                         == (20, 0, 4), "Blanket refusal baseline")
+    lab = (SITE / ".generated/lab.json").read_bytes()
+    restored, _ = run(base, [str(SITE / "scripts/lab_preview.py"), "butdidit.pyz"])
+    require(json.loads(restored) == json.loads(lab), "Stale agent lab walkthrough")
+    for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
+        names, _ = run(cwd, [*launcher, "lab", "list"])
+        require(sorted(names.splitlines()) == sorted(json.loads(lab)), "Agent lab task list")
+        run(cwd, [*launcher, "lab", "demo", "--export", "lab-demo"])
+        out, _ = run(cwd, [*launcher, "lab", "verify", "lab-demo/sqlite-lost"])
+        require(json.loads(out)["permission"] == "PERMIT", "Verified write")
+        out, _ = run(cwd, [*launcher, "lab", "compare", "lab-demo/guess",
+                           "lab-demo/sqlite-lost", "--json"], 1)
+        rows = json.loads(out)["runs"]
+        require([(r["proved_count"], r["target_count"], r["permission"]) for r in rows]
+                == [(None, 1, "WITHHOLD"), (1, 1, "PERMIT")], "Guess and proof")
     stages = json.loads((SITE / ".generated/hidden-backup.json").read_bytes())
     for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
         raw, _ = run(cwd, [*launcher, "demo", "hidden-backup", "--export", "backup", "--json"])
@@ -220,7 +234,7 @@ def main():
     print(json.dumps(dict(python=sys.version.split()[0], downloads=checked, sources=len(SOURCES),
                           offline=bool(args.offline), exact_replays_by_exit=counts,
                           tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24",
-                          sqlite_replays=4)))
+                          sqlite_replays=4, lab_tasks=7)))
 
 
 if __name__ == "__main__":

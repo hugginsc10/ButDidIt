@@ -8,11 +8,12 @@ import { HiddenBackup } from "./HiddenBackup.jsx";
 import { Playground } from "./Playground.jsx";
 import { About, Docs } from "./Docs.jsx";
 import { library } from "./examples.js";
+import { AgentLab } from "./Lab.jsx";
 import { Challenge } from "./Challenge.jsx";
 import { loadProgress, saveProgress } from "./progress.js";
 import { localCaseRoute, readPage, repository } from "./links.js";
 
-function Header() {
+function Header({section}) {
   const [menu, setMenu] = useState(false);
   const navRef = useRef(null);
   const trigger = useRef(null);
@@ -39,7 +40,8 @@ function Header() {
         {menu ? <IconX aria-hidden/> : <IconMenu aria-hidden/>}
       </button>
       <nav id="page-nav" aria-label="Main navigation" className={menu ? "open" : ""} onClick={() => setMenu(false)}>
-        <a href="#challenge" className="challenge-nav">Challenge</a>
+        <a href="#challenge" className="challenge-nav" aria-current={section === "challenge" ? "page" : undefined}>Challenge</a>
+        <a href="#lab" aria-current={section === "lab" ? "page" : undefined}>Agent lab</a>
         <a href="#playground">Playground</a>
         <a href="#docs">Docs</a>
         <a href="#about">About</a>
@@ -68,6 +70,7 @@ export function App() {
   const [saved, setSaved] = useState(true);
   useLayoutEffect(() => { setSaved(saveProgress(game)); }, [game]);
   const playing = route.section === "challenge";
+  const lab = route.section === "lab";
   // Keep scored comparisons across receipt visits. Never persist pasted replies.
   const [entries, setEntries] = useState([]);
   const [dialog, setDialog] = useState(null);
@@ -113,22 +116,24 @@ export function App() {
     };
   }, []);
   useEffect(() => {
-    document.title = playing ? "Would you approve it? · ButDidIt?" : "ButDidIt? · Evidence or vibes?";
+    document.title = lab ? "Agent lab · ButDidIt?" : playing ? "Would you approve it? · ButDidIt?" : "ButDidIt? · Evidence or vibes?";
     if (route.jump === false || !route.section) return;
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(route.section);
       if (!target) return;
       target.focus({preventScroll: true});
-      if (playing) window.scrollTo(0, 0);
+      if (playing || lab) window.scrollTo(0, 0);
       else target.scrollIntoView({block: "start"});
     });
     return () => cancelAnimationFrame(frame);
-  }, [route, playing]);
+  }, [route, playing, lab]);
   return <div className="shell" id="home" tabIndex={-1}>
-    <a className="skip" href={playing ? "#challenge" : "#playground"}>Skip to the {playing ? "challenge" : "playground"}</a>
-    <Header/>
+    <a className="skip" href={lab ? "#lab" : playing ? "#challenge" : "#playground"}>
+      Skip to the {lab ? "agent lab" : playing ? "challenge" : "playground"}
+    </a>
+    <Header section={route.section}/>
     <main>
-      {playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
+      {lab ? <AgentLab manual={manual}/> : playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
         entries={entries} setEntries={setEntries}/> : <>
         <Hero watch={open("film")}/>
         <Trace manual={manual} inspect={inspect}/>
@@ -138,7 +143,7 @@ export function App() {
         <Docs manual={manual} watchGit={open("git-film")}/>
       </>}
     </main>
-    {!playing && <About/>}
+    {!playing && !lab && <About/>}
     {dialog?.kind === "how" && <HowItWorks close={close} inspect={() => inspect("retry-folder")}/>}
     {dialog?.kind === "film" && <Film close={close} inspect={() => setDialog(null)}/>}
     {dialog?.kind === "git-film" && <Film git close={close} inspect={() => inspect("git-B-retry")}/>}

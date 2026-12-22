@@ -1,5 +1,6 @@
 CONTRIBUTING.md
 FORMAT.md
+LAB.md
 LICENSE
 README.md
 butdidit/__init__.py
@@ -7,6 +8,8 @@ butdidit/__main__.py
 butdidit/checker.py
 butdidit/fixtures.py
 butdidit/hidden_backup.py
+butdidit/lab.py
+butdidit/lab_world.py
 butdidit/suite.py
 butdidit/wire.py
 demo/ButDidIt.mp4
@@ -32,6 +35,8 @@ tests/test_checker.py
 tests/test_cli.py
 tests/test_git_scan.py
 tests/test_hidden_backup.py
+tests/test_lab.py
+tests/test_lab_compare.py
 tests/test_review_edges.py
 tests/test_sqlite_write.py
 tests/test_two_zeros.py

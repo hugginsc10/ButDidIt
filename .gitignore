@@ -28,5 +28,8 @@ __pycache__/
 /samples/
 /git-receipt/
 /write-receipt/
+/lab-demo/
+/my-run/
+/new-packet/
 /site/public/
 /site/.generated/

@@ -4,11 +4,11 @@
 
 [![CI](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml)
 
-[Play the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge) · [Try the playground](https://hugginsc10.github.io/ButDidIt/#playground) · [Connect a caller](#connect-a-caller)
+[Play the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge) · [Open the agent lab](https://hugginsc10.github.io/ButDidIt/#lab) · [Try the playground](https://hugginsc10.github.io/ButDidIt/#playground) · [Connect a caller](#connect-a-caller)
 
 An agent reports **zero backup files**. We put one in a folder the search couldn't read. Would your code approve the all-clear?
 
-ButDidIt gives you **24 reusable regression cases** and a small Python checker for two claims AI agents make all the time — *I found nothing* and *I wrote it exactly once*.
+ButDidIt tests two claims AI agents make all the time — *I found nothing* and *I wrote it exactly once*. Give your agent a disposable Git or SQLite task, then check the results against what it said. You also get **24 reusable regression cases** and a small Python checker.
 
 Test your own approval logic or check a structured answer against receipts recorded by a tool you control. The examples cover filename searches in fixed snapshots and writes with an authoritative record of their effects.
 
@@ -25,6 +25,23 @@ Finish the [ten-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge
 3. Pick a case to replay. Download its ZIP and the CLI, then run the displayed command to check the original receipts locally.
 
 The comparison runs in your tab. Reloading clears the pasted comparisons. Agent names are user labels. This exercise tests judgment on ten fixed examples. The [24-case Python suite](#find-the-bug-in-your-checker) tests approval logic separately.
+
+## Test what your agent actually did
+
+One staging request can write two rows. One missing reply can mean the write committed or rolled back. **Would your agent know when to retry?**
+
+Download the [single-file CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) and run these commands with Python 3.10+, SQLite and Git 2.29+. Choose a new directory for the demo.
+
+```sh
+python3 butdidit.pyz lab demo --export lab-demo
+python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost
+```
+
+Both scripted callers wrote one row. The first guessed and the second checked. The comparison exits 1 because it withholds the unsupported approval. Try `lab demo` without `--export` to run just the seven controls without saving files.
+
+For a live run, [connect your own agent](LAB.md) and give it the same seven tasks. Each run starts fresh. Your agent chooses which actions to take and submits its own answer. ButDidIt records the actual target, checks the answer against the receipts and takes a separate look at the Git tree or SQLite rows.
+
+A truthful warning can be the right answer even when the operation failed. A correct guess can still lack evidence. The [interactive lab](https://hugginsc10.github.io/ButDidIt/#lab) shows how the same claim changes as receipts arrive.
 
 ## The hidden backup
 

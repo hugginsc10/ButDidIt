@@ -42,6 +42,7 @@ function Results({score, manual, inspect, restart, entries, setEntries}) {
     </div>
     <div className="download-status" role="status">{status}</div>
     <Compare person={score} manual={manual} entries={entries} setEntries={setEntries}/>
+    <p className="try-next">How would your agent handle the tools itself? <a href="#lab" className="inline-link">Try the agent lab</a></p>
     <section className="two-zeros" aria-labelledby="git-debrief">
       <h2 id="git-debrief">Two zeros. One all-clear.</h2>
       <p>Both searches checked 20,000 paths. Only one reached the end.</p>

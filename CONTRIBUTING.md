@@ -12,10 +12,11 @@ Run the checks from the source root with Python 3.10 or later. Use `python` in p
 python3 -m unittest discover -s tests -v
 python3 -m unittest discover -s examples -v
 python3 -m butdidit suite
+python3 -m butdidit lab demo
 python3 two_zeros.py
 ```
 
-The last command and Git integration tests require Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt.
+The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change an operation, check the separate observation and the replay. Keep live run folders outside the checkout. The Git demo also requires Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt.
 
 If pytest is already installed, `python3 -m pytest -q tests examples` runs the same test classes. Use `python3 -m` so the current source package is importable. With an installed wheel, copy [the example](examples/test_your_checker.py) into your own tests.
 

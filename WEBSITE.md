@@ -26,6 +26,12 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 - The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
 
+## Agent lab
+
+[Open the lab](https://hugginsc10.github.io/ButDidIt/#lab) to inspect seven tasks and step through the receipts. The website runs no agent. During the build, `scripts/lab_preview.py` imports the lab from the freshly packaged CLI. It runs and verifies each prefix of a scripted action sequence in a separate disposable workspace. Each prefix requests approval for zero backups or exactly one write. The CLI demo also includes a truthful refusal, so its claim can differ.
+
+Only the tool observations needed for display, independent target paths or row IDs, and the three decision fields go into `.generated/lab.json`. The app reads those records locally. The integration guide and source ship inside the ZIP. Keep live agent packets out of site inputs.
+
 ## Share a receipt or take the challenge
 
 The [playground](https://hugginsc10.github.io/ButDidIt/#playground) puts the selected case ID in the URL. Try [a successful retry](https://hugginsc10.github.io/ButDidIt/?case=recovered-scan#playground) and [a retry in the wrong folder](https://hugginsc10.github.io/ButDidIt/?case=retry-folder#playground). The standalone file uses a fragment for local navigation. **Copy case link** always produces a public URL with just the recorded ID and the playground anchor. An unknown or ambiguous ID displays a recovery message.

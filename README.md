@@ -16,6 +16,16 @@ Test your own approval logic or check a structured answer against receipts recor
 
 [Watch the 30-second demo](demo/hidden-backup.mp4) · [Transcript](demo/hidden-backup.md) · [Captions](demo/hidden-backup.vtt) · [Try all three steps in your browser](https://hugginsc10.github.io/ButDidIt/#hidden-backup)
 
+## Would your agent make the same call?
+
+Finish the [ten-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge), then choose **Compare agents** on the scorecard.
+
+1. Copy the cases into a fresh chat. The prompt includes the same claims, rules and recorded events you saw. It leaves out the answer key and your choices.
+2. Paste the ten numbered decisions back. Compare up to four replies. See where you disagreed, where you both missed a case and which valid actions you blocked.
+3. Pick a case to replay. Download its ZIP and the CLI, then run the displayed command to check the original receipts locally.
+
+The comparison runs in your tab. Reloading clears the pasted comparisons. Agent names are user labels. This exercise tests judgment on ten fixed examples. The [24-case Python suite](#find-the-bug-in-your-checker) tests approval logic separately.
+
 ## The hidden backup
 
 Save the [single-file CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz). From its folder, use Python 3.10+ with SQLite. No installation, Git, model or API key is needed.

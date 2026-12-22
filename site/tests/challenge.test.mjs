@@ -105,6 +105,7 @@ test("every possible score and both kinds of miss agree with the recorded verdic
     assert.equal(report.rows.filter(r => r.correct).length, report.correct);
     const text = shareText(report);
     assert.ok(text.includes(report.correct + "/10"));
+    assert.ok(text.includes("Chas Huggins"));
     assert.ok(text.endsWith(challengeLink));
     assert.ok(rounds.every(q => !text.includes(q.id)));
   }

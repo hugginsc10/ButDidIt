@@ -72,7 +72,7 @@ export function scoreChoices(choices, questions = rounds) {
 
 export function shareText({correct, falseApprovals, falseRefusals}) {
   const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
-  return "I scored " + correct + "/" + rounds.length + " on the ButDidIt? challenge. "
+  return "I scored " + correct + "/" + rounds.length + " on the ButDidIt? challenge by Chas Huggins. "
     + plural(falseApprovals, "false approval") + ", " + plural(falseRefusals, "false refusal")
     + ".\nWould you trust the same AI agent claims? " + challengeLink;
 }

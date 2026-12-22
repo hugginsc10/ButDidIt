@@ -5,6 +5,7 @@ import "./styles.css";
 import "./launch.css";
 import "./challenge.css";
 import "./backup.css";
+import "./comparison.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -68,6 +68,8 @@ export function App() {
   const [saved, setSaved] = useState(true);
   useLayoutEffect(() => { setSaved(saveProgress(game)); }, [game]);
   const playing = route.section === "challenge";
+  // Keep scored comparisons across receipt visits. Never persist pasted replies.
+  const [entries, setEntries] = useState([]);
   const [dialog, setDialog] = useState(null);
   const opener = useRef(null);
   const open = kind => event => {
@@ -126,7 +128,8 @@ export function App() {
     <a className="skip" href={playing ? "#challenge" : "#playground"}>Skip to the {playing ? "challenge" : "playground"}</a>
     <Header/>
     <main>
-      {playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}/> : <>
+      {playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
+        entries={entries} setEntries={setEntries}/> : <>
         <Hero watch={open("film")}/>
         <Trace manual={manual} inspect={inspect}/>
         <HiddenBackup manual={manual} watch={open("film")}/>

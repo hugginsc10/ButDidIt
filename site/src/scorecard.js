@@ -59,6 +59,7 @@ export async function drawCard(canvas, score, total) {
   } else {
     type("Would you approve it? Take the challenge.", 640, 531, "750 38px Inter", white, -1);
   }
+  if (score) type("A challenge by Chas Huggins", 640, 442, "580 23px Inter", white);
   type("hugginsc10.github.io/ButDidIt/#challenge", 640, 593, "550 26px GeistMono", lime);
 }
 

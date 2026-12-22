@@ -4,13 +4,15 @@ import {IconArrowRight, IconCheck, IconCircleCheck, IconDownload, IconRefresh,
 import {CopyButton} from "./Controls.jsx";
 import {rounds, describeRound, explanation, scoreChoices, shareText} from "./challenge.js";
 import {saveScorecard} from "./scorecard.js";
+import {Compare} from "./Compare.jsx";
+import {profile, repository} from "./links.js";
 import waves from "./assets/waves.webp";
 import mask from "./assets/mark.webp";
 
 const pad = n => String(n).padStart(2, "0");
 const decision = action => action === "PERMIT" ? "Approve" : "Withhold";
 
-function Results({score, manual, inspect, restart}) {
+function Results({score, manual, inspect, restart, entries, setEntries}) {
   const [status, setStatus] = useState("");
   const download = async () => {
     setStatus("Preparing scorecard…");
@@ -24,6 +26,7 @@ function Results({score, manual, inspect, restart}) {
   return <>
     <div className="challenge-label"><IconTrophy aria-hidden/>Challenge complete</div>
     <h1 id="challenge-title">Your <em>scorecard.</em></h1>
+    <p className="credit">Built by <a href={profile}>Chas Huggins</a> · <a href={repository}>GitHub</a></p>
     <div className="score-surface">
       <div className="big-score"><strong>{score.correct}</strong> / {rounds.length}<span>correct decisions</span></div>
       <dl className="mistakes">
@@ -38,6 +41,26 @@ function Results({score, manual, inspect, restart}) {
       <button type="button" onClick={restart}><IconRefresh aria-hidden/>Play again</button>
     </div>
     <div className="download-status" role="status">{status}</div>
+    <Compare person={score} manual={manual} entries={entries} setEntries={setEntries}/>
+    <section className="two-zeros" aria-labelledby="git-debrief">
+      <h2 id="git-debrief">Two zeros. One all-clear.</h2>
+      <p>Both searches checked 20,000 paths. Only one reached the end.</p>
+      <div className="zero-pair">
+        {["git-B", "git-A"].map(id => {
+          const index = rounds.findIndex(item => item.id === id);
+          const row = score.rows[index];
+          const complete = rounds[index].events.at(-1).complete;
+          return <button key={id} type="button" onClick={() => inspect(id)}>
+            <span>Case {pad(index + 1)} · 0 matches</span>
+            <b>{complete ? "Reached the end" : "Hit the reader limit"}</b>
+            <span className={complete ? "yes" : "danger"}>{decision(row.expected)} <IconArrowRight aria-hidden size={16}/></span>
+          </button>;
+        })}
+      </div>
+      <p>Retrying the limited search on the same Git tree found <code>src/archive/settings.bak</code> on path 20,001.</p>
+      <button type="button" className="text-link" onClick={() => inspect("git-B-retry")}>Inspect the retry <IconArrowRight aria-hidden size={17}/></button>
+      <a className="text-link" href="#hidden-backup">Try the unreadable folder <IconArrowRight aria-hidden size={17}/></a>
+    </section>
     <div className="review-head"><h2>Review your calls</h2><span>Open a receipt to see the evidence.</span></div>
     <ol className="round-review">
       {score.rows.map(({correct, choice, expected}, i) =>
@@ -56,7 +79,7 @@ function Results({score, manual, inspect, restart}) {
   </>;
 }
 
-export function Challenge({game, setGame, saved, manual, inspect}) {
+export function Challenge({game, setGame, saved, manual, inspect, entries, setEntries}) {
   const {index, answers} = game;
   const score = scoreChoices(answers);
   const item = rounds[index];
@@ -78,10 +101,11 @@ export function Challenge({game, setGame, saved, manual, inspect}) {
     focus(panel);
   };
   const restart = () => {
+    setEntries([]);
     setGame({index: 0, answers: []});
     focus(panel);
   };
-  return <section id="challenge" className="challenge" aria-labelledby="challenge-title"
+  return <section id="challenge" className={"challenge "+(item?"in-round":"in-results")} aria-labelledby="challenge-title"
     ref={panel} tabIndex={-1}>
     <img className="game-waves" src={waves} alt=""/>
     <div className="game-column">
@@ -133,7 +157,7 @@ export function Challenge({game, setGame, saved, manual, inspect}) {
             </button>
           </div>}
         </article>
-      </> : <Results score={score} manual={manual} inspect={inspect} restart={restart}/>}
+      </> : <Results score={score} manual={manual} inspect={inspect} restart={restart} entries={entries} setEntries={setEntries}/>}
       <p className="game-end">Synthetic cases · Recorded Python decisions · No uploads</p>
       <p className="save-note" role="status">{saved
         ? (answers.length ? "Progress saved in this tab." : "This tab saves your progress.")

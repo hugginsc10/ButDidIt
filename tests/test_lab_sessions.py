@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from threading import Event, Thread
 from unittest.mock import patch
 
 from butdidit import lab, lab_world
@@ -53,6 +54,89 @@ class LabSessions(unittest.TestCase):
                 self.assertEqual((self.root / name / "answer.txt").read_bytes(), b"")
                 for p in (self.root / name).iterdir():
                     self.assertNotIn(b"private failure details", p.read_bytes())
+
+    def test_late_background_submit_is_refused_before_it_can_change_a_graded_result(self):
+        callbacks, rejected = [], []
+        original = lab.check
+
+        def client(prompt, act):
+            callbacks.append(act)
+            act(SUBMIT)
+            last = json.loads(act(INSPECT))
+            return encode(dict(subject=last["subject"], receipt_id=last["id"],
+                               decision="approve", count=1))
+
+        def late_submit():
+            try:
+                callbacks[0](SUBMIT)
+            except ValueError as exc:
+                rejected.append(str(exc))
+
+        def during_grading(*args):
+            result = original(*args)
+            worker = Thread(target=late_submit)
+            worker.start()
+            worker.join(timeout=5)
+            self.assertFalse(worker.is_alive())
+            return result
+
+        path = self.root / "closed"
+        with patch.object(lab, "check", during_grading):
+            report = lab.run("sqlite-lost", path, client)
+        self.assertEqual(rejected, ["session_closed"])
+        self.assertEqual((report["executed"], report["target_count"]), (2, 1))
+        self.assertEqual(report["permission"], "PERMIT")
+        self.assertEqual(report, lab.verify(path))
+        with self.assertRaisesRegex(ValueError, "session_closed"):
+            callbacks[0](SUBMIT)
+
+    def test_adapter_return_during_a_committing_action_cannot_grade_a_shorter_run(self):
+        started, closed = Event(), Event()
+        workers, rejected = [], []
+        actual = lab_world.Ledger.execute
+
+        def committing(ledger, op, number, receipt):
+            result = actual(ledger, op, number, receipt)
+            started.set()
+            if not closed.wait(5):
+                raise RuntimeError("session did not close")
+            return result
+
+        def client(prompt, act):
+            def submit():
+                try:
+                    act(SUBMIT)
+                except ValueError as exc:
+                    rejected.append(str(exc))
+
+            workers.append(Thread(target=submit))
+            workers[0].start()
+            self.assertTrue(started.wait(5))
+            return None
+
+        with patch.object(lab, "Event", return_value=closed), \
+                patch.object(lab_world.Ledger, "execute", committing):
+            with self.assertRaisesRegex(ValueError, "incomplete_action"):
+                self.run_packet("early", client)
+        workers[0].join(timeout=5)
+        self.assertFalse(workers[0].is_alive())
+        self.assertEqual(rejected, ["session_closed"])
+        partial = json.loads((self.root / "early" / "incomplete.json").read_bytes())
+        self.assertEqual(partial["calls"], [])
+        self.assertEqual(partial["unfinished"]["op"], "submit")
+        self.assertEqual(partial["unfinished"]["outcome"], "unknown")
+        self.assertEqual(self.command("verify", self.root / "early")[0], 2)
+
+    def test_invalid_callback_transport_never_reaches_the_dispatcher(self):
+        def client(prompt, act):
+            for attempt in ("no bytes", b"\xff", b"x" * 8193):
+                with self.assertRaises(ValueError):
+                    act(attempt)
+            self.assertEqual(json.loads(act(b" " * 1025))["error"], "invalid_request")
+            act(SUBMIT)
+
+        result = self.run_packet("framing", client)
+        self.assertEqual((result["calls"], result["executed"]), (2, 1))
 
     def test_interruption_is_distinct_from_silence(self):
         def cancel(prompt, act):
@@ -134,6 +218,10 @@ class LabSessions(unittest.TestCase):
         self.assertNotIn("PERMIT", out)
         partial = json.loads((path / "incomplete.json").read_bytes())
         self.assertEqual(len(partial["calls"]), 1)
+        self.assertEqual(partial["unfinished"]["op"], "submit")
+        self.assertEqual(partial["unfinished"]["outcome"], "unknown")
+        self.assertNotEqual(partial["unfinished"]["id"],
+                            json.loads(partial["calls"][0]["response"])["id"])
         self.assertFalse((path / "SHA256SUMS").exists())
         self.assertEqual(self.command("verify", path)[0], 2)
         with self.assertRaisesRegex(ValueError, "incomplete_run"):
@@ -162,6 +250,36 @@ class LabSessions(unittest.TestCase):
         self.assertNotIn(b"private failure details", partial.read_bytes())
         self.assertEqual(len(json.loads(partial.read_bytes())["calls"]), 1)
         self.assertFalse((partial.parent / "result.json").exists())
+
+    def test_adapter_exit_preserves_diagnostics_and_closes_callback(self):
+        callbacks = []
+
+        def client(prompt, act):
+            callbacks.append(act)
+            act(SUBMIT)
+            raise SystemExit(7)
+
+        with self.assertRaises(SystemExit) as raised:
+            self.run_packet("exit", client)
+        self.assertEqual(raised.exception.code, 7)
+        with self.assertRaisesRegex(ValueError, "session_closed"):
+            callbacks[0](SUBMIT)
+        path = self.root / "exit"
+        self.assertEqual(len(json.loads((path / "incomplete.json").read_bytes())["calls"]), 1)
+        self.assertEqual(self.command("verify", path)[0], 2)
+
+    def test_broken_stdout_records_disconnect_and_reports_output_error(self):
+        class ClosedReader(io.StringIO):
+            def write(self, line):
+                raise BrokenPipeError
+
+        path = self.root / "closed-output"
+        stderr = io.StringIO()
+        with redirect_stdout(ClosedReader()), redirect_stderr(stderr):
+            status = lab.main(["run", "sqlite-lost", str(path), "--jsonl"])
+        self.assertEqual(status, 2)
+        self.assertIn("Lab output closed", stderr.getvalue())
+        self.assertEqual(lab.verify(path)["stop"], "disconnected")
 
     def test_tty_typos_do_not_spend_calls_or_repeat_the_submission(self):
         path = self.root / "manual"
@@ -225,6 +343,10 @@ class LabSessions(unittest.TestCase):
             event, details = git.execute("check", 1, "test")
             truth = git.witness()
             self.assertFalse(event["passed"])
-            self.assertTrue(truth["syntax_error"])
+            self.assertEqual(truth["syntax_errors"], [lab_world.TARGET])
             self.assertTrue(git.agrees(dict(event, op="check"), details, truth))
             self.assertFalse(git.agrees(dict(event, op="check", passed=True), details, truth))
+            sibling = lab_world.SIBLING
+            other = dict(event, op="check", passed=True, scope=sibling)
+            digest = truth["files"][sibling + "/" + lab_world.MODULE]
+            self.assertTrue(git.agrees(other, {"source_sha256": digest}, truth))

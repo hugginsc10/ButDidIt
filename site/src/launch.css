@@ -97,7 +97,7 @@ details[open] summary svg {transform:rotate(90deg);color:var(--lime)}
 .commands {display:grid;align-content:start;gap:13px}
 .commands p {font-size:clamp(15px,1.15vw,18px);color:var(--muted);margin-top:0}
 .more + .more {border-top:none}
-.more > div {max-width:840px;padding:0 0 1.6em 1.9em}
+.more > div {max-width:840px;padding:0.5em 0 1.6em 1.9em}
 .more .text-link,.more .command {margin-top:16px}
 .more .command {margin-bottom:14px}
 .about {border-top:none;padding:0;align-items:center}

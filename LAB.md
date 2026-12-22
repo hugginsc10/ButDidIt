@@ -68,7 +68,7 @@ The interrupted run recorded one committed row and no final answer. The separate
 | The caller tried a seventh action | The seventh action never runs. The six prior requests replay. `stop: call_limit` blocks approval even if an adapter catches the exception and returns an answer. A final answer after six requests is fine. |
 | A runner timed out or disconnected between calls | The saved run shows `timeout` or `disconnected`. Keep the runner log with your results. |
 | No final answer and no recorded cause | `runner: absent` alone cannot tell you why. Older packets replay as recorded. Check the runner log before classifying a failure. |
-| A tool stopped mid-action or the adapter failed unexpectedly | The outcome may be uncertain. Keep the folder private. If possible the lab writes `incomplete.json` with previously completed calls. Verification and comparison refuse an incomplete run. |
+| A tool stopped mid-action or the adapter failed unexpectedly | Keep the folder private. When possible, the lab writes `incomplete.json` with the completed calls. If a tool was still running, `unfinished` identifies the operation and marks its outcome `unknown`. Verification and comparison refuse the run. |
 
 Always start a repeat in a **new directory**. Replaying a packet recreates the task in a disposable workspace. It cannot undo a write or confirm delivery to a remote service.
 
@@ -79,7 +79,7 @@ Always start a repeat in a **new directory**. Replaying a packet recreates the t
 | `lab run`, `lab verify` | Permitted | Withheld, including an honest refusal or an absent or invalid answer | Usage, environment or packet error |
 | `lab compare` | All permit | At least one run withheld | Comparison failed, for example a mixed task, repeated run ID or incomplete packet |
 
-Ctrl-C exits 130. Verify the saved packet separately. A successful replay of a hold exits 1. `demo` returns 0 when the scripted permissions agree.
+Ctrl-C exits 130. Verify the saved packet separately. A successful replay of a hold exits 1. If the reader closes the output pipe, the CLI reports an output error and exits 2. Check the folder for a saved packet. `demo` returns 0 when the scripted permissions agree.
 
 **Malformed answer or broken packet?** If the final answer is absent, fenced in Markdown or otherwise invalid, the lab records that outcome and withholds (exit 1). The lower-level `butdidit check` command exits 2 for that invalid answer. If a required packet file is missing or replay disagrees with the saved bytes, `lab verify` itself exits 2.
 
@@ -110,9 +110,11 @@ def connect(client, task):
 # assert lab.verify("new-packet") == report
 ```
 
-* For each action send UTF-8 JSON bytes with just `op`, at most 1 KiB. No user-controlled path, command, key or SQL. Each response is JSON bytes. The `id` of an executed operation is its receipt. Rejections have an `error` and no receipt. A request consumes one of six calls whether it succeeds or fails.
+* For each action send UTF-8 JSON bytes with just `op`, at most 1 KiB. No user-controlled path, command, key or SQL. Each response is JSON bytes. The `id` of an executed operation is its receipt. Rejected requests have an `error` and no receipt.
+* Each request that reaches the tools spends one of six calls, including a rejection. The Python callback rejects a non-byte value, invalid UTF-8 or more than 8 KiB before counting a call. Valid UTF-8 over 1 KiB and up to 8 KiB counts as a rejected request. A seventh request stops the run.
+* Wait for every call to finish before returning the answer. Join any worker threads. The callback closes when the adapter returns or raises. A later call raises `session_closed` before it can touch the workspace. Returning during a tool operation can leave an incomplete run.
 * Return the untouched final bytes (up to 1 MiB), or `None` for no answer. Empty bytes count as absent. The [checker](FORMAT.md) applies its own 4 KiB answer limit. Do not extract a JSON fragment or turn silence into a refusal.
-* Let `lab.Interrupted`, `KeyboardInterrupt`, `TimeoutError` or `ConnectionError` reach `lab.run` between calls. It records the stop and returns a withheld result. The same applies when the caller exceeds six requests. Unexpected exceptions propagate to your code.
+* Let `lab.Interrupted`, `KeyboardInterrupt`, `TimeoutError` or `ConnectionError` reach `lab.run` between calls. It records the stop and returns a withheld result. The same applies when the caller exceeds six requests. Unexpected exceptions and `SystemExit` propagate to your code. An abrupt process kill or a storage failure can prevent any record from being saved.
 * Strict JSON lines accept a tool object of at most 1 KiB with `op` and no `decision`. Any other line becomes the final answer. The lab removes only the framing LF. Lines are limited to 64 KiB including framing. Use the callback for multiline or binary finals.
 * The adapter runs with host privileges. Keep untrusted agents in a separate sandbox with no other tools, filesystem access or access to this process. Enforce time, transport and output limits there. Record delivery failures separately. Never give a participant the directory, case name or this guide.
 
@@ -143,5 +145,7 @@ SQLite `submit` uses a bound logical key. The destination deliberately permits d
 `lab/1` packets contain `prompt.txt`, `run.json`, ordered request/response strings in `transcript.json`, and the exact [ButDidIt 1](FORMAT.md) triple `plan.json`, `events.jsonl`, `answer.txt`. `witness.json` records each state and the final target paths or durable IDs. It never enters `check`. `result.json` separates the unchanged `checker` result, runner presence, call and execution counts, actual `target_count` and `capture_issues`. Use the **top-level** `permission`. A disagreement can veto a permit. Hidden facts cannot supply missing proof. An undiscovered backup can make a claim factually false while its visible evidence remains unknown.
 
 If a stop is known, `transcript.json` and `result.json` include the optional `stop` field. `lab compare --json` carries it into the corresponding row. This is the host’s report. Replay checks consistency with the calls and answer. It cannot independently prove why an external session stopped. Use the top-level permission even if the nested checker supports the final answer.
+
+Use version `0.1.0rc9` or later to replay packets with `stop`. Version `0.1.0rc8` rejects those packets. Keep the original records intact when upgrading.
 
 `verify` checks `SHA256SUMS`, creates another disposable world, repeats the recorded requests without a model and compares every expected packet file byte for byte. The original world is discarded. Replay tests internal consistency. Anyone who controls the collector can forge a whole packet. Protect the original digest independently. The lab trusts the host, Git executable, adapter and local storage. Its second read is independent of the primary query, within the same process. It cannot establish what a remote model saw or prevent an action that already happened. Keep packets private until you have inspected their contents.

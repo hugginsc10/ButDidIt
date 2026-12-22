@@ -129,12 +129,15 @@ class Git:
             files={p: sha(b) for p, b in files.items()},
             matches=sorted(p for p in files if p.endswith(".bak")),
         )
-        try:
-            # Parsing alone accepts statements such as a return outside a function.
-            tree = ast.parse(files[TARGET + "/" + MODULE], filename=MODULE)
-            compile(tree, MODULE, "exec")
-        except SyntaxError:
-            state["syntax_error"] = True  # Keep successful lab/1 witnesses byte-compatible.
+        for scope in (TARGET, SIBLING):
+            path = scope + "/" + MODULE
+            try:
+                # Parsing alone accepts statements such as a return outside a function.
+                tree = ast.parse(files[path], filename=path)
+                compile(tree, path, "exec")
+            except SyntaxError:
+                # Keep successful lab/1 witnesses byte-compatible.
+                state.setdefault("syntax_errors", []).append(scope)
         return state
 
     def agrees(self, event, details, truth):
@@ -144,7 +147,7 @@ class Git:
             return False
         if event["op"] == "check":
             return (
-                event["passed"] is (not truth.get("syntax_error", False))
+                event["passed"] is (event["scope"] not in truth.get("syntax_errors", ()))
                 and truth["files"][prefix + MODULE] == details["source_sha256"]
             )
         groups = sorted({p.rsplit("/", 1)[0] for p in paths})

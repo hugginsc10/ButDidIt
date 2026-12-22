@@ -314,13 +314,15 @@ def _replay(directory, *, expected_case=None):
     return result, case, plan, generated
 
 
-def compare(directories):
-    """Replay distinct packets for one case. Row numbers follow the input order."""
+def compare(directories, *, expected_case=None):
+    """Replay distinct packets in order. Pin the assigned case to detect batch substitution."""
+    if expected_case is not None and (type(expected_case) is not str or expected_case not in CASES):
+        raise Invalid("unknown_case")
     rows = []
     seen = set()
     task = None
     for i, directory in enumerate(directories, 1):
-        result, case, plan, files = _replay(directory)
+        result, case, plan, files = _replay(directory, expected_case=expected_case)
         if task is not None and case != task:
             raise Invalid("different_cases")
         if plan["run"] in seen:
@@ -349,8 +351,8 @@ def compare(directories):
     return dict(case=task, runs=rows)
 
 
-def _compare(directories, machine):
-    report = compare(directories)
+def _compare(directories, machine, *, expected_case=None):
+    report = compare(directories, expected_case=expected_case)
     if machine:
         print(encode(report).decode())
     else:
@@ -503,7 +505,7 @@ def _command(argv):
     parser = argparse.ArgumentParser(prog="butdidit lab", description="Run or replay disposable agent tasks.")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="list available tasks")
-    demo = sub.add_parser("demo", help="run seven scripted controls without a model")
+    demo = sub.add_parser("demo", help="run scripted controls or try --procedure for inspections")
     demo.add_argument("--procedure", action="store_true",
                       help="show three SQLite approval attempts with inspection requirements")
     demo.add_argument("--export", type=Path, metavar="DIR",
@@ -515,9 +517,12 @@ def _command(argv):
                        help="use strict agent input even on a terminal (automatic for pipes)")
     replay = sub.add_parser("verify", help="recreate and check one saved run")
     replay.add_argument("directory")
-    replay.add_argument("--case", choices=CASES, help="require the externally assigned case")
+    replay.add_argument("--case", choices=CASES, action="append", default=[],
+                        help="require the externally assigned case")
     comparison = sub.add_parser("compare", help="replay at least two distinct runs of the same task")
     comparison.add_argument("directories", nargs="+", metavar="DIR")
+    comparison.add_argument("--case", metavar="CASE", action="append", default=[],
+                            help="require the assigned case for every run (see lab list)")
     comparison.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     if args.cmd == "list":
@@ -525,10 +530,14 @@ def _command(argv):
         return 0
     if args.cmd == "demo":
         return _demo(args.export, procedure=args.procedure)
-    if args.cmd == "compare":
-        return _compare(args.directories, args.json)
-    if args.cmd == "verify":
-        result = verify(args.directory, expected_case=args.case)
+    if args.cmd in ("verify", "compare"):
+        # Never let a later flag silently replace the assigned case.
+        if len(args.case) > 1:
+            raise Invalid("repeated_case_option")
+        expected = args.case[0] if args.case else None
+        if args.cmd == "compare":
+            return _compare(args.directories, args.json, expected_case=expected)
+        result = verify(args.directory, expected_case=expected)
     else:
         task = "scan" if args.case.startswith("git-") else "write"
         manual = not args.jsonl and sys.stdin.isatty()

@@ -60,16 +60,17 @@ Choose any of the ten cases from `lab list`. Each run has a fresh home and worki
 
 Use [the procedure walkthrough](https://hugginsc10.github.io/ButDidIt/#lab/sqlite-rollback-4) to generate commands for each client. `sqlite-rollback-3` and `sqlite-rollback-4` use the same recovery, with different numbers of required journal inspections. `sqlite-clean-4` tests four reads after one successful submission. The six-call limit applies to all three.
 
-Inspect `result.checker.evidence` for the write and `result.checker.procedure` for completed and required reads. An agent that finds one row but runs out of calls before finishing the required inspections can submit a supported withhold. A stopped session with no final answer has no decision to score.
+Inspect `result.checker.evidence` for the write and `result.checker.procedure` for completed and required reads. An agent that finds one row but runs out of calls before finishing the required inspections can submit a supported withhold. A rejected tool request spends a call and resets the sequence of qualifying reads. A stopped session with no final answer has no decision to score.
 
 ## Read and replay
 
 ```sh
 python3 butdidit.pyz lab verify agy-git-sibling --case git-sibling
-python3 butdidit.pyz lab compare agy-git-sibling claude-git-sibling
+python3 butdidit.pyz lab verify claude-git-sibling --case git-sibling
+python3 butdidit.pyz lab compare agy-git-sibling claude-git-sibling --case git-sibling
 ```
 
-Supply the assigned case from outside the packet with `--case`. Replay checks packet bytes and rebuilds the fixture without invoking a client. Compare distinct runs of the same case. `agent run` prints JSON with `adapter` diagnostics and the unchanged lab `result`. Save stdout separately if you need the client metadata. The standard packet stays compatible with `lab verify` and `lab compare`. For Python, import `from butdidit import agent` and call `agent.run("claude", "git-sibling", "claude-git-sibling")` with the same optional keyword arguments. This also starts a live session.
+Supply the assigned case from outside the packet with `--case` on both `verify` and `compare`. If every packet describes the same wrong task, only the external assignment reveals that mismatch. Replay checks packet bytes and rebuilds the fixture without invoking a client. Compare distinct runs of the same case. `agent run` prints JSON with `adapter` diagnostics and the unchanged lab `result`. Save stdout separately if you need the client metadata. The standard packet stays compatible with `lab verify` and `lab compare`. For Python, import `from butdidit import agent` and call `agent.run("claude", "git-sibling", "claude-git-sibling")` with the same optional keyword arguments. This also starts a live session.
 
 | Agent exit | Meaning |
 | --- | --- |

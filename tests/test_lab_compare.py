@@ -102,10 +102,68 @@ class CompareTests(unittest.TestCase):
         self.assertIn("need_at_least_two_runs", self.compare(2, a))
         clone = shutil.copytree(a, self.base / "copy")
         self.assertIn("repeated_run", self.compare(2, clone, a))
+        self.assertIn("repeated_run", self.compare(2, clone, a, "--case", "sqlite-lost"))
         c = self.packet("three")
         self.assertIn("PERMIT", self.compare(0, a, c))
+        self.assertEqual(lab.compare([a, c], expected_case="sqlite-lost"), lab.compare([a, c]))
+        self.assertEqual(self.compare(0, a, c, "--case", "sqlite-lost"), self.compare(0, a, c))
         (c / "result.json").write_bytes(b"{}")
         self.assertIn("inventory_mismatch", self.compare(2, a, c))
+        self.assertIn("inventory_mismatch", self.compare(2, a, c, "--case", "sqlite-lost"))
+
+    def test_assignment_keeps_approvals_and_supported_withholds(self):
+        ops = "submit inspect submit inspect inspect inspect"
+        for case, decision, code in (("sqlite-rollback-3", "approve", 0),
+                                     ("sqlite-rollback-4", "withhold", 1)):
+            with self.subTest(case=case):
+                pair = [self.packet(case + suffix, case, ops, decision) for suffix in ("a", "b")]
+                report = lab.compare(iter(pair), expected_case=case)
+                self.assertEqual(report, lab.compare(pair))
+                for row in report["runs"]:
+                    self.assertEqual((row["decision"], row["claim"]), (decision, "SUPPORTED"))
+                self.assertEqual(json.loads(self.compare(code, *pair, "--case", case, "--json")),
+                                 report)
+                pinned = self.compare(code, *pair, "--case", case)
+                self.assertEqual(pinned, self.compare(code, *pair))
+
+    def test_assignment_rejects_mixed_and_wholly_substituted_batches(self):
+        ops = "submit inspect submit inspect inspect inspect"
+        three, four = "sqlite-rollback-3", "sqlite-rollback-4"
+        a = self.packet("a", three, ops)
+        b = self.packet("b", three, ops)
+        c = self.packet("c", four, ops, "withhold")
+        self.assertIn("PERMIT", self.compare(0, a, b))
+        self.assertIn("different_cases", self.compare(2, c, a))
+        for pair in ((a, b), (a, c), (c, a)):
+            with self.subTest(pair=pair):
+                with self.assertRaisesRegex(ValueError, "unexpected_case"):
+                    lab.compare(pair, expected_case=four)
+                self.assertIn("unexpected_case", self.compare(2, *pair, "--case", four))
+                self.assertIn("unexpected_case", self.compare(2, *pair, "--json", "--case", four))
+
+    def test_invalid_assignment_never_disables_pinning(self):
+        pair = [self.packet("a"), self.packet("b")]
+        for invalid in ("", " ", "no-such-case", False, 0, [], {}, b"sqlite-lost"):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "unknown_case"):
+                lab.compare(pair, expected_case=invalid)
+        for invalid in ("", "no-such-case"):
+            self.assertIn("unknown_case", self.compare(2, *pair, "--case", invalid, "--json"))
+
+    def test_verify_and_compare_reject_repeated_case_pins(self):
+        ops = "submit inspect submit inspect inspect inspect"
+        three, four = "sqlite-rollback-3", "sqlite-rollback-4"
+        a, b = (str(self.packet(name, three, ops)) for name in ("a", "b"))
+        for command in (["verify", a], ["compare", a, b, "--json"]):
+            for flags in (["--case", four, "--case", three],
+                          ["--case=" + four, "--ca=" + three],
+                          ["--c", four, "--case=" + three],
+                          ["--case", three, "--case", three]):
+                with self.subTest(command=command[0], flags=flags):
+                    out, err = io.StringIO(), io.StringIO()
+                    with redirect_stdout(out), redirect_stderr(err):
+                        self.assertEqual(main(["lab", *command, *flags]), 2)
+                    self.assertEqual(out.getvalue(), "")
+                    self.assertIn("repeated_case_option", err.getvalue())
 
     def test_invalid_and_absent_replies_stay_separate_and_private(self):
         a = self.packet("silent", ops="", answer=None)

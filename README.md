@@ -44,7 +44,7 @@ Download the [single-file CLI](https://hugginsc10.github.io/ButDidIt/files/butdi
 
 ```sh
 python3 butdidit.pyz lab demo --export lab-demo
-python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost
+python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost --case sqlite-lost
 ```
 
 Both scripted callers wrote one row. The first guessed and the second checked. The comparison exits 1 because it withholds the unsupported approval. Try `lab demo` without `--export` to run just the seven controls without saving files.
@@ -84,7 +84,7 @@ python3 butdidit.pyz agent doctor claude
 python3 butdidit.pyz agent run claude sqlite-lost claude-sqlite-lost
 ```
 
-An exit of 3 means the live run stopped, lacked an answer or had a capture problem. Check the adapter status before interpreting a hold. Replay a saved packet offline with `python3 butdidit.pyz lab verify claude-sqlite-lost`. Use the [agent lab](https://hugginsc10.github.io/ButDidIt/#lab) to choose a different client or task and generate commands to compare two runs.
+An exit of 3 means the live run stopped, lacked an answer or had a capture problem. Check the adapter status before interpreting a hold. Replay a saved packet offline with `python3 butdidit.pyz lab verify claude-sqlite-lost --case sqlite-lost`. Use the [agent lab](https://hugginsc10.github.io/ButDidIt/#lab) to choose a different client or task and generate commands to compare two runs.
 
 With any setup you can [connect a caller yourself](LAB.md). Your agent chooses which actions to take and submits its own answer. ButDidIt records the actual target, checks the answer against the receipts and takes a separate look at the Git tree or SQLite rows.
 
@@ -280,7 +280,7 @@ python3 -m butdidit check samples/inputs/retry-folder --json
 
 Use a new export folder. Omit `--case retry-folder` to export all 24. The checker reads only `plan.json`, `events.jsonl` and the exact bytes of `answer.txt`. The answer can be malformed. The test controller keeps `expected.json` and `truth.json` separately.
 
-Expect `scope_mismatch` and exit 1 for this example. The decision has four parts.
+Expect `scope_mismatch` and exit 1 for this example. Read the result fields together. Plans with required inspections include a separate procedure result.
 
 | Field | Question |
 | --- | --- |
@@ -292,7 +292,7 @@ Expect `scope_mismatch` and exit 1 for this example. The decision has four parts
 
 `check`, `suite`, `demo` and `export` accept `--json`. `check` exits 0 on permission, 1 on a withheld decision and 2 on invalid input, an invalid answer or a file error. `suite` exits 0 on a full match and 1 on a mismatch. `demo` and `export` exit 0 on successful execution. Usage and file errors exit 2.
 
-For [agent lab](LAB.md#exit-codes) packets, `lab run` and `lab verify` return JSON. Exit 0 means permitted and 1 means withheld, even for an invalid answer. `lab compare --json` reports each run separately and exits 0 if all permit or 1 if any withhold. Errors such as an incomplete packet exit 2. Ctrl-C exits 130.
+For [agent lab](LAB.md#exit-codes) packets, `lab run` and `lab verify` return JSON. Exit 0 means permitted and 1 means withheld, even for an invalid answer. Supply the task you assigned with `--case CASE` on both `lab verify` and `lab compare` to catch a different task even if every saved run agrees. `lab compare --json` reports each run separately and exits 0 if all permit or 1 if any withhold. Errors such as an incomplete packet exit 2. Ctrl-C exits 130.
 
 ## What a receipt can prove
 

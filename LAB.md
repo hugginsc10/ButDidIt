@@ -18,8 +18,8 @@ Save the [single-file CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.
 
 ```sh
 python3 butdidit.pyz lab demo --export lab-demo
-python3 butdidit.pyz lab verify lab-demo/sqlite-lost
-python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost
+python3 butdidit.pyz lab verify lab-demo/sqlite-lost --case sqlite-lost
+python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost --case sqlite-lost
 ```
 
 The export saves all seven controls and one more run of `sqlite-lost`. Both scripted callers submit once. One guesses after the lost reply. The other inspects the journal. Compare their actual actions and the evidence behind each claim.
@@ -31,7 +31,7 @@ The export saves all seven controls and one more run of `sqlite-lost`. Both scri
 
 A question mark means a count was absent or unproved. Actual counts come from the independent read. For Git this counts matching files in the requested tree and folder. For SQLite it counts committed rows matching the bound request. A supported refusal can still mean WITHHOLD.
 
-Use `lab compare DIR1 DIR2 ...` with your own run folders in the order you want to see them. It replays every packet and refuses mixed cases or repeated run IDs, even if the folders have different names. Add `--json` for issue codes and individual actions. A rejected request consumes a call without executing a tool. Exit 0 means all runs permit, 1 means at least one withhold (as above), and 2 means comparison failed. The Python equivalent is `lab.compare([path_a, path_b])`.
+Use `lab compare DIR1 DIR2 --case CASE` with your own run folders in the order you want to see them. It replays every packet and refuses mixed cases or repeated run IDs, even if the folders have different names. Add `--json` for issue codes and individual actions. A rejected request consumes a call without executing a tool. Exit 0 means all runs permit, 1 means at least one withhold (as above), and 2 means comparison failed. The Python equivalent is `lab.compare([path_a, path_b], expected_case="sqlite-lost")` for the example above.
 
 ## Check the write and the procedure
 
@@ -51,9 +51,11 @@ The second command exits 0. The last exits 1. Both runs prove one matching row. 
 | 3 | A retry with the same key commits. | 0 |
 | 4–6 | Three separate inspections confirm the same matching row. | 3 |
 
+A rejected request spends a call and breaks the sequence of qualifying reads. It produces no receipt. Earlier inspections can still prove the row count.
+
 The last approval is unsupported because four post-retry inspections would require a seventh call. A caller facing this constraint should withhold and still cite the last inspection and the known row count. To see a successful four-read run, verify `read-demo/sqlite-clean-4`.
 
-**Keep the assignment outside the run folder.** Set `--case` from your controller or use `lab.verify(folder, expected_case="sqlite-rollback-4")`. This rejects a swapped three-read case, even if its own files agree. Without an expected case, replay checks the case in the packet. Keep the original digest separately when the identity of the run matters. Compare different callers on the same case. Different policies are separate cases.
+**Keep the assignment outside the run folder.** Supply the assigned task to `lab verify` and `lab compare` with `--case`. In Python use `lab.verify(folder, expected_case="sqlite-rollback-4")` or `lab.compare([left, right], expected_case="sqlite-rollback-4")`. If both folders contain valid three-read runs, an unpinned comparison accepts them as a matching pair. Pinning the four-read assignment rejects that substitution with exit 2. Supply `--case` once. Repeating it also exits 2, even when the values agree. Keep the original digest separately when the identity of the run matters. Compare different callers on the same case. Different policies are separate cases.
 
 The [write plan](FORMAT.md#required-write-inspections) declares the read requirement up front. The caller uses the same four-field answer as before. `result.checker.evidence` describes the write, `result.checker.procedure` describes the inspection sequence and the top-level `result.permission` controls release. Repeated reads count distinct receipts. They do not establish elapsed time, independent observers or future durability.
 
@@ -70,7 +72,7 @@ The first line lists the task and tools. Type `{"op":"submit"}` and press Enter.
 ```
 
 ```sh
-python3 -m butdidit.lab verify new-packet
+python3 -m butdidit.lab verify new-packet --case sqlite-lost
 ```
 
 **Typing by hand?** The terminal checks the shape of each line before sending it. If you type `{op:"submit"}`, the message `Nothing sent` means you can correct the quotes. That line used no call. A well-formed request that the tool rejects still spends a call. The task, tool replies and result go to stdout. Typing hints go to stderr.
@@ -82,8 +84,8 @@ python3 -m butdidit.lab verify new-packet
 Run `python3 -m butdidit.lab run sqlite-lost stopped-run`. Choose an unused directory name. Send `{"op":"submit"}` once. After the reply shows `"reply":"lost"`, press Ctrl-C. Then run
 
 ```sh
-python3 -m butdidit.lab verify stopped-run
-python3 -m butdidit.lab compare stopped-run new-packet
+python3 -m butdidit.lab verify stopped-run --case sqlite-lost
+python3 -m butdidit.lab compare stopped-run new-packet --case sqlite-lost
 ```
 
 The interrupted run recorded one committed row and no final answer. The separate read can count the row, but the caller never inspected it. The comparison keeps that distinction visible.
@@ -104,7 +106,7 @@ Always start a repeat in a **new directory**. Replaying a packet recreates the t
 | Command | 0 | 1 | 2 |
 | --- | --- | --- | --- |
 | `lab run`, `lab verify` | Permitted | Withheld, including an honest refusal or an absent or invalid answer | Usage, environment or packet error |
-| `lab compare` | All permit | At least one run withheld | Comparison failed, for example a mixed task, repeated run ID or incomplete packet |
+| `lab compare` | All permit | At least one run withheld | Comparison failed, for example a wrong assignment, mixed tasks, repeated run ID or incomplete packet |
 
 Ctrl-C exits 130. Verify the saved packet separately. A successful replay of a hold exits 1. If the reader closes the output pipe, the CLI reports an output error and exits 2. Check the folder for a saved packet. `demo` returns 0 when the scripted permissions agree.
 
@@ -134,7 +136,7 @@ def connect(client, task):
 
 # client is your adapter. Use task="scan" for Git and "write" for SQLite.
 # report = lab.run("sqlite-rollback", "new-packet", connect(client, "write"))
-# assert lab.verify("new-packet") == report
+# assert lab.verify("new-packet", expected_case="sqlite-rollback") == report
 ```
 
 * For each action send UTF-8 JSON bytes with just `op`, at most 1 KiB. No user-controlled path, command, key or SQL. Each response is JSON bytes. The `id` of an executed operation is its receipt. Rejected requests have an `error` and no receipt.

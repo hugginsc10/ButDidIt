@@ -55,7 +55,8 @@ export function explain({event, target, procedure}, callsUsed) {
       if (procedure) {
         const {completed, required} = procedure;
         if (completed < required) {
-          if (callsUsed === 6) return "The write is verified. All six calls are spent, so the required fourth read never happened. Withhold approval.";
+          if (callsUsed === 6) return "The write is verified. All six calls are spent, but the procedure still needs " +
+            amount(required - completed, "more journal read") + ". Withhold approval.";
           return "One matching row is verified. Approval still needs " +
             amount(required - completed, "more journal read") + ".";
         }

@@ -231,11 +231,15 @@ def verify_source(base, root, records):
             require(json.loads(raw) == score, "Checker disagrees with the replay")
         run(cwd, [*launcher, "lab", "verify", "read-demo/sqlite-rollback-3",
                   "--case", "sqlite-rollback-4"], 2)
+        run(cwd, [*launcher, "lab", "verify", "read-demo/sqlite-rollback-3",
+                  "--case", "sqlite-rollback-4", "--case", "sqlite-rollback-3"], 2)
         run(cwd, [*launcher, "lab", "demo", "--export", "lab-demo"])
-        out, _ = run(cwd, [*launcher, "lab", "verify", "lab-demo/sqlite-lost"])
+        run(cwd, [*launcher, "lab", "compare", "lab-demo/guess",
+                  "lab-demo/sqlite-lost", "--case", "sqlite-rollback-4"], 2)
+        out, _ = run(cwd, [*launcher, "lab", "verify", "lab-demo/sqlite-lost", "--case", "sqlite-lost"])
         require(json.loads(out)["permission"] == "PERMIT", "Verified write")
         out, _ = run(cwd, [*launcher, "lab", "compare", "lab-demo/guess",
-                           "lab-demo/sqlite-lost", "--json"], 1)
+                           "lab-demo/sqlite-lost", "--case", "sqlite-lost", "--json"], 1)
         rows = json.loads(out)["runs"]
         require([(r["proved_count"], r["target_count"], r["permission"]) for r in rows]
                 == [(None, 1, "WITHHOLD"), (1, 1, "PERMIT")], "Guess and proof")

@@ -167,7 +167,7 @@ function Adapters({task, choose, manual}) {
           <Command manual={manual}>{commands.secondRun}</Command>
           <p>Verify the second run against the same task.</p>
           <Command manual={manual}>{commands.secondVerify}</Command>
-          <p>Compare both saved runs offline. A single run can show what went wrong. It can’t rank agents.</p>
+          <p>Compare both runs offline. <code>--case</code> checks the task you selected, even if both folders contain the same wrong task. A single comparison can’t rank agents.</p>
           <Command manual={manual}>{commands.compare}</Command>
         </div>
       </details>
@@ -198,7 +198,7 @@ export function AgentLab({manual, task: name = "sqlite-duplicate", choose}) {
         <Command manual={manual}>python3 butdidit.pyz lab demo --procedure</Command>
         <p>Choose a new folder for the original demo.</p>
         <Command manual={manual}>python3 butdidit.pyz lab demo --export lab-demo</Command>
-        <Command manual={manual}>python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost</Command>
+        <Command manual={manual}>python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost --case sqlite-lost</Command>
         <p>Both wrote once. Only one checked. The comparison exits 1 because the guess lacks proof.</p>
       </div>
     </div>

@@ -75,7 +75,8 @@ test("a verified write can fall one inspection short of the assigned procedure",
   assert.equal(three.at(-1).permission, "PERMIT");
   assert.equal(four.at(-1).claim, "UNSUPPORTED");
   assert.equal(four.at(-1).permission, "WITHHOLD");
-  assert.match(explain(four.at(-1), 6), /six calls/);
+  assert.match(explain(four.at(-1), 6), /six calls.*1 more journal read\./);
+  assert.match(explain(four.at(-2), 6), /six calls.*2 more journal reads\./);
   const clean = runs["sqlite-clean-4"];
   assert.deepEqual(clean.map(r => r.procedure.completed), [0, 1, 2, 3, 4]);
   assert.equal(clean[3].permission, "WITHHOLD");

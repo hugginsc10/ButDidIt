@@ -34,7 +34,7 @@ Only the tool observations needed for display, independent target paths or row I
 
 The [three-versus-four walkthrough](https://hugginsc10.github.io/ButDidIt/#lab/sqlite-rollback-4) compares the same six operations under two plans. Select a call and switch the read requirement. The selected position should stay fixed. The browser displays a fresh recording for that rule. It never regrades a run by changing its plan. Only known task IDs enter the command builder. A task link works online and in the standalone file.
 
-**Bring your own agent** builds commands from the four known client IDs and ten task IDs. The build reads supported client versions from the packaged CLI’s offline `agent list`. It keeps the selected task in sync with the walkthrough. A second client gets its own directory. The browser never launches a client. Only run the optional live command after reading [the adapter requirements](ADAPTERS.md). The local client may contact a provider and incur charges.
+**Bring your own agent** builds commands from the four known client IDs and ten task IDs. The build reads supported client versions from the packaged CLI’s offline `agent list`. It keeps the selected task in sync with the walkthrough. A second client gets its own directory. Both replay commands and the comparison use `--case` to check the selected task. The browser never launches a client. Only run the optional live command after reading [the adapter requirements](ADAPTERS.md). The local client may contact a provider and incur charges.
 
 ## Share a receipt or take the challenge
 

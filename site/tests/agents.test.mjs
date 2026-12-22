@@ -25,7 +25,7 @@ test("agent recipes compare different clients on the same task in fresh director
       secondDoctor: root + "agent doctor " + b,
       secondRun: root + "agent run " + b + " " + task + " " + right,
       secondVerify: root + "lab verify " + right + " --case " + task,
-      compare: root + "lab compare " + left + " " + right,
+      compare: root + "lab compare " + left + " " + right + " --case " + task,
     });
   }
   assert.equal(folders.size, 40);

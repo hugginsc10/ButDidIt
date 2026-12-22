@@ -26,6 +26,6 @@ export function recipe(client, task, other) {
     secondDoctor: doctor(other),
     secondRun: run(other),
     secondVerify: verify(other),
-    compare: cli + "lab compare " + directory(client) + " " + directory(other),
+    compare: cli + "lab compare " + directory(client) + " " + directory(other) + " --case " + task,
   };
 }

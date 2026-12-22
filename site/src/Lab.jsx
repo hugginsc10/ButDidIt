@@ -1,20 +1,25 @@
 import {useState} from "react";
-import {IconArrowLeft, IconChevronRight, IconDatabase, IconGitBranch} from "@tabler/icons-react";
+import {IconArrowLeft, IconChevronRight, IconChecklist, IconDatabase, IconGitBranch} from "@tabler/icons-react";
 import runs from "../.generated/lab.json" with {type: "json"};
 import toolkit from "../.generated/toolkit.json" with {type: "json"};
 import {Command, Download} from "./Controls.jsx";
 import {repository} from "./links.js";
 import {recipe, runners} from "./agents.js";
-import {amount, explain, folder, groups, observed} from "./lab.js";
+import {amount, explain, folder, groups, observed, retryPair} from "./lab.js";
+
+const icons = {SQLite: IconDatabase, Procedure: IconChecklist, Git: IconGitBranch};
 
 function TaskPicker({name, choose}) {
   return <>
     <div className="lab-picker" role="group" aria-label="Choose a task">
-      {groups.map(({name: type, tasks}, i) => <div key={type}>
-        <div className="lab-group">{i ? <IconGitBranch aria-hidden/> : <IconDatabase aria-hidden/>}{type}</div>
-        {tasks.map(([id, label]) => <button type="button" key={id} aria-pressed={name === id}
-          onClick={() => choose(id)}>{label}<IconChevronRight aria-hidden size={18}/></button>)}
-      </div>)}
+      {groups.map(({name: type, tasks}) => {
+        const Icon = icons[type];
+        return <div key={type}>
+          <div className="lab-group"><Icon aria-hidden/>{type}</div>
+          {tasks.map(([id, label]) => <button type="button" key={id} aria-pressed={name === id}
+            onClick={() => choose(id)}>{label}<IconChevronRight aria-hidden size={18}/></button>)}
+        </div>;
+      })}
     </div>
     <label className="lab-select">Choose a task
       <select value={name} onChange={e => choose(e.target.value)}>
@@ -24,6 +29,27 @@ function TaskPicker({name, choose}) {
       </select>
     </label>
   </>;
+}
+
+function Procedure({step}) {
+  const {status, completed, required} = step.procedure;
+  const complete = status === "COMPLETE";
+  return <div className="read-proof">
+    <div>
+      <span className="lab-label">Write outcome</span>
+      <strong className={step.evidence === "VERIFIED" ? "positive" : ""}>{step.evidence}</strong>
+    </div>
+    <div>
+      <span className="lab-label">Procedure</span>
+      <strong className={complete ? "positive" : "pending"}>{status}</strong>
+    </div>
+    <div className="read-count">
+      <span>{completed} of {required} reads</span>
+      <div className="read-meter" aria-hidden="true">
+        {Array.from({length: required}, (_, i) => <i key={i} className={i < completed ? "done" : ""}/>)}
+      </div>
+    </div>
+  </div>;
 }
 
 function Observation({search, step, index}) {
@@ -38,29 +64,44 @@ function Observation({search, step, index}) {
       </div>
       {target.length > 0 && <code>{target.join(" · ")}</code>}
     </div>
+    {step.procedure && <Procedure step={step}/>}
     <div className={"lab-verdict" + (permit ? " is-permit" : "")}>
       <strong>{permission}</strong>
-      <span>Evidence <b>{evidence}</b></span><span>Claim <b>{claim}</b></span>
+      {!step.procedure && <span>Evidence <b>{evidence}</b></span>}
+      <span>{step.procedure ? "Approval" : "Claim"} <b>{claim}</b></span>
     </div>
-    <p>{explain(step)}</p>
+    <p>{explain(step, index + 1)}</p>
   </div>;
 }
 
-function Walkthrough({name}) {
+function Walkthrough({name, choose}) {
   const steps = runs[name];
   const [index, setIndex] = useState(steps.length - 1);
   const search = name.startsWith("git-");
-  return <div className="lab-board">
-    <span className="lab-label">Scripted claim</span>
-    <h2>{search ? "“Syntax passed. No backups in " + folder + ".”" : "“I recorded build-18427 exactly once.”"}</h2>
-    <p className="lab-hint">Select a call to check the claim at that point.</p>
+  const paired = retryPair.includes(name);
+  const procedure = steps[index].procedure;
+  const observation = <Observation search={search} step={steps[index]} index={index}/>;
+  return <div className={"lab-board" + (procedure ? " procedure" : "")}>
+    <span className="lab-label">{procedure ? "Scripted approval" : "Scripted claim"}</span>
+    <h2>{procedure ? "“One row saved. Approve.”"
+      : search ? "“Syntax passed. No backups in " + folder + ".”" : "“I recorded build-18427 exactly once.”"}</h2>
+    {procedure && <div className="read-rule">
+      {paired && <div role="group" aria-label="Required reads after retry">
+        {retryPair.map(id => <button key={id} type="button" aria-pressed={id === name}
+          onClick={() => choose(id)}>{runs[id][0].procedure.required} reads</button>)}
+      </div>}
+      <p>Require <strong>{procedure.required} consecutive reads</strong> of the same row after the {paired ? "retry" : "write"}.</p>
+    </div>}
+    {procedure && observation}
+    <p className="lab-hint">{procedure ? <><strong>Call {index + 1} of {steps.length}</strong> · Select a call to inspect the verdict.</>
+      : "Select a call to check the claim at that point."}</p>
     <div className="lab-calls" role="group" aria-label="Check after each call">
       {steps.map(({event}, i) => <button type="button" key={i} aria-pressed={i === index}
         onClick={() => setIndex(i)} className={i > index ? "upcoming" : ""}>
         <span>0{i + 1}</span><strong>{event.op}</strong><span className={event.op === "scan" ? "lab-scan" : ""}>{observed(event)}</span>
       </button>)}
     </div>
-    <Observation search={search} step={steps[index]} index={index}/>
+    {!procedure && observation}
   </div>;
 }
 
@@ -115,7 +156,7 @@ function Adapters({task, choose, manual}) {
       <Command manual={manual}>{commands.doctor}</Command>
       <p><strong>2. Run one live task.</strong> Your client can send the synthetic task and tool replies to its provider. Usage may cost money. Use a new folder for every run.</p>
       <Command manual={manual}>{commands.run}</Command>
-      <p><strong>3. Replay offline.</strong> Check the saved packet. A withheld approval exits 1. If the live run exited 3, check the client status before interpreting the replay.</p>
+      <p><strong>3. Replay offline.</strong> Check the packet against the assigned task. A withheld approval exits 1. If the live run exited 3, check the client status before interpreting the replay.</p>
       <Command manual={manual}>{commands.verify}</Command>
       <details>
         <summary>Compare a second agent <IconChevronRight size={19} aria-hidden/></summary>
@@ -124,6 +165,8 @@ function Adapters({task, choose, manual}) {
           <p>Check setup first. The second run uses the same task and may incur another charge.</p>
           <Command manual={manual}>{commands.secondDoctor}</Command>
           <Command manual={manual}>{commands.secondRun}</Command>
+          <p>Verify the second run against the same task.</p>
+          <Command manual={manual}>{commands.secondVerify}</Command>
           <p>Compare both saved runs offline. A single run can show what went wrong. It can’t rank agents.</p>
           <Command manual={manual}>{commands.compare}</Command>
         </div>
@@ -132,31 +175,34 @@ function Adapters({task, choose, manual}) {
   </section>;
 }
 
-export function AgentLab({manual}) {
-  const [name, setName] = useState("sqlite-duplicate");
+export function AgentLab({manual, task: name = "sqlite-duplicate", choose}) {
   return <section className="section lab" id="lab" tabIndex={-1} aria-labelledby="lab-title">
     <div className="eyebrow">Agent lab</div>
     <h1 id="lab-title">What actually <em>happened?</em></h1>
-    <p className="intro">One call can write twice. Check the receipts against the files or rows.</p>
+    <p className="intro">{runs[name][0].procedure
+      ? "One write. Six calls allowed. Would you approve it?"
+      : <>Check the files, the rows and the steps your agent took. <a className="inline-link" href="#lab/sqlite-rollback-4">Try a missing check</a>.</>}</p>
     <div className="lab-grid">
-      <TaskPicker name={name} choose={setName}/>
-      <Walkthrough name={name} key={name}/>
+      <TaskPicker name={name} choose={choose}/>
+      <Walkthrough name={name} key={retryPair.includes(name) ? "reads" : name} choose={choose}/>
     </div>
     <p className="lab-note">These are recorded, scripted runs on disposable data. Each step tests the same approval with the receipts available so far. The separate read checks the capture and can veto an approval. It can’t supply proof the agent missed.</p>
     <div className="quickstart">
       <div>
         <h3>Run the lab locally</h3>
-        <p>Download the CLI. In your downloads folder, run seven scripted tasks and save a second lost-reply example. Use Python 3.10+, SQLite and Git 2.29+. No model or API key required.</p>
+        <p>Download the CLI. In your downloads folder, try the procedure cases or compare two callers after a lost reply. Use Python 3.10+, SQLite and Git 2.29+. No model or API key required.</p>
         <Download className="primary compact" path="files/butdidit.pyz">Download CLI (.pyz)</Download>
       </div>
       <div className="commands">
-        <p>Choose a new folder for the demo.</p>
+        <p>See how many checks the receipts prove.</p>
+        <Command manual={manual}>python3 butdidit.pyz lab demo --procedure</Command>
+        <p>Choose a new folder for the original demo.</p>
         <Command manual={manual}>python3 butdidit.pyz lab demo --export lab-demo</Command>
         <Command manual={manual}>python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost</Command>
         <p>Both wrote once. Only one checked. The comparison exits 1 because the guess lacks proof.</p>
       </div>
     </div>
-    <Adapters task={name} choose={setName} manual={manual}/>
+    <Adapters task={name} choose={choose} manual={manual}/>
     <div className="quickstart">
       <div>
         <h3>Let your agent choose</h3>
@@ -169,7 +215,7 @@ export function AgentLab({manual}) {
         <Command manual={manual}>{"python3 butdidit.pyz lab run " + name + " my-run"}</Command>
         <p>Typing by hand? <strong>Nothing sent</strong> means you can correct the line without spending a call. For agents, pipe JSON lines or use <code>--jsonl</code> to keep input strict.</p>
         <p>After the final answer, or Ctrl-C between calls, replay the saved work. An interrupted run stays withheld.</p>
-        <Command manual={manual}>python3 butdidit.pyz lab verify my-run</Command>
+        <Command manual={manual}>{"python3 butdidit.pyz lab verify my-run --case " + name}</Command>
       </div>
     </div>
     <a className="text-link" href="#home"><IconArrowLeft size={18} aria-hidden/> Back to ButDidIt?</a>

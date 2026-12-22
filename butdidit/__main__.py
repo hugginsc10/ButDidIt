@@ -164,6 +164,11 @@ def _human(result):
         " count=" + str(result["count"]),
         " receipt=" + str(result["receipt_id"]),
     )
+    if "procedure" in result:
+        p = result["procedure"]
+        done = p["completed"] if p["completed"] is not None else "?"
+        print(f"  procedure={p['status']} inspections={done}/{p['required']} {p['reason']}")
+        print("  qualifying receipts", " ".join(p["receipt_ids"]) or "none")
     for issue in result["issues"]:
         print(" ", issue["code"], *(f"{k}={v}" for k, v in issue.items() if k != "code"))
         if issue["code"] in ("input.seal_missing_or_too_large", "input.seal_mismatch"):

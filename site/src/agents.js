@@ -1,4 +1,4 @@
-import {groups} from "./lab.js";
+import {tasks} from "./lab.js";
 
 export const runners = [
   ["codex", "Codex"],
@@ -7,7 +7,6 @@ export const runners = [
   ["olympus", "Olympus"],
 ];
 
-const tasks = new Set(groups.flatMap(group => group.tasks.map(([id]) => id)));
 const clients = new Set(runners.map(([id]) => id));
 
 // Only render commands for known choices. No user text or URL fragments enter a shell.
@@ -19,12 +18,14 @@ export function recipe(client, task, other) {
   const directory = id => id + "-" + task;
   const run = id => cli + "agent run " + id + " " + task + " " + directory(id);
   const doctor = id => cli + "agent doctor " + id;
+  const verify = id => cli + "lab verify " + directory(id) + " --case " + task;
   return {
     doctor: doctor(client),
     run: run(client),
-    verify: cli + "lab verify " + directory(client),
+    verify: verify(client),
     secondDoctor: doctor(other),
     secondRun: run(other),
+    secondVerify: verify(other),
     compare: cli + "lab compare " + directory(client) + " " + directory(other),
   };
 }

@@ -11,7 +11,7 @@ import { library } from "./examples.js";
 import { AgentLab } from "./Lab.jsx";
 import { Challenge } from "./Challenge.jsx";
 import { loadProgress, saveProgress } from "./progress.js";
-import { localCaseRoute, readPage, repository } from "./links.js";
+import { labRoute, localCaseRoute, readPage, repository } from "./links.js";
 
 function Header({section}) {
   const [menu, setMenu] = useState(false);
@@ -93,6 +93,12 @@ export function App() {
     if (url.href !== window.location.href) history.pushState(null, "", url);
     setRoute({...readPage(url.href), jump});
   };
+  const selectTask = task => {
+    const url = new URL(labRoute(task), window.location.href);
+    if (url.href === window.location.href) return;
+    history.pushState(history.state, "", url);
+    setRoute(current => ({...current, task, jump: false}));
+  };
   const inspect = id => pick(id, true);
   useLayoutEffect(() => {
     // A standalone file has one fragment for both sections and cases. Keep
@@ -128,12 +134,16 @@ export function App() {
     return () => cancelAnimationFrame(frame);
   }, [route, playing, lab]);
   return <div className="shell" id="home" tabIndex={-1}>
-    <a className="skip" href={lab ? "#lab" : playing ? "#challenge" : "#playground"}>
+    <a className="skip" href={lab ? "#lab" : playing ? "#challenge" : "#playground"}
+      onClick={lab && route.task ? e => {
+        e.preventDefault();
+        document.getElementById("lab")?.focus();
+      } : undefined}>
       Skip to the {lab ? "agent lab" : playing ? "challenge" : "playground"}
     </a>
     <Header section={route.section}/>
     <main>
-      {lab ? <AgentLab manual={manual}/> : playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
+      {lab ? <AgentLab manual={manual} task={route.task} choose={selectTask}/> : playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
         entries={entries} setEntries={setEntries}/> : <>
         <Hero watch={open("film")}/>
         <Trace manual={manual} inspect={inspect}/>

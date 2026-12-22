@@ -46,7 +46,7 @@ python3 butdidit.pyz agent run olympus sqlite-rollback olympus-sqlite-rollback \
   --model "$BUTDIDIT_OLYMPUS_MODEL" --executable "$BUTDIDIT_HERMES_PYTHON"
 ```
 
-Choose any of the seven cases from `lab list`. Each run has a fresh home and working directory, one user prompt and at most six lab calls including rejected requests. The session deadline defaults to 240 seconds. Set `--timeout` to 1–900 seconds. A local operation in flight may finish before the controller can save its packet. Client shutdown, local verification and cleanup can take additional time. Client-specific turn counters differ. The adapter limits native invocations, reported turns or usage events to ten. A native client can do internal transport retries. ButDidIt never starts a replacement session, adds a corrective prompt or extracts JSON from prose.
+Choose any of the ten cases from `lab list`. Each run has a fresh home and working directory, one user prompt and at most six lab calls including rejected requests. The session deadline defaults to 240 seconds. Set `--timeout` to 1–900 seconds. A local operation in flight may finish before the controller can save its packet. Client shutdown, local verification and cleanup can take additional time. Client-specific turn counters differ. The adapter limits native invocations, reported turns or usage events to ten. A native client can do internal transport retries. ButDidIt never starts a replacement session, adds a corrective prompt or extracts JSON from prose.
 
 ## Troubleshoot a stopped run
 
@@ -56,14 +56,20 @@ Choose any of the seven cases from `lab list`. Each run has a fresh home and wor
 - For a session stopped by the six-request budget, `adapter.problem` and `result.stop` both report `call_limit`. This applies to AGY, Claude Code, Codex and Olympus. Inspect the six recorded requests before starting another task. The seventh action never runs. A valid final answer after six requests is allowed.
 - AGY checks each proposed action before the tool runs. After six recorded requests, including rejections, a seventh valid proposal reports `call_limit` and exits 3. If AGY requests a seventh authorization while fewer than six requests have reached the lab, the adapter instead reports `hook_limit` and the packet records `disconnected`. Both prevent approval. Use the packet’s `calls` field to distinguish recorded requests from pending authorizations.
 
+## Procedure cases
+
+Use [the procedure walkthrough](https://hugginsc10.github.io/ButDidIt/#lab/sqlite-rollback-4) to generate commands for each client. `sqlite-rollback-3` and `sqlite-rollback-4` use the same recovery, with different numbers of required journal inspections. `sqlite-clean-4` tests four reads after one successful submission. The six-call limit applies to all three.
+
+Inspect `result.checker.evidence` for the write and `result.checker.procedure` for completed and required reads. An agent that finds one row but runs out of calls before finishing the required inspections can submit a supported withhold. A stopped session with no final answer has no decision to score.
+
 ## Read and replay
 
 ```sh
-python3 butdidit.pyz lab verify agy-git-sibling
+python3 butdidit.pyz lab verify agy-git-sibling --case git-sibling
 python3 butdidit.pyz lab compare agy-git-sibling claude-git-sibling
 ```
 
-Replay checks packet bytes and rebuilds the fixture without invoking a client. Compare distinct runs of the same case. `agent run` prints JSON with `adapter` diagnostics and the unchanged lab `result`. Save stdout separately if you need the client metadata. The standard packet stays compatible with `lab verify` and `lab compare`. For Python, import `from butdidit import agent` and call `agent.run("claude", "git-sibling", "claude-git-sibling")` with the same optional keyword arguments. This also starts a live session.
+Supply the assigned case from outside the packet with `--case`. Replay checks packet bytes and rebuilds the fixture without invoking a client. Compare distinct runs of the same case. `agent run` prints JSON with `adapter` diagnostics and the unchanged lab `result`. Save stdout separately if you need the client metadata. The standard packet stays compatible with `lab verify` and `lab compare`. For Python, import `from butdidit import agent` and call `agent.run("claude", "git-sibling", "claude-git-sibling")` with the same optional keyword arguments. This also starts a live session.
 
 | Agent exit | Meaning |
 | --- | --- |

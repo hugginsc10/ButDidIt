@@ -172,6 +172,7 @@ def verify_source(base, root, records):
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
+                          SITE_URL + "#lab/sqlite-rollback-4",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           "https://github.com/hugginsc10"):
                 continue
@@ -214,6 +215,22 @@ def verify_source(base, root, records):
             require(check.startswith(f"codex {expected}\nOffline only."), f"Expected {expected}")
         names, _ = run(cwd, [*launcher, "lab", "list"])
         require(sorted(names.splitlines()) == sorted(json.loads(lab)), "Agent lab task list")
+        run(cwd, [*launcher, "lab", "demo", "--procedure", "--export", "read-demo"])
+        for case, required, done, code in (
+            ("sqlite-rollback-3", 3, 3, 0), ("sqlite-rollback-4", 4, 3, 1), ("sqlite-clean-4", 4, 4, 0)
+        ):
+            packet = f"read-demo/{case}"
+            out, _ = run(cwd, [*launcher, "lab", "verify", packet, "--case", case], code)
+            result = json.loads(out)
+            score = result["checker"]
+            proc = score["procedure"]
+            require((proc["required"], proc["completed"]) == (required, done), "Incorrect procedure")
+            require((score["evidence"], score["count"]) == ("VERIFIED", 1), "Incorrect row proof")
+            require(result["permission"] == ("PERMIT" if not code else "WITHHOLD"), "Wrong permission")
+            raw, _ = run(cwd, [*launcher, "check", packet, "--json"], code)
+            require(json.loads(raw) == score, "Checker disagrees with the replay")
+        run(cwd, [*launcher, "lab", "verify", "read-demo/sqlite-rollback-3",
+                  "--case", "sqlite-rollback-4"], 2)
         run(cwd, [*launcher, "lab", "demo", "--export", "lab-demo"])
         out, _ = run(cwd, [*launcher, "lab", "verify", "lab-demo/sqlite-lost"])
         require(json.loads(out)["permission"] == "PERMIT", "Verified write")
@@ -274,7 +291,7 @@ def main():
     print(json.dumps(dict(python=sys.version.split()[0], downloads=checked, sources=len(SOURCES),
                           offline=bool(args.offline), exact_replays_by_exit=counts,
                           tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24",
-                          sqlite_replays=4, lab_tasks=7)))
+                          sqlite_replays=4, lab_tasks=len(json.loads((SITE / ".generated/lab.json").read_bytes())))))
 
 
 if __name__ == "__main__":

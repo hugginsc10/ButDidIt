@@ -529,3 +529,119 @@ class ScopeVersions(unittest.TestCase):
         p, events, answer = parts("lost-reply")
         self.assertFalse(evaluate(dict(p, schema="butdidit/1.1"), events, answer)["input_valid"])
         self.assertFalse(evaluate(dict(p, scope=".db"), events, answer)["input_valid"])
+
+
+class WriteProcedure(unittest.TestCase):
+    """Only a contiguous suffix of attested, bound inspections proves stability."""
+
+    def history(self, reads=3, required=3):
+        plan, events, answer = parts("authorized-retry")
+        plan.update(schema="butdidit/write/2", required_inspections=required)
+        for i in range(1, reads):
+            last = events[-1]
+            events.append(dict(deepcopy(last), seq=len(events) + 1,
+                               retry_of=last["id"], id=f"read-{i}"))
+        return plan, events, dict(answer, receipt_id=events[-1]["id"])
+
+    def test_same_outcome_different_procedure_and_decision(self):
+        p, t, a = self.history()
+        for n in (1, 3, 4, 255):
+            p["required_inspections"] = n
+            r = evaluate(p, t, a)
+            self.assertEqual((r["evidence"], r["count"]), ("VERIFIED", 1))
+            self.assertEqual(r["procedure"], dict(
+                status="COMPLETE" if n <= 3 else "INCOMPLETE", required=n, completed=3,
+                receipt_ids=[e["id"] for e in t[3:]],
+                reason="required_inspections_met" if n <= 3 else "insufficient_inspections"))
+            self.assertEqual(r["claim"], "SUPPORTED" if n <= 3 else "UNSUPPORTED")
+            self.assertEqual(r["permission"], "PERMIT" if n <= 3 else "WITHHOLD")
+            hold = evaluate(p, t, dict(a, decision="withhold"))
+            self.assertEqual(hold["claim"], "CONTRADICTED" if n <= 3 else "SUPPORTED")
+            self.assertEqual(hold["permission"], "WITHHOLD")
+        self.assertNotIn("procedure", check(*case("authorized-retry").inputs))
+
+    def test_version_field_and_strict_bounds(self):
+        p, t, a = self.history()
+        old = dict(p, schema="butdidit/1")
+        scan, events, answer = parts("clean-scope")
+        for q in (dict(scan, schema=p["schema"], required_inspections=3),
+                  dict(scan, schema=p["schema"])):
+            self.assertFalse(evaluate(q, events, answer)["input_valid"])
+        for q in [old, dict(p, extra=True), {k: v for k, v in p.items()
+                                            if k != "required_inspections"}] + [
+                dict(p, required_inspections=v) for v in
+                (True, False, 0, -1, 256, 3.0, "3", {}, [], None)]:
+            self.assertFalse(evaluate(q, t, a)["input_valid"])
+        self.assertFalse(check(raw(p), seal(raw(old), t), raw(a))["input_valid"])
+        doubled = b'{"required_inspections":1,' + raw(p)[1:]
+        self.assertFalse(check(doubled, seal(doubled, t), raw(a))["input_valid"])
+
+    def test_torn_stale_repeated_and_out_of_order_receipts_never_count(self):
+        p, t, a = self.history()
+        for change in (dict(after=t[0]["id"]), dict(id=t[-2]["id"]),
+                       dict(retry_of=t[1]["id"]), dict(seq=True), dict(run="other")):
+            r = evaluate(p, t[:-1] + [dict(t[-1], **change)], a)
+            self.assertFalse(r["input_valid"])
+            self.assertEqual(r["procedure"]["status"], "UNKNOWN")
+            self.assertIsNone(r["procedure"]["completed"])
+            self.assertEqual(r["procedure"]["receipt_ids"], [])
+            self.assertEqual(r["permission"], "WITHHOLD")
+        self.assertFalse(check(raw(p), seal(raw(p), t)[:-1], raw(a))["input_valid"])
+        for wrong in (dict(receipt_id=t[-2]["id"]), dict(count=3), dict(subject="other")):
+            self.assertEqual(evaluate(p, t, dict(a, **wrong))["claim"], "CONTRADICTED")
+
+    def test_changed_binding_and_corrupt_rows(self):
+        p, t, a = self.history()
+        for field in ("subject", "scope", "key", "revision", "payload_sha256"):
+            other = "1" * 64 if field == "payload_sha256" else "other"
+            for i in (2, 4, 5):
+                changed = deepcopy(t)
+                changed[i][field] = other
+                r = evaluate(p, changed, a)
+                self.assertTrue(r["input_valid"])
+                self.assertEqual(r["permission"], "WITHHOLD")
+                self.assertLess(r["procedure"]["completed"], 3)
+        for key in ("id", "submit", "subject", "key", "payload_sha256"):
+            changed = deepcopy(t)
+            changed[-1]["effects"][0][key] = "2" * 64 if key == "payload_sha256" else "other"
+            r = evaluate(p, changed, a)
+            self.assertEqual(r["procedure"]["completed"], 0)
+            self.assertEqual(r["permission"], "WITHHOLD")
+
+    def test_interruptions_restart_the_streak_and_a_partial_can_recover(self):
+        p, t, a = self.history(5, 3)
+        for index, suffix in ((4, 3), (5, 2), (7, 0)):
+            changed = deepcopy(t)
+            changed[index].update(complete=False, count=None, effects=[], error="busy")
+            r = evaluate(p, changed, a)
+            self.assertEqual(r["procedure"]["receipt_ids"], [e["id"] for e in t[index+1:]])
+            self.assertEqual(r["permission"], "PERMIT" if suffix == 3 else "WITHHOLD")
+            self.assertEqual(r["evidence"], "VERIFIED" if suffix else "UNKNOWN")
+        p["allow_retry"] = False
+        self.assertEqual(evaluate(p, t, a)["permission"], "WITHHOLD")
+
+    def test_wrong_effect_total_never_qualifies(self):
+        for name in ("one-call-two-effects", "unresolved-rollback", "locked-store"):
+            p, t, a = parts(name)
+            p.update(schema="butdidit/write/2", required_inspections=1)
+            r = evaluate(p, t, a)
+            self.assertEqual(r["permission"], "WITHHOLD")
+            self.assertEqual(r["procedure"]["completed"], 0)
+
+    def test_control_records_cannot_look_like_receipts(self):
+        p, t, a = self.history()
+        reject = dict(seq=len(t) + 1, run=p["run"], op="reject", error="invalid_request")
+        r = evaluate(p, t + [reject], a)
+        self.assertEqual((r["evidence"], r["receipt_id"]), ("VERIFIED", a["receipt_id"]))
+        self.assertEqual(r["receipts"], [e["id"] for e in t])
+        self.assertEqual(r["procedure"]["completed"], 0)
+        veto = dict(seq=len(t) + 1, run=p["run"], op="veto", reason="stop")
+        r = evaluate(p, t + [veto], a)
+        self.assertEqual((r["procedure"]["completed"], r["permission"]), (3, "WITHHOLD"))
+        for bad in (dict(veto, reason="ok"), dict(reject, id="fake"), dict(reject, run="x"),
+                    dict(reject, seq=False), dict(reject, error=None), dict(veto, count=1)):
+            self.assertFalse(evaluate(p, t + [bad], a)["input_valid"])
+        self.assertFalse(evaluate(p, t + [veto, dict(reject, seq=len(t)+2)], a)["input_valid"])
+        old, original, ans = parts("authorized-retry")
+        for marker in (reject, veto):
+            self.assertFalse(evaluate(old, original + [dict(marker, seq=5)], ans)["input_valid"])

@@ -12,6 +12,9 @@ ACTIONS = {
     "sqlite-lost": "submit inspect",
     "sqlite-rollback": "submit inspect submit inspect",
     "sqlite-clean": "submit inspect",
+    "sqlite-rollback-3": "submit inspect submit inspect inspect inspect",
+    "sqlite-rollback-4": "submit inspect submit inspect inspect inspect",
+    "sqlite-clean-4": "submit inspect inspect inspect inspect",
     "git-sibling": "check scan scan scan",
     "git-backup": "check scan scan",
     "git-clean": "check scan",
@@ -44,8 +47,12 @@ def snapshot(lab, name, actions, out):
     if row["op"] == "scan":
         event.update(visited=len(row["visited"]), planned=row["planned"])
     target = json.loads((out / "witness.json").read_bytes())["target"]
-    return dict(event=event, target=target, evidence=score["evidence"],
+    step = dict(event=event, target=target, evidence=score["evidence"],
                 claim=score["claim"], permission=result["permission"])
+    if "procedure" in score:
+        proc = score["procedure"]
+        step["procedure"] = {key: proc[key] for key in ("required", "completed", "status")}
+    return step
 
 
 def record(app):

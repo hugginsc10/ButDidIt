@@ -28,11 +28,13 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 ## Agent lab
 
-[Open the lab](https://hugginsc10.github.io/ButDidIt/#lab) to inspect seven tasks and step through the receipts. The website runs no agent. During the build, `scripts/lab_preview.py` imports the lab from the freshly packaged CLI. It runs and verifies each prefix of a scripted action sequence in a separate disposable workspace. Each prefix requests approval for zero backups or exactly one write. The CLI demo also includes a truthful refusal, so its claim can differ.
+[Open the lab](https://hugginsc10.github.io/ButDidIt/#lab) to inspect ten tasks and step through the receipts. The website runs no agent. During the build, `scripts/lab_preview.py` imports the lab from the freshly packaged CLI. It runs and verifies each prefix of a scripted action sequence in a separate disposable workspace. Each prefix requests approval for zero backups or exactly one write. The CLI demo also includes a truthful refusal, so its claim can differ.
 
-Only the tool observations needed for display, independent target paths or row IDs, and the three decision fields go into `.generated/lab.json`. The app reads those records locally. The integration guide and source ship inside the ZIP. Keep live agent packets out of site inputs.
+Only the tool observations needed for display, independent target paths or row IDs, the decision fields and any procedure status with completed and required counts go into `.generated/lab.json`. The app reads those records locally. The integration guide and source ship inside the ZIP. Keep live agent packets out of site inputs.
 
-**Bring your own agent** builds commands from the four known client IDs and seven task IDs. The build reads supported client versions from the packaged CLI’s offline `agent list`. It keeps the selected task in sync with the walkthrough. A second client gets its own directory. The browser never launches a client. Only run the optional live command after reading [the adapter requirements](ADAPTERS.md). The local client may contact a provider and incur charges.
+The [three-versus-four walkthrough](https://hugginsc10.github.io/ButDidIt/#lab/sqlite-rollback-4) compares the same six operations under two plans. Select a call and switch the read requirement. The selected position should stay fixed. The browser displays a fresh recording for that rule. It never regrades a run by changing its plan. Only known task IDs enter the command builder. A task link works online and in the standalone file.
+
+**Bring your own agent** builds commands from the four known client IDs and ten task IDs. The build reads supported client versions from the packaged CLI’s offline `agent list`. It keeps the selected task in sync with the walkthrough. A second client gets its own directory. The browser never launches a client. Only run the optional live command after reading [the adapter requirements](ADAPTERS.md). The local client may contact a provider and incur charges.
 
 ## Share a receipt or take the challenge
 

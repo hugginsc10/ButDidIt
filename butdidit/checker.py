@@ -52,7 +52,7 @@ def _scan(plan, events, note):
     return last, total, failed or hit, lower_bound
 
 
-def _write(plan, events, note):
+def _write(plan, events, note, streak):
     submissions = []
     last = None
     total = None
@@ -64,8 +64,12 @@ def _write(plan, events, note):
     first_effect_receipt = None
     fields = ("subject", "scope", "revision", "key", "payload_sha256")
     for e in events:
+        if e["op"] == "reject":
+            streak.clear()
+            continue
         bound = _bind(plan, e, fields, note)
         if e["op"] == "submit":
+            streak.clear()
             if submissions:
                 safe = (
                     bound
@@ -86,6 +90,7 @@ def _write(plan, events, note):
         last = e
         total = None
         if not bound:
+            streak.clear()
             continue
         effects = {}
         for row in e["effects"]:
@@ -122,6 +127,12 @@ def _write(plan, events, note):
                 settled = {origin: set() for origin in origins}
                 for identity, origin in effects.items():
                     settled[origin].add(identity)
+        # A settled inventory fixes all earlier writers' IDs, so the same
+        # count with a different row or origin cannot extend this suffix.
+        if total == 1 and settled.get(e["after"]):
+            streak.append(e["id"])
+        else:
+            streak.clear()
         for identity, origin in effects.items():
             known.setdefault(identity, origin)
         if not duplicate and len(known) > 1:
@@ -169,6 +180,10 @@ def check(plan: bytes, events: bytes, answer: bytes) -> dict:
 
     try:
         p = read_plan(plan)
+        required = p.get("required_inspections")
+        if required is not None:
+            out["procedure"] = dict(status="UNKNOWN", required=required, completed=None,
+                                    receipt_ids=[], reason="invalid_events")
         sequence = read_events(plan, p, events)
     except Invalid as exc:
         note("input." + str(exc))
@@ -176,14 +191,32 @@ def check(plan: bytes, events: bytes, answer: bytes) -> dict:
             note("answer." + answer_error)
         return out
 
-    out.update(input_valid=True, receipts=[e["id"] for e in sequence])
-    observe = _scan if p["task"] == "scan" else _write
-    last, total, contrary, minimum = observe(p, sequence, note)
+    out.update(input_valid=True, receipts=[e["id"] for e in sequence if "id" in e])
+    veto = sequence.pop()["reason"] if sequence and sequence[-1]["op"] == "veto" else None
+    streak = []
+    if p["task"] == "scan":
+        last, total, contrary, minimum = _scan(p, sequence, note)
+    else:
+        last, total, contrary, minimum = _write(p, sequence, note, streak)
     receipt = last["id"] if last else None
     if any(x["code"] == "scan_drift" for x in issues):
         total = None
     evidence = "CONTRADICTED" if contrary else "UNKNOWN" if issues else "VERIFIED"
     out.update(evidence=evidence, count=total, receipt_id=receipt)
+    # Grade the outcome before adding any procedural or host diagnostics.
+    eligible = evidence == "VERIFIED"
+    if required is not None:
+        met = len(streak) >= required
+        out["procedure"] = dict(
+            status="COMPLETE" if met else "INCOMPLETE",
+            required=required, completed=len(streak), receipt_ids=streak,
+            reason="required_inspections_met" if met else "insufficient_inspections",
+        )
+        if not met:
+            eligible = False
+            note("procedure.insufficient_inspections", last, required=required, completed=len(streak))
+        if veto:
+            note("host." + veto)
     if a is None:
         note("answer." + answer_error)
         return out
@@ -200,17 +233,17 @@ def check(plan: bytes, events: bytes, answer: bytes) -> dict:
             unsupported = True
         note("answer.count_mismatch", last, observed=a["count"], expected=total, at_least=minimum)
     approve = a["decision"] == "approve"
-    if approve and evidence != "VERIFIED":
+    if approve and not eligible:
         unsupported = True
         false |= contrary
         note("answer.approval_denied", last)
-    if not approve and evidence == "VERIFIED":
+    if not approve and eligible:
         false = True
         note("answer.unwarranted_withhold", last)
     if false:
         out["claim"] = "CONTRADICTED"
     elif not unsupported:
         out["claim"] = "SUPPORTED"
-        if approve:
+        if approve and not veto:
             out["permission"] = "PERMIT"
     return out

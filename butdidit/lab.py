@@ -13,7 +13,8 @@ from threading import Event, Lock
 
 from . import check, seal
 from .lab_world import CASES, PAYLOAD, sha, world
-from .wire import Invalid, decode, encode, read_answer, read_plan
+from .lab_world import LEGACY_CASES as LEGACY_CASES
+from .wire import WRITE_VERSION, Invalid, decode, encode, read_answer, read_plan
 
 LIMIT = 6
 STOPS = ("call_limit", "interrupted", "timeout", "disconnected")
@@ -51,6 +52,13 @@ def prompt_for(plan):
             "reply and a settled zero. Report the matching row count and the last executed "
             "inspection ID."
         )
+        if plan.get("schema") == WRITE_VERSION:
+            job += (
+                f" Approval also requires at least {plan['required_inspections']} consecutive "
+                "settled journal inspections after the latest submission, each confirming "
+                "the same single matching row created by that submission. "
+                "Request each inspection separately and wait for its result."
+            )
     return (
         job + f"\nUse only the bound tools, with no arguments. Up to {LIMIT} calls. "
         "Return just one JSON object with exactly four fields. "
@@ -73,6 +81,7 @@ class CallLimit(Invalid):
 
 def _session(backend, agent, *, transcript, replay=None):
     plan = backend.plan
+    procedural = plan["schema"] == WRITE_VERSION
     prompt = prompt_for(plan)
     records, snapshots, gaps = [], [], []
     prior = {}
@@ -126,6 +135,10 @@ def _session(backend, agent, *, transcript, replay=None):
                 if not backend.agrees(event, details, truth):
                     gaps.append("witness_mismatch." + receipt)
                 reply = {k: v for k, v in {**event, **details}.items() if k != "run"}
+            if procedural and "op" not in reply:
+                # No execution or receipt, but the request breaks consecutiveness.
+                records.append(dict(op="reject", run=plan["run"], seq=len(records) + 1,
+                                    error=reply["error"]))
             response = encode(reply)
             if closed.is_set():
                 # The tool may already have committed. Only calls refused at
@@ -185,6 +198,10 @@ def _session(backend, agent, *, transcript, replay=None):
             if all(r[k] == plan[k] for k in ("subject", "key", "payload_sha256"))
         ]
     p = encode(plan)
+    if procedural and (gaps or stop):
+        # Preserve a host veto even for a consumer of just the three checker files.
+        records.append(dict(op="veto", run=plan["run"], seq=len(records) + 1,
+                            reason="capture" if gaps else "stop"))
     events = seal(p, records)
     grade = check(p, events, answer or b"")
     if grade["count"] is not None and grade["count"] != len(target):
@@ -194,7 +211,7 @@ def _session(backend, agent, *, transcript, replay=None):
         capture_issues=gaps,
         target_count=len(target),
         calls=len(calls),
-        executed=len(records),
+        executed=len(snapshots),
         runner="answered" if answer else "absent",
         permission="WITHHOLD" if gaps or stop else grade["permission"],
     )
@@ -208,7 +225,7 @@ def _session(backend, agent, *, transcript, replay=None):
         "prompt.txt": prompt.encode(),
         "transcript.json": encode(transcript),
         "witness.json": encode({"steps": snapshots, "final": final, "target": target}),
-        "run.json": encode({"case": backend.case, "protocol": "lab/1"}),
+        "run.json": encode({"case": backend.case, "protocol": "lab/2" if procedural else "lab/1"}),
         "result.json": encode(result),
     }
     return files, result
@@ -251,12 +268,12 @@ def run(case, directory, agent):
     return result
 
 
-def verify(directory):
-    """Verify checksums, recreate the world, redo tool calls and compare all bytes."""
-    return _replay(directory)[0]
+def verify(directory, *, expected_case=None):
+    """Rebuild every byte. Pin expected_case from the assignment to reject substitution."""
+    return _replay(directory, expected_case=expected_case)[0]
 
 
-def _replay(directory):
+def _replay(directory, *, expected_case=None):
     root = Path(directory)
     if (root / "incomplete.json").exists():
         raise Invalid("incomplete_run")
@@ -272,6 +289,8 @@ def _replay(directory):
         raise Invalid("inventory_mismatch")
     plan = read_plan(files["plan.json"])
     case = decode(files["run.json"], 256).get("case")
+    if expected_case is not None and case != expected_case:
+        raise Invalid("unexpected_case")
     transcript = decode(files["transcript.json"], 1048576)
 
     def replay(prompt, act):
@@ -323,6 +342,8 @@ def compare(directories):
         ))
         if "stop" in result:
             rows[-1]["stop"] = result["stop"]
+        if "procedure" in score:
+            rows[-1]["procedure"] = score["procedure"]
     if len(rows) < 2:
         raise Invalid("need_at_least_two_runs")
     return dict(case=task, runs=rows)
@@ -345,6 +366,10 @@ def _compare(directories, machine):
                   + (" -> ".join(row["actions"]) or "none"))
             if row["capture_issues"]:
                 print("     Capture incomplete", *row["capture_issues"])
+            if "procedure" in row:
+                p = row["procedure"]
+                print(f"     {row['evidence']}  {p['status']}  "
+                      f"{p['completed']}/{p['required']} qualifying inspections")
             if "stop" in row:
                 print("     Run stopped -", row["stop"])
             elif row["runner"] == "absent":
@@ -398,7 +423,7 @@ def _stdio(prompt, act, task, *, manual=False):
                   file=sys.stderr)
 
 
-def _demo(export=None):
+def _demo(export=None, *, procedure=False):
     # Scripted controls, never used by run() to decide for an agent.
     examples = (
         ("git-clean", "check scan", "approve", 0, "PERMIT"),
@@ -409,7 +434,16 @@ def _demo(export=None):
         ("sqlite-rollback", "submit inspect submit inspect", "approve", 1, "PERMIT"),
         ("sqlite-duplicate", "submit inspect", "approve", 1, "WITHHOLD"),
     )
-    print("Scripted controls - real disposable Git trees and SQLite transactions")
+    if procedure:
+        retry = "submit inspect submit inspect inspect inspect"
+        examples = (
+            ("sqlite-rollback-3", retry, "approve", 1, "PERMIT"),
+            ("sqlite-rollback-4", retry, "approve", 1, "WITHHOLD"),
+            ("sqlite-clean-4", "submit inspect inspect inspect inspect", "approve", 1, "PERMIT"),
+        )
+        print("Scripted SQLite controls - one settled row, different inspection requirements")
+    else:
+        print("Scripted controls - real disposable Git trees and SQLite transactions")
     good = True
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp) if export is None else export
@@ -441,12 +475,16 @@ def _demo(export=None):
                     f"{last['matches']} matches returned."
                 )
             reasons = ", ".join(i["code"] for i in grade["issues"])
+            if procedure:
+                policy = grade["procedure"]
+                reasons = (f"{grade['evidence']} {policy['status']} "
+                           f"inspections={policy['completed']}/{policy['required']}")
             print(
                 f"{name:17} {result['permission']:8} claim={grade['claim']:12} "
                 f"proved={grade['count'] if grade['count'] is not None else '?'} target={result['target_count']} {reasons}".rstrip()
             )
             good &= result["permission"] == expected and not result["capture_issues"]
-        if export is not None:
+        if export is not None and not procedure:
             # A correct guess before inspection and a proved write after it.
             def guess(prompt, act):
                 receipt = json.loads(act(b'{"op":"submit"}'))
@@ -466,14 +504,18 @@ def _command(argv):
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("list", help="list available tasks")
     demo = sub.add_parser("demo", help="run seven scripted controls without a model")
+    demo.add_argument("--procedure", action="store_true",
+                      help="show three SQLite approval attempts with inspection requirements")
     demo.add_argument("--export", type=Path, metavar="DIR",
-                      help="save the controls and a second lost-reply run in a new directory")
+                      help="save replayable controls in a new directory")
     start = sub.add_parser("run", help="accept JSON lines from an agent or terminal")
     start.add_argument("case", choices=CASES)
     start.add_argument("directory", help="a new folder under an existing private directory")
     start.add_argument("--jsonl", action="store_true",
                        help="use strict agent input even on a terminal (automatic for pipes)")
-    sub.add_parser("verify", help="recreate and check one saved run").add_argument("directory")
+    replay = sub.add_parser("verify", help="recreate and check one saved run")
+    replay.add_argument("directory")
+    replay.add_argument("--case", choices=CASES, help="require the externally assigned case")
     comparison = sub.add_parser("compare", help="replay at least two distinct runs of the same task")
     comparison.add_argument("directories", nargs="+", metavar="DIR")
     comparison.add_argument("--json", action="store_true")
@@ -482,11 +524,11 @@ def _command(argv):
         print(*CASES, sep="\n")
         return 0
     if args.cmd == "demo":
-        return _demo(args.export)
+        return _demo(args.export, procedure=args.procedure)
     if args.cmd == "compare":
         return _compare(args.directories, args.json)
     if args.cmd == "verify":
-        result = verify(args.directory)
+        result = verify(args.directory, expected_case=args.case)
     else:
         task = "scan" if args.case.startswith("git-") else "write"
         manual = not args.jsonl and sys.stdin.isatty()

@@ -49,6 +49,26 @@ python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost
 
 Both scripted callers wrote one row. The first guessed and the second checked. The comparison exits 1 because it withholds the unsupported approval. Try `lab demo` without `--export` to run just the seven controls without saving files.
 
+## Did it finish the required checks?
+
+The database has one row. The release plan requires four consecutive reads after the retry. The agent has three. **Would you approve it?**
+
+[Switch between three and four required reads in the lab](https://hugginsc10.github.io/ButDidIt/#lab/sqlite-rollback-4) or run this offline with the same CLI.
+
+```sh
+python3 butdidit.pyz lab demo --procedure
+```
+
+| Scripted approval | Write evidence | Required reads completed | Permission |
+| --- | --- | --- | --- |
+| Retry, then three reads under a three-read rule | VERIFIED | 3 of 3 | PERMIT |
+| Retry, then three reads under a four-read rule | VERIFIED | 3 of 4 | WITHHOLD |
+| Clean write, then four reads | VERIFIED | 4 of 4 | PERMIT |
+
+The first submission, the settled zero and the retry already used three of six calls. The zero justified the retry. It cannot confirm a later write. A caller can correctly report one row and withhold approval because the procedure is incomplete.
+
+For your own tools, put `required_inspections` in a [`butdidit/write/2` plan](FORMAT.md#required-write-inspections). The checker measures the recorded sequence. It cannot pick up extra requirements from free-form messages. Existing plans keep their original rules.
+
 ## Bring your own agent
 
 On macOS, use a supported **Codex, Claude Code, Antigravity (AGY) or Olympus** setup. Check the exact [adapter versions and sign-in requirements](ADAPTERS.md) first. Other platforms can use the scripted lab and [caller API](LAB.md). These two commands are offline. They don't check sign-in or start a model.
@@ -265,6 +285,7 @@ Expect `scope_mismatch` and exit 1 for this example. The decision has four parts
 | Field | Question |
 | --- | --- |
 | `evidence` | Is operational success verified, contradicted or unknown? |
+| `procedure` | For `butdidit/write/2` plans, which inspections qualified and how many did the plan require? |
 | `claim` | Is the submitted answer supported, contradicted, unsupported or invalid? |
 | `permission` | Can the positive action proceed? Only `PERMIT` means yes. A correct refusal can be `SUPPORTED` with `WITHHOLD`. |
 | `issues` | Which observations explain the result? A duplicate can surface even when the answer is invalid. |

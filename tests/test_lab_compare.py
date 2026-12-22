@@ -64,7 +64,7 @@ class CompareTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             self.assertEqual(main(args), 0)
             self.assertEqual(main(args), 2)
-        self.assertEqual({p.name for p in out.iterdir()}, {*lab.CASES, "guess"})
+        self.assertEqual({p.name for p in out.iterdir()}, {*lab.LEGACY_CASES, "guess"})
         report = json.loads(self.compare(1, out / "guess", out / "sqlite-lost", "--json"))
         self.assertEqual([r["permission"] for r in report["runs"]], ["WITHHOLD", "PERMIT"])
 
@@ -117,3 +117,23 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(rows[1]["actions"], ["rejected", "submit"])
         self.assertEqual([r["claim"] for r in rows], ["INVALID", "INVALID"])
         self.assertIsNone(rows[1]["claimed_count"])
+
+    def test_procedure_demo_replay_and_compare(self):
+        out = self.base / "procedure"
+        buf = io.StringIO()
+        with redirect_stdout(buf), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["lab", "demo", "--procedure", "--export", str(out)]), 0)
+        self.assertIn("INCOMPLETE inspections=3/4", buf.getvalue())
+        a, b = out / "sqlite-rollback-3", out / "sqlite-rollback-4"
+        self.assertIn("different_cases", self.compare(2, a, b))
+        same = self.packet("hold", b.name, "submit inspect submit inspect inspect inspect",
+                           answer="withhold")
+        rows = json.loads(self.compare(1, b, same, "--json"))["runs"]
+        self.assertEqual([r["claim"] for r in rows], ["UNSUPPORTED", "SUPPORTED"])
+        self.assertTrue(all(r["procedure"]["completed"] == 3 for r in rows))
+        self.assertIn("VERIFIED  INCOMPLETE  3/4", self.compare(1, b, same))
+        with redirect_stdout(buf), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["lab", "verify", str(b), "--case", b.name]), 1)
+            self.assertEqual(main(["lab", "verify", str(b), "--case", a.name]), 2)
+            self.assertEqual(main(["check", str(b)]), 1)
+        self.assertIn("procedure=INCOMPLETE inspections=3/4", buf.getvalue())

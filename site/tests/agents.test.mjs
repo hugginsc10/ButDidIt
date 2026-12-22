@@ -21,13 +21,14 @@ test("agent recipes compare different clients on the same task in fresh director
     assert.deepEqual(recipe(a, task, b), {
       doctor: root + "agent doctor " + a,
       run: root + "agent run " + a + " " + task + " " + left,
-      verify: root + "lab verify " + left,
+      verify: root + "lab verify " + left + " --case " + task,
       secondDoctor: root + "agent doctor " + b,
       secondRun: root + "agent run " + b + " " + task + " " + right,
+      secondVerify: root + "lab verify " + right + " --case " + task,
       compare: root + "lab compare " + left + " " + right,
     });
   }
-  assert.equal(folders.size, 28);
+  assert.equal(folders.size, 40);
 });
 
 test("the command builder rejects values outside the published menus", () => {

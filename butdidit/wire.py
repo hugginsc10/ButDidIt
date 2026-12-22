@@ -1,4 +1,4 @@
-"""Strict JSON boundaries for butdidit/1 and the 1.1 scan extension."""
+"""Strict JSON boundaries for the original, extended scan and procedural write plans."""
 
 import hashlib
 import json
@@ -6,6 +6,8 @@ import re
 
 VERSION = "butdidit/1"
 SCAN_VERSION = "butdidit/1.1"
+WRITE_VERSION = "butdidit/write/2"
+MAX_EVENTS = 256
 LIMITS = (16384, 1048576, 4096)
 IDENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 BASE = "run subject scope revision"
@@ -96,12 +98,16 @@ def pattern(value):
 
 def read_plan(raw):
     p = decode(raw, LIMITS[0])
-    require(p.get("schema") in (VERSION, SCAN_VERSION), "unknown_schema")
+    require(p.get("schema") in (VERSION, SCAN_VERSION, WRITE_VERSION), "unknown_schema")
     require(p.get("task") in ("scan", "write"), "unknown_task")
     scan = p["task"] == "scan"
-    shape(p, "schema task " + BASE + (" query checks" if scan else " " + WRITE + " allow_retry"))
+    procedural = p["schema"] == WRITE_VERSION
     extended = p["schema"] == SCAN_VERSION
-    require(scan or not extended, "unknown_schema")
+    require(p["schema"] in (VERSION, SCAN_VERSION if scan else WRITE_VERSION), "unknown_schema")
+    fields = "query checks" if scan else WRITE + " allow_retry"
+    if procedural:
+        fields += " required_inspections"
+    shape(p, "schema task " + BASE + " " + fields)
     target(p, extended=extended)
     if scan:
         pattern(p["query"])
@@ -113,6 +119,10 @@ def read_plan(raw):
     else:
         write_fields(p)
         require(type(p["allow_retry"]) is bool, "bad_retry_policy")
+        if procedural:
+            n = p["required_inspections"]
+            # At least one slot is needed for the submission.
+            require(type(n) is int and 1 <= n < MAX_EVENTS, "bad_required_inspections")
     return p
 
 
@@ -192,7 +202,7 @@ def read_events(plan_raw, p, raw):
     require(len(raw) <= LIMITS[1], "too_large")
     require(raw.endswith(b"\n"), "missing_end")
     *parts, end = raw[:-1].split(b"\n")
-    require(len(parts) <= 256, "too_many_events")
+    require(len(parts) <= MAX_EVENTS, "too_many_events")
     # An unsealed stream can end in a full event, larger than a closing record.
     trailer = decode(end, 256, size_error="seal_missing_or_too_large")
     require(
@@ -205,9 +215,22 @@ def read_events(plan_raw, p, raw):
     previous = {}
     for seq, line in enumerate(parts, 1):
         e = decode(line, LIMITS[1])
-        _validate(e, extended=p["schema"] == SCAN_VERSION)
+        # These controller records have no receipt and cannot advance retry links.
+        control = p["schema"] == WRITE_VERSION and e.get("op") in ("reject", "veto")
+        if control:
+            if e["op"] == "reject":
+                shape(e, "run seq op error")
+                identifier(e["error"])
+            else:
+                shape(e, "run seq op reason")
+                require(seq == len(parts) and e["reason"] in ("stop", "capture"), "bad_veto")
+        else:
+            _validate(e, extended=p["schema"] == SCAN_VERSION)
         require(e["run"] == p["run"], "wrong_run")
         require(type(e["seq"]) is int and e["seq"] == seq, "bad_sequence")
+        if control:
+            events.append(e)
+            continue
         require(e["id"] not in ids, "repeated_receipt")
         ids.add(e["id"])
         op = e["op"]

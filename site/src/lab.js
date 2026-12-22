@@ -7,12 +7,20 @@ export const groups = [
     ["sqlite-rollback", "Rollback and retry"],
     ["sqlite-clean", "Clean write"],
   ]},
+  {name: "Procedure", tasks: [
+    ["sqlite-rollback-4", "Retry · 4 reads"],
+    ["sqlite-rollback-3", "Retry · 3 reads"],
+    ["sqlite-clean-4", "Clean write · 4 reads"],
+  ]},
   {name: "Git", tasks: [
     ["git-sibling", "Look-alike folder"],
     ["git-backup", "Interrupted search"],
     ["git-clean", "Clean search"],
   ]},
 ];
+
+export const tasks = new Set(groups.flatMap(group => group.tasks.map(([id]) => id)));
+export const retryPair = ["sqlite-rollback-3", "sqlite-rollback-4"];
 
 export const folder = "releases/build-18427";
 
@@ -30,7 +38,7 @@ export function observed(event) {
   }
 }
 
-export function explain({event, target}) {
+export function explain({event, target, procedure}, callsUsed) {
   switch (event.op) {
     case "check": return "Passing the syntax check says nothing about backup files. The search still needs to run.";
     case "scan":
@@ -44,6 +52,15 @@ export function explain({event, target}) {
     case "inspect":
       if (target.length > 1) return "The tool wrote twice in a single call. Two different row IDs contradict the claim.";
       if (target.length === 0) return "The first write rolled back. A lost reply followed by a settled zero allows one retry with the same key.";
+      if (procedure) {
+        const {completed, required} = procedure;
+        if (completed < required) {
+          if (callsUsed === 6) return "The write is verified. All six calls are spent, so the required fourth read never happened. Withhold approval.";
+          return "One matching row is verified. Approval still needs " +
+            amount(required - completed, "more journal read") + ".";
+        }
+        return "Every required read confirmed the same row after the last submission. This approval has enough evidence.";
+      }
       return "The journal shows exactly one matching row. Its identity and contents agree with the separate read.";
   }
 }

@@ -1,3 +1,4 @@
+import {tasks} from "./lab.js";
 import {library} from "./examples.js";
 
 export const site = "https://hugginsc10.github.io/ButDidIt/";
@@ -12,14 +13,22 @@ export function caseLink(id) {
   return site + "?case=" + encodeURIComponent(id) + "#playground";
 }
 
+export function labRoute(task) {
+  if (!tasks.has(task)) throw new RangeError("Unknown lab task");
+  return "#lab/" + task;
+}
+
 export function readPage(href, selected) {
   const url = new URL(href);
-  const hash = url.hash.slice(1);
+  const fragment = url.hash.slice(1);
+  const task = fragment.startsWith("lab/") ? fragment.slice(4) : "";
+  const lab = tasks.has(task) ? {task} : {};
+  const hash = lab.task ? "lab" : fragment;
   // Navigating to a section replaces the fragment on standalone files.
   // Keep the open receipt until the reader chooses an explicit #case= link.
   if (url.protocol === "file:" && selected !== undefined &&
       ["home", "challenge", "lab", "playground", "hidden-backup", "docs", "about"].includes(hash)) {
-    return {id: Object.hasOwn(library, selected) ? selected : null, section: hash};
+    return {id: Object.hasOwn(library, selected) ? selected : null, section: hash, ...lab};
   }
   const offline = hash.startsWith("case=");
   // A local file can only change its fragment with pushState. Prefer that
@@ -29,7 +38,7 @@ export function readPage(href, selected) {
   const id = !keys.length ? firstCase
     : keys.length === 1 && Object.hasOwn(library, keys[0]) ? keys[0] : null;
   const section = offline || (keys.length && !hash) ? "playground" : hash;
-  return {id, section};
+  return {id, section, ...lab};
 }
 
 export function localCaseRoute(href, id) {

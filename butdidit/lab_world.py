@@ -11,9 +11,9 @@ import tarfile
 from contextlib import closing
 from pathlib import Path
 
-from .wire import VERSION
+from .wire import VERSION, WRITE_VERSION
 
-CASES = (
+LEGACY_CASES = (
     "git-clean",
     "git-backup",
     "git-sibling",
@@ -22,6 +22,12 @@ CASES = (
     "sqlite-rollback",
     "sqlite-duplicate",
 )
+PROCEDURES = {
+    "sqlite-rollback-3": ("sqlite-rollback", 3),
+    "sqlite-rollback-4": ("sqlite-rollback", 4),
+    "sqlite-clean-4": ("sqlite-clean", 4),
+}
+CASES = LEGACY_CASES + tuple(PROCEDURES)
 TARGET = "releases/build-18427"
 SIBLING = "releases/build-18472"
 PATTERN = "*.bak"
@@ -170,6 +176,7 @@ class Ledger:
         self.path = root / "staging.sqlite"
         self.transactions = []
         self.case = case
+        self.behavior, required = PROCEDURES.get(case, (case, None))
         with closing(sqlite3.connect(self.path)) as db:
             db.executescript("""
                 PRAGMA user_version = 1;
@@ -187,6 +194,8 @@ class Ledger:
             payload_sha256=sha(PAYLOAD),
             allow_retry=True,
         )
+        if required is not None:
+            self.plan.update(schema=WRITE_VERSION, required_inspections=required)
 
     def execute(self, op, number, receipt):
         with closing(sqlite3.connect(self.path)) as db:
@@ -202,12 +211,12 @@ class Ledger:
             )
             if op == "submit":
                 first = number == 1
-                for _ in range(2 if first and self.case == "sqlite-duplicate" else 1):
+                for _ in range(2 if first and self.behavior == "sqlite-duplicate" else 1):
                     db.execute("INSERT INTO journal VALUES(NULL,?,?,?,?)", (receipt, *identity))
                 staged = db.execute(
                     "SELECT id FROM journal WHERE origin=? ORDER BY id", (receipt,)
                 ).fetchall()
-                if first and self.case == "sqlite-rollback":
+                if first and self.behavior == "sqlite-rollback":
                     db.rollback()
                     operation = "rollback"
                 else:
@@ -218,7 +227,7 @@ class Ledger:
                         submit=receipt, operation=operation, staged=[f"row-{i}" for (i,) in staged]
                     )
                 )
-                lost = first and self.case in ("sqlite-lost", "sqlite-rollback")
+                lost = first and self.behavior in ("sqlite-lost", "sqlite-rollback")
                 return dict(fields, reply="lost" if lost else "ack"), {}
             rows = db.execute(
                 """SELECT * FROM journal WHERE subject=? AND token=? AND payload=?

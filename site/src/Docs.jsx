@@ -46,12 +46,12 @@ export function Docs({manual, watchGit}) {
     <div className="quickstart">
       <div>
         <h3>Test an agent on real tasks</h3>
-        <p>Let your agent decide when to retry a Git search or a SQLite write. ButDidIt reads the files or rows separately to check what happened.</p>
+        <p>Let your agent decide when to retry a Git search or a SQLite write. ButDidIt checks the files or rows separately. Try <a className="inline-link" href="#lab/sqlite-rollback-4">one verified write with a missing check</a> to see why approval can still be withheld.</p>
         <a className="text-link" href="#lab">Explore the agent lab <IconChevronRight size={18} aria-hidden/></a>
       </div>
       <div className="commands">
         <Command manual={manual}>python3 butdidit.pyz lab demo</Command>
-        <Command manual={manual}>python3 butdidit.pyz lab list</Command>
+        <Command manual={manual}>python3 butdidit.pyz lab demo --procedure</Command>
         <p>Start with the scripted demo. Use Python 3.10+ with SQLite and Git 2.29+.</p>
       </div>
     </div>
@@ -85,6 +85,7 @@ export function Docs({manual, watchGit}) {
       <More title="How does the checker decide?">
         <p>A plan sets the target. A trusted tool adapter records what actually ran. ButDidIt compares the events and the caller’s structured answer with the plan. A receipt is the recorded observation cited by that answer.</p>
         <p><b>Verified</b> means the tool evidence establishes success. <b>Unknown</b> means there’s a gap. <b>Contradicted</b> means the recorded result conflicts with success.</p>
+        <p>With <code>butdidit/write/2</code>, set the required number of consecutive journal reads after the last submission. The result shows the write evidence and procedure status separately. A verified row alone cannot clear a missing read.</p>
         <p>The checker also tests the answer. A correct refusal can be supported even when an operation failed. Only <code>PERMIT</code> clears the positive action.</p>
         <Download path="files/FORMAT.md">Read the input contract (.md)</Download>
       </More>

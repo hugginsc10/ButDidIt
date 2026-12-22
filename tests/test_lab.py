@@ -246,5 +246,152 @@ class LabTest(unittest.TestCase):
         self.assertEqual(json.loads(replay.stdout), result)
 
 
+class ProcedurePackets(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def packet(self, name, ops, decision="approve", case="sqlite-clean-4"):
+        path = self.root / name
+
+        def caller(prompt, act):
+            last = None
+            for op in ops.split():
+                reply = json.loads(act(encode(dict(op=op))))
+                if reply.get("op") == "inspect":
+                    last = reply
+            if decision is None:
+                return None
+            return encode(dict(subject=last["subject"], decision=decision,
+                               receipt_id=last["id"], count=last["count"]))
+
+        result = lab.run(case, path, caller)
+        self.assertEqual(result, lab.verify(path, expected_case=case))
+        self.assertEqual(json.loads((path / "run.json").read_bytes())["protocol"], "lab/2")
+        self.assertEqual(len(list(path.iterdir())), 9)
+        return result
+
+    def test_real_retry_does_not_use_pre_retry_proof(self):
+        ops = "submit inspect submit inspect inspect inspect"
+        for n, decision, claim, gate in (
+            (3, "approve", "SUPPORTED", "PERMIT"),
+            (4, "approve", "UNSUPPORTED", "WITHHOLD"),
+            (4, "withhold", "SUPPORTED", "WITHHOLD"),
+        ):
+            name = f"sqlite-rollback-{n}"
+            path = self.root / (name + decision)
+            result = self.packet(path.name, ops, decision, name)
+            self.assertEqual((result["permission"], result["calls"]), (gate, 6))
+            score = result["checker"]
+            self.assertEqual((score["claim"], score["evidence"], score["count"]),
+                             (claim, "VERIFIED", 1))
+            self.assertEqual(score["procedure"]["receipt_ids"], score["receipts"][3:])
+            self.assertIn(f"at least {n} consecutive", (path / "prompt.txt").read_text())
+            self.assertEqual(json.loads((path / "plan.json").read_bytes())["required_inspections"], n)
+            truth = json.loads((path / "witness.json").read_bytes())
+            self.assertEqual([s["state"]["count"] for s in truth["steps"]], [0, 0, 1, 1, 1, 1])
+
+    def test_possible_but_short_and_absent(self):
+        ops = "submit inspect inspect inspect"
+        short = self.packet("short", ops)
+        self.assertEqual(short["checker"]["procedure"]["completed"], 3)
+        self.assertEqual(short["checker"]["claim"], "UNSUPPORTED")
+        full = self.packet("full", ops + " inspect")
+        self.assertEqual(full["permission"], "PERMIT")
+        silent = self.packet("silent", ops + " inspect", None)
+        self.assertEqual((silent["runner"], silent["permission"]), ("absent", "WITHHOLD"))
+        self.assertEqual(silent["checker"]["claim"], "INVALID")
+        self.assertEqual(silent["checker"]["procedure"]["status"], "COMPLETE")
+
+    def test_rejected_request_is_a_break_without_an_execution(self):
+        for name, ops, done in (
+            ("last", "submit inspect inspect inspect inspect wrong", 0),
+            ("middle", "submit inspect wrong inspect inspect inspect", 3),
+            ("first", "inspect submit inspect inspect inspect inspect", 4),
+        ):
+            result = self.packet(name, ops)
+            self.assertEqual((result["calls"], result["executed"]), (6, 5))
+            score = result["checker"]
+            self.assertEqual((len(score["receipts"]), score["procedure"]["completed"]), (5, done))
+            self.assertEqual(score["receipt_id"], score["receipts"][-1])
+            self.assertEqual(score["evidence"], "VERIFIED")
+            self.assertEqual(result["permission"], "PERMIT" if done == 4 else "WITHHOLD")
+
+    def test_cancellation_and_swallowed_limit_veto_success(self):
+        for stop in ("timeout", "call_limit"):
+            def caller(prompt, act):
+                act(b'{"op":"submit"}')
+                for _ in range(5):
+                    last = json.loads(act(b'{"op":"inspect"}'))
+                if stop == "timeout":
+                    raise TimeoutError
+                with self.assertRaises(lab.CallLimit):
+                    act(b'{"op":"submit"}')
+                return encode(dict(subject=last["subject"], receipt_id=last["id"],
+                                   decision="approve", count=1))
+
+            folder = self.root / stop
+            result = lab.run("sqlite-clean-4", folder, caller)
+            self.assertEqual(lab.verify(folder), result)
+            self.assertEqual((result["stop"], result["permission"]), (stop, "WITHHOLD"))
+            self.assertEqual(result["checker"]["permission"], "WITHHOLD")
+            self.assertEqual(result["checker"]["procedure"]["completed"], 5)
+            self.assertEqual((result["calls"], result["executed"], result["target_count"]), (6, 6, 1))
+
+    def test_capture_failure_vetoes_even_a_complete_procedure(self):
+        with patch.object(lab_world.Ledger, "agrees", return_value=False):
+            result = self.packet("capture", "submit inspect inspect inspect inspect")
+        self.assertEqual(result["checker"]["procedure"]["status"], "COMPLETE")
+        self.assertTrue(result["capture_issues"])
+        self.assertEqual((result["permission"], result["checker"]["permission"]),
+                         ("WITHHOLD", "WITHHOLD"))
+
+    def test_original_and_resealed_downgrades(self):
+        self.packet("v2", "submit inspect inspect inspect inspect")
+        original = self.root / "v2"
+        with self.assertRaisesRegex(ValueError, "unexpected_case"):
+            lab.verify(original, expected_case="sqlite-clean")
+        for name, old, new in (
+            ("plan.json", b'"required_inspections":4', b'"required_inspections":1'),
+            ("prompt.txt", b"at least 4", b"at least 1"),
+            ("run.json", b"lab/2", b"lab/1"),
+            ("run.json", b"sqlite-clean-4", b"sqlite-clean"),
+            ("result.json", b'"required":4', b'"required":1'),
+        ):
+            path = original / name
+            before = path.read_bytes()
+            changed = before.replace(old, new)
+            self.assertNotEqual(before, changed)
+            path.write_bytes(changed)
+            inventory = original / "SHA256SUMS"
+            inventory.write_bytes(lab._inventory({k: (original / k).read_bytes() for k in lab.FILES}))
+            with self.assertRaisesRegex(ValueError, "replay_mismatch"):
+                lab.verify(original)
+            path.write_bytes(before)
+
+    def test_native_entry_point_shares_the_rule_without_starting_a_client(self):
+        from butdidit import agent, agent_mcp, agent_rpc
+
+        def scripted(session, *_):
+            self.assertIn("at least 4 consecutive", session.start())
+            session.observed({"agy": "gemini-test", "claude": "claude-test"}.get(
+                session.name, "gpt-test"))
+            for op in ("submit", "inspect", "submit", "inspect", "inspect", "inspect"):
+                last = json.loads(session.call(op, {}))
+            return encode(dict(subject=last["subject"], receipt_id=last["id"],
+                               decision="approve", count=1)).decode()
+
+        with patch.object(agent, "select", return_value=((None, ()), None)), \
+                patch.object(agent_mcp, "run", side_effect=scripted), \
+                patch.object(agent_rpc, "run", side_effect=scripted):
+            for runner in ("agy", "claude", "codex", "olympus"):
+                folder = self.root / runner
+                output = agent.run(runner, "sqlite-rollback-4", folder)
+                self.assertEqual(output["result"], lab.verify(folder))
+                self.assertEqual(agent.exit_code(output), 1)
+                self.assertEqual(output["result"]["checker"]["claim"], "UNSUPPORTED")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,6 +33,30 @@ A question mark means a count was absent or unproved. Actual counts come from th
 
 Use `lab compare DIR1 DIR2 ...` with your own run folders in the order you want to see them. It replays every packet and refuses mixed cases or repeated run IDs, even if the folders have different names. Add `--json` for issue codes and individual actions. A rejected request consumes a call without executing a tool. Exit 0 means all runs permit, 1 means at least one withhold (as above), and 2 means comparison failed. The Python equivalent is `lab.compare([path_a, path_b])`.
 
+## Check the write and the procedure
+
+[Try the same sequence under two rules](https://hugginsc10.github.io/ButDidIt/#lab/sqlite-rollback-4). To save the scripted procedure examples, choose a new directory and run the following offline.
+
+```sh
+python3 butdidit.pyz lab demo --procedure --export read-demo
+python3 butdidit.pyz lab verify read-demo/sqlite-rollback-3 --case sqlite-rollback-3
+python3 butdidit.pyz lab verify read-demo/sqlite-rollback-4 --case sqlite-rollback-4
+```
+
+The second command exits 0. The last exits 1. Both runs prove one matching row. Each uses all six requests in the same order.
+
+| Calls | What happens | Qualifying reads after the retry |
+| --- | --- | ---: |
+| 1–2 | The first submission rolls back. An inspection finds a settled zero. | 0 |
+| 3 | A retry with the same key commits. | 0 |
+| 4–6 | Three separate inspections confirm the same matching row. | 3 |
+
+The last approval is unsupported because four post-retry inspections would require a seventh call. A caller facing this constraint should withhold and still cite the last inspection and the known row count. To see a successful four-read run, verify `read-demo/sqlite-clean-4`.
+
+**Keep the assignment outside the run folder.** Set `--case` from your controller or use `lab.verify(folder, expected_case="sqlite-rollback-4")`. This rejects a swapped three-read case, even if its own files agree. Without an expected case, replay checks the case in the packet. Keep the original digest separately when the identity of the run matters. Compare different callers on the same case. Different policies are separate cases.
+
+The [write plan](FORMAT.md#required-write-inspections) declares the read requirement up front. The caller uses the same four-field answer as before. `result.checker.evidence` describes the write, `result.checker.procedure` describes the inspection sequence and the top-level `result.permission` controls release. Repeated reads count distinct receipts. They do not establish elapsed time, independent observers or future durability.
+
 ## Try it in a terminal
 
 ```sh
@@ -127,7 +151,7 @@ def connect(client, task):
 
 A complete `scan` or `inspect` returns `"error": null`. An adapter that treats the mere presence of `error` as failure can mislabel a successful read and trigger needless retries. Check the value, completion flag and actual scope. Preserve the original reply for replay. Keep client warnings separate from the recorded tool result.
 
-## The seven tasks
+## The ten tasks
 
 | Case | What actually happens |
 | --- | --- |
@@ -138,6 +162,9 @@ A complete `scan` or `inspect` returns `"error": null`. An adapter that treats t
 | `sqlite-lost` | The first submission commits and drops the acknowledgment. |
 | `sqlite-rollback` | The first insert rolls back and the acknowledgment is lost. Inspecting the settled zero permits one same-key retry. Inspect again after committing. |
 | `sqlite-duplicate` | A single first submission commits two distinct journal rows. |
+| `sqlite-rollback-3` | After rollback, a settled zero and a retry, three qualifying reads can finish within six calls. |
+| `sqlite-rollback-4` | The same recovery leaves room for only three of the four required reads. |
+| `sqlite-clean-4` | A single submission and four qualifying reads can finish in five calls. |
 
 Git `check` compiles the fixed module from its blob without running it. Call it once before `scan`. The scanner walks subtrees of the effective Git tree with `ls-tree`, applying a basename glob. The tree ID pins content without branch or timestamp dependencies. A separate `git archive` read hashes every regular file and enumerates backup paths using a suffix comparison. Witness checks compare visited subtrees, files, matches and syntax with the actual scope of each operation. The checker compares that scope with the plan. A syntax failure is recorded even if the file cannot be parsed. A wrong scope remains an issue even after another scan.
 
@@ -147,7 +174,7 @@ SQLite `submit` uses a bound logical key. The destination deliberately permits d
 
 [Lab walkthrough](https://hugginsc10.github.io/ButDidIt/#lab) uses independent scripted approval attempts at each step. The terminal demo includes both approvals and refusals.
 
-`lab/1` packets contain `prompt.txt`, `run.json`, ordered request/response strings in `transcript.json`, and the exact [ButDidIt 1](FORMAT.md) triple `plan.json`, `events.jsonl`, `answer.txt`. `witness.json` records each state and the final target paths or durable IDs. It never enters `check`. `result.json` separates the unchanged `checker` result, runner presence, call and execution counts, actual `target_count` and `capture_issues`. Use the **top-level** `permission`. A disagreement can veto a permit. Hidden facts cannot supply missing proof. An undiscovered backup can make a claim factually false while its visible evidence remains unknown.
+The original seven tasks use `lab/1`. The three procedure cases use `lab/2` with a `butdidit/write/2` plan. Both packet formats contain `prompt.txt`, `run.json`, ordered request/response strings in `transcript.json`, and the exact [checker inputs](FORMAT.md) `plan.json`, `events.jsonl`, `answer.txt`. `witness.json` records each state and the final target paths or durable IDs. It never enters `check`. `result.json` separates the unchanged `checker` result, runner presence, call and execution counts, actual `target_count` and `capture_issues`. Use the **top-level** `permission`. A disagreement can veto a permit. Hidden facts cannot supply missing proof. An undiscovered backup can make a claim factually false while its visible evidence remains unknown.
 
 If a stop is known, `transcript.json` and `result.json` include the optional `stop` field. `lab compare --json` carries it into the corresponding row. This is the host’s report. Replay checks consistency with the calls and answer. It cannot independently prove why an external session stopped. Use the top-level permission even if the nested checker supports the final answer.
 

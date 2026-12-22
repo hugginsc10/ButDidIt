@@ -204,9 +204,14 @@ def verify_source(base, root, records):
     for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
         names, _ = run(cwd, [*launcher, "agent", "list"])
         require(names == listing, "Inconsistent adapter versions")
-        # The clean test environment has no selected model. No live client is started.
-        check, _ = run(cwd, [*launcher, "agent", "doctor", "codex"], 2)
-        require("specify_model" in check, "Missing offline model selection check")
+        # Doctor only checks paths. Use known present and absent paths so contributors
+        # and CI never need Codex installed. Unsupported hosts stop before path checks.
+        supported = sys.platform == "darwin" and os.access("/usr/bin/sandbox-exec", os.X_OK)
+        for path, reason in ((sys.executable, "specify_model"),
+                             (str(base.resolve() / "absent-client"), "missing_codex")):
+            check, _ = run(cwd, [*launcher, "agent", "doctor", "codex", "--executable", path], 2)
+            expected = reason if supported else "requires_macos_sandbox"
+            require(check.startswith(f"codex {expected}\nOffline only."), f"Expected {expected}")
         names, _ = run(cwd, [*launcher, "lab", "list"])
         require(sorted(names.splitlines()) == sorted(json.loads(lab)), "Agent lab task list")
         run(cwd, [*launcher, "lab", "demo", "--export", "lab-demo"])

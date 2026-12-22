@@ -6,6 +6,7 @@ import {
   library, groups, inGroup, firstAttempts, retries, fileSet, exitStatus, sampleText, searchRows,
 } from "../src/examples.js";
 import toolkit from "../.generated/toolkit.json" with { type: "json" };
+import stages from "../.generated/hidden-backup.json" with { type: "json" };
 import recording from "../src/replays.json" with { type: "json" };
 
 const keys = object => Object.keys(object).sort();
@@ -97,10 +98,19 @@ test("the duplicate and a safe recovery have distinct outcomes", () => {
   assert.equal(good.score.permission,"PERMIT");
 });
 
+test("the new collector replay is measured independently from the 24 cases", () => {
+  assert.deepEqual(stages.map(s => [s.id,s.matches,s.complete,s.error,s.evidence,s.permission]), [
+    ["silent",0,true,null,"VERIFIED","PERMIT"],
+    ["reported",0,false,"access_denied","UNKNOWN","WITHHOLD"],
+    ["retry",1,true,null,"CONTRADICTED","WITHHOLD"],
+  ]);
+});
+
 test("download names, bytes and published checksums cover only expected files", async () => {
   const ids = [...Object.values(library),...Object.values(firstAttempts)].map(item => item.id + ".zip");
   assert.deepEqual((await readdir(new URL("packets/", source))).sort(),ids.sort());
   const files = ["ButDidIt.mp4","ButDidIt-vertical.mp4","ButDidIt.vtt","preview.jpg","butdidit.pyz",
+    "hidden-backup.mp4","hidden-backup-vertical.mp4","hidden-backup.vtt","hidden-backup.jpg",
     "ButDidIt-source.zip","FORMAT.md","NOTICES.txt","LICENSE.txt"];
   assert.deepEqual((await readdir(new URL("files/", source))).sort(),files.sort());
   const sums = (await readFile(new URL("SHA256SUMS.txt", source), "utf-8")).trim().split("\n");

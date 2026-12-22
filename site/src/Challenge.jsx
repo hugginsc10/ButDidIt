@@ -56,7 +56,7 @@ function Results({score, manual, inspect, restart}) {
   </>;
 }
 
-export function Challenge({game, setGame, manual, inspect}) {
+export function Challenge({game, setGame, saved, manual, inspect}) {
   const {index, answers} = game;
   const score = scoreChoices(answers);
   const item = rounds[index];
@@ -96,7 +96,7 @@ export function Challenge({game, setGame, manual, inspect}) {
           <span>{score.correct} correct</span>
         </div>
         <h1 id="challenge-title">Would you <em>approve it?</em></h1>
-        <p className="game-intro">Approve only if the tool records back up the agent’s exact claim.</p>
+        <p className="game-intro">Approve only if the claim is true and the agent cites the final supporting event.</p>
         <article className="decision-board">
           <div className="agent-claim">
             <img src={mask} width="54" height="36" alt=""/>
@@ -135,6 +135,9 @@ export function Challenge({game, setGame, manual, inspect}) {
         </article>
       </> : <Results score={score} manual={manual} inspect={inspect} restart={restart}/>}
       <p className="game-end">Synthetic cases · Recorded Python decisions · No uploads</p>
+      <p className="save-note" role="status">{saved
+        ? (answers.length ? "Progress saved in this tab." : "This tab saves your progress.")
+        : "Tab storage unavailable. Reloading will reset your progress."}</p>
       <a className="text-link exit-link" href="#home">Back to ButDidIt?</a>
     </div>
   </section>;

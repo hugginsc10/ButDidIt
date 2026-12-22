@@ -4,10 +4,12 @@ import mask from "./assets/mark.webp";
 import waves from "./assets/waves.webp";
 import { CopyDialog, Film, HowItWorks } from "./Controls.jsx";
 import { Trace } from "./Trace.jsx";
+import { HiddenBackup } from "./HiddenBackup.jsx";
 import { Playground } from "./Playground.jsx";
 import { About, Docs } from "./Docs.jsx";
 import { library } from "./examples.js";
 import { Challenge } from "./Challenge.jsx";
+import { loadProgress, saveProgress } from "./progress.js";
 import { localCaseRoute, readPage, repository } from "./links.js";
 
 function Header() {
@@ -52,7 +54,7 @@ function Hero({watch}) {
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
     <div className="statement"><IconCircleCheck aria-hidden stroke={1.7}/>Your agent says it’s done. Your CI is green.</div>
     <h1 id="question">Are we running <br className="phone"/>on <br className="wide"/><strong>evidence</strong> <br className="phone"/>or <em>vibes?</em></h1>
-    <p className="subhead">Verify AI agent claims against <br className="phone"/>what actually ran.</p>
+    <p className="subhead">Check AI agent claims against <br className="phone"/>your tool receipts.</p>
     <div className="actions">
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
       <a className="secondary" href="#challenge"><IconTrophy aria-hidden stroke={1.75}/>Take the challenge</a>
@@ -62,7 +64,9 @@ function Hero({watch}) {
 
 export function App() {
   const [route, setRoute] = useState(() => readPage(window.location.href, history.state?.butDidItCase));
-  const [game, setGame] = useState({index: 0, answers: []});
+  const [game, setGame] = useState(() => loadProgress());
+  const [saved, setSaved] = useState(true);
+  useLayoutEffect(() => { setSaved(saveProgress(game)); }, [game]);
   const playing = route.section === "challenge";
   const [dialog, setDialog] = useState(null);
   const opener = useRef(null);
@@ -122,16 +126,19 @@ export function App() {
     <a className="skip" href={playing ? "#challenge" : "#playground"}>Skip to the {playing ? "challenge" : "playground"}</a>
     <Header/>
     <main>
-      {playing ? <Challenge game={game} setGame={setGame} manual={manual} inspect={inspect}/> : <>
+      {playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}/> : <>
         <Hero watch={open("film")}/>
         <Trace manual={manual} inspect={inspect}/>
-        <Playground item={route.id ? library[route.id] : null} pick={pick} manual={manual} how={open("how")}/>
-        <Docs manual={manual}/>
+        <HiddenBackup manual={manual} watch={open("film")}/>
+        <Playground item={route.id ? library[route.id] : null} pick={pick} manual={manual}
+          how={open("how")} resume={game.answers.length > 0}/>
+        <Docs manual={manual} watchGit={open("git-film")}/>
       </>}
     </main>
     {!playing && <About/>}
     {dialog?.kind === "how" && <HowItWorks close={close} inspect={() => inspect("retry-folder")}/>}
-    {dialog?.kind === "film" && <Film close={close} inspect={() => inspect("git-B-retry")}/>}
+    {dialog?.kind === "film" && <Film close={close} inspect={() => setDialog(null)}/>}
+    {dialog?.kind === "git-film" && <Film git close={close} inspect={() => inspect("git-B-retry")}/>}
     {dialog?.kind === "copy" && <CopyDialog dialog={dialog} close={close}/>}
   </div>;
 }

@@ -1,0 +1,40 @@
+.backup-layout,.backup-run {
+  display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);
+  gap:clamp(28px,5vw,82px);margin-top:clamp(28px,3.4vw,52px)
+}
+.backup-steps {display:grid;gap:10px;margin-bottom:12px}
+.backup-steps button {
+  display:flex;align-items:center;gap:16px;min-height:66px;padding:12px 18px;
+  border:1px solid var(--border);border-radius:12px;font-size:clamp(17px,1.45vw,23px);
+  letter-spacing:-.02em;font-weight:600;color:var(--gray);text-align:left
+}
+.backup-steps button span {font:500 .83em var(--mono);color:var(--dim)}
+.backup-steps button svg {margin-left:auto;flex-shrink:0}
+.backup-steps button[aria-pressed=true] {border-color:var(--lime);background:#c2fd560c;color:var(--lime)}
+.backup-steps button[aria-pressed=true] span {color:inherit}
+.backup-steps button:hover {border-color:var(--white)}
+.backup-panel {border:1px solid var(--border);border-radius:16px;padding:clamp(18px,2.2vw,35px);background:var(--panel)}
+.backup-tree,.backup-panel dl,.backup-decision {font:500 clamp(15px,1.16vw,19px)/1.5 var(--mono)}
+.backup-tree,.backup-tree span {display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--white)}
+.backup-tree span {color:var(--coral)}
+.backup-panel dl {padding:17px 0;margin:18px 0;border-block:1px solid var(--line);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.backup-panel dt {font:inherit;color:var(--dim)}
+.backup-panel dd {font-weight:640;color:var(--white);margin-top:4px}
+.backup-decision {font-weight:650;color:var(--purple)}
+.backup-decision.silent {color:var(--coral)}
+.backup-decision.retry {color:var(--lime)}
+.backup-panel h3 {margin:14px 0 8px}
+.backup-run {padding-top:clamp(22px,2.6vw,42px);border-top:1px solid var(--line)}
+.backup-run p,.backup-run .text-link {margin-top:10px}
+@media (max-width:870px) {
+  .backup-layout,.backup-run {grid-template-columns:minmax(0,1fr);gap:15px}
+  .backup-steps {gap:6px;margin:0}
+  .backup-steps button {padding:9px 12px;min-height:46px}
+  .backup-tree,.backup-panel dl,.backup-decision {font-size:14px}
+  .backup-panel dl {margin:13px 0;padding:13px 0}
+  .backup-panel dd {margin-top:2px}
+}
+@media (max-width:365px) {
+  .backup-panel {padding:14px}
+  .backup-panel dl,.backup-decision {font-size:13px}
+}

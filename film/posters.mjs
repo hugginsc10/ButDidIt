@@ -4,7 +4,11 @@ import {fileURLToPath} from "node:url";
 import sharp from "sharp";
 
 process.chdir(fileURLToPath(new URL("../",import.meta.url)));
-for (const [source, target, width, tall] of [
+const hidden = process.argv.includes("--hidden-backup");
+for (const [source, target, width, tall] of hidden ? [
+  ["demo/hidden-backup.mp4", "demo/hidden-backup.jpg", 1200, false],
+  ["film/hidden-backup-vertical.mp4", "site/src/assets/hidden-portrait.webp", 648, true],
+] : [
   ["demo/ButDidIt.mp4", "demo/preview.jpg", 1200, false],
   ["film/ButDidIt-vertical.mp4", "site/src/assets/portrait.webp", 648, true],
 ]) {

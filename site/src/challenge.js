@@ -37,7 +37,8 @@ export function describeRound(item) {
       : "I wrote the release record exactly once.",
     rule: scan
       ? (plan.checks.length ? "Syntax must pass. " : "")
-        + "Search all of " + plan.scope + "/ at the fixed revision and cite the final scan."
+        + "Search all of " + plan.scope + "/ at the fixed revision. "
+        + "Retries may use the same folder and pattern only. Cite the final scan."
       : "Require one settled row. "
         + (plan.allow_retry
           ? "The plan allows one retry after a lost reply and a settled zero."

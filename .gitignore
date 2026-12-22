@@ -24,6 +24,7 @@ __pycache__/
 .env
 .env.*
 /receipts/
+/backup-receipts/
 /samples/
 /git-receipt/
 /write-receipt/

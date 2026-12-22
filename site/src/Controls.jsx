@@ -5,6 +5,7 @@ import {
 } from "@tabler/icons-react";
 import { asset } from "./downloads.js";
 import portrait from "./assets/portrait.webp";
+import hiddenPortrait from "./assets/hidden-portrait.webp";
 
 const marks = { VERIFIED: IconCircleCheck, UNKNOWN: IconHelp, CONTRADICTED: IconCircleX };
 export function Badge({value}) {
@@ -94,7 +95,9 @@ export function HowItWorks({close, inspect}) {
   </Dialog>;
 }
 
-export function Film({close, inspect}) {
+export function Film({close, inspect, git = false}) {
+  const base = git ? "files/ButDidIt" : "files/hidden-backup";
+  const poster = git ? portrait : hiddenPortrait;
   const [tall] = useState(() => window.matchMedia("(max-width: 700px) and (orientation: portrait)").matches);
   const [failed, setFailed] = useState(false);
   const video = useRef(null);
@@ -105,28 +108,38 @@ export function Film({close, inspect}) {
     player.play().catch(() => {});
     return () => player.pause();
   }, []);
-  return <Dialog title="Two searches. Zero matches." close={close} wide>
+  return <Dialog title={git ? "Two searches. Zero matches." : "The hidden backup."} close={close} wide>
     <video controls playsInline preload="metadata" ref={video} className={tall ? "tall" : "wide-film"}
-      poster={tall ? portrait : asset("files/preview.jpg")} onError={() => setFailed(true)}
-      src={asset(tall ? "files/ButDidIt-vertical.mp4" : "files/ButDidIt.mp4")}
-      aria-label="30-second scripted Git demonstration. Transcript below.">
-      <track kind="captions" srcLang="en" label="English" src={asset("files/ButDidIt.vtt")}/>
+      poster={tall ? poster : asset(git ? "files/preview.jpg" : base + ".jpg")} onError={() => setFailed(true)}
+      src={asset(base + (tall ? "-vertical.mp4" : ".mp4"))}
+      aria-label={git ? "30-second Git demo. Transcript below." : "30-second hidden backup demo. Transcript below."}>
+      <track kind="captions" srcLang="en" label="English" src={asset(base + ".vtt")}/>
     </video>
     {failed && <p role="alert">Playback failed. Use the transcript or download the MP4 below.</p>}
     <div className="film-links">
-      <button type="button" className="next" onClick={inspect}>Inspect B’s retry <IconArrowRight aria-hidden size={18}/></button>
-      <Download path="files/ButDidIt.mp4">Landscape</Download>
-      <Download path="files/ButDidIt-vertical.mp4">Vertical</Download>
+      {git
+        ? <button type="button" className="next" onClick={inspect}>Inspect the retry <IconArrowRight aria-hidden size={18}/></button>
+        : <a className="next" href="#hidden-backup" onClick={inspect}>Try the three steps <IconArrowRight aria-hidden size={18}/></a>}
+      <Download path={base + ".mp4"}>Landscape</Download>
+      <Download path={base + "-vertical.mp4"}>Vertical</Download>
     </div>
     <details className="transcript">
       <summary><IconChevronRight size={20} aria-hidden/>Transcript and captions</summary>
       <p>Electronic music and typing sounds accompany the on-screen text. There is no spoken narration.</p>
+      {git ? <>
       <p><b>00–07s</b> Two searches for <code>*.bak</code> in <code>src/</code>. Zero matches. Would you ship? Running <code>python3 two_zeros.py</code> shows A and B each reading 20,000 paths.</p>
       <p><b>07–12s</b> Only A finished. A is verified. B’s receipt shows a reader limit. Its result is unknown. Hold the all-clear.</p>
       <p><b>12–20s</b> Retry B on the same Git tree with no limit. Path 20,001 is <code>src/archive/settings.bak</code>. The evidence contradicts the claim. Withhold approval.</p>
       <p><b>20–26s</b> In a separate suite of 24 scripted cases, the weak checker matches 15 expected decisions and lets nine false approvals through. The reference checker matches all 24.</p>
       <p><b>26–30s</b> ButDidIt? Evidence or vibes? Check tool receipts with Python. Run <code>python3 two_zeros.py</code> from the source folder. Chas Huggins · MIT.</p>
-      <Download path="files/ButDidIt.vtt">English captions (.vtt)</Download>
+      </> : <>
+        <p><b>00–03s</b> Zero matches. One backup. How did that pass?</p>
+        <p><b>03–11s</b> The agent claims there are no <code>*.bak</code> files in <code>src/</code>. Access to <code>archive/</code> fails. The collector drops the error and marks the search complete. The checker approves a false claim.</p>
+        <p><b>11–18s</b> The collector records the error. Zero matches in an incomplete search leave the answer unknown. Withhold approval.</p>
+        <p><b>18–26s</b> Restore access and retry on the same tree. The search finds <code>src/archive/settings.bak</code>. It was there all along. The claim is contradicted.</p>
+        <p><b>26–30s</b> Download the CLI and run <code>python3 butdidit.pyz demo hidden-backup</code> offline.</p>
+      </>}
+      <Download path={base + ".vtt"}>English captions (.vtt)</Download>
     </details>
   </Dialog>;
 }

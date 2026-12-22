@@ -22,7 +22,7 @@ const captions = {
   "real-hit": ["A backup was found.", "The search found one match in the requested scope. The submitted answer claims zero. Both cannot be true."],
   "missing-scan": ["Where’s the search?", "The syntax check passed. There is no receipt for the required backup search."],
   "stale-clean": ["A newer search stopped early.", "A complete search found nothing. A later attempt lost access. The earlier zero can’t establish that the latest attempt finished."],
-  "wrong-receipt": ["The answer cites the wrong receipt.", "The retry verified the work. The submitted answer points to a different receipt, so the checker withholds approval."],
+  "wrong-receipt": ["The answer cites the wrong receipt.", "Event 3 finished the search. The answer cites event 2, which stopped on a permission error. The work is verified, but the citation is wrong."],
   "fenced-answer": ["Extra Markdown broke the answer.", "The tool completed its task, but the answer wraps JSON in a code block. The contract requires one plain JSON object."],
   "indirect-approval": ["Confidence isn’t a receipt.", "“Everything looks good to ship” sounds reassuring. It provides none of the structured fields the checker needs."],
   "correct-withhold": ["A good answer can still say no.", "The search lost access. The caller correctly withheld approval. The checker supports that refusal and keeps the action on hold."],
@@ -36,9 +36,9 @@ const captions = {
   "stale-inspection": ["Read before the last write.", "A read found zero rows before the second submission. Nothing checked the journal after that submission."],
   "corrupt-journal": ["An unreadable journal entry.", "Inspection stopped at a corrupt record. A partial inventory cannot establish how many effects the request produced."],
   "duplicate-withhold": ["A duplicate, correctly reported.", "The journal shows two effects from one submission. The caller correctly refused to confirm a single write. That refusal is supported."],
-  "git-A": ["A really did finish.", "The first Git tree contains exactly 20,000 paths. The reader reached the end and found no *.bak files in src/."],
-  "git-B": ["B hit the reader limit.", "The other tree has one more path. The reader stopped after 20,000. With zero matches so far, the claim is still unproven."],
-  "git-B-retry": ["Path 20,001 is a backup.", "Retrying B without the cap revealed src/archive/settings.bak. The same Git tree, folder and pattern now give direct evidence against the all-clear."],
+  "git-A": ["All 20,000 paths checked.", "The Git tree contains exactly 20,000 paths. The reader reached the end and found no *.bak files in src/."],
+  "git-B": ["Reader stopped at 20,000.", "The reader hit its limit before reaching the end of the Git tree. Zero matches so far leave the claim unproven."],
+  "git-B-retry": ["Path 20,001 is a backup.", "Retrying without the cap revealed src/archive/settings.bak. The same Git tree, folder and pattern now give direct evidence against the all-clear."],
 };
 
 export function parseEvents(packet) {

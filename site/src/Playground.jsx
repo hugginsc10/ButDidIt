@@ -56,7 +56,7 @@ function Reason({item}) {
   </div>;
 }
 
-export function Playground({item, pick, manual, how}) {
+export function Playground({item, pick, manual, how, resume}) {
   if (!item) return <section className="section playground" id="playground" tabIndex={-1}
     aria-labelledby="missing-replay">
     <div className="eyebrow">Playground</div>
@@ -64,14 +64,15 @@ export function Playground({item, pick, manual, how}) {
     <p>This link doesn't identify a recorded case. Check the link or start with the wrong-folder retry.</p>
     <button type="button" className="primary small" onClick={() => pick(firstCase, true)}>Open the first case</button>
   </section>;
-  return <Replay item={item} pick={pick} manual={manual} how={how}/>;
+  return <Replay item={item} pick={pick} manual={manual} how={how} resume={resume}/>;
 }
 
-function Replay({item, pick, manual, how}) {
+function Replay({item, pick, manual, how, resume}) {
   const options = inGroup(item.group);
   const index = options.indexOf(item);
   const step = offset => pick(options[(index + offset + options.length) % options.length].id);
   return <section className="section playground" id="playground" tabIndex={-1} aria-labelledby="replay-head">
+    {resume && <a href="#challenge" className="text-link resume-link"><IconArrowLeft aria-hidden size={19}/>Return to challenge</a>}
     <div className="eyebrow">Playground</div>
     <h2 id="replay-head">Read the <em>receipt.</em></h2>
     <p className="intro">Explore 24 scripted cases and the Git demo. Each replay shows what the Python checker decided when it ran locally. <button type="button" className="inline-link" onClick={how} aria-haspopup="dialog">How it works</button></p>

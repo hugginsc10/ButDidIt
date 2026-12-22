@@ -1,0 +1,33 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.400
+[Electronic music]
+Zero matches. One backup. How did that pass?
+
+00:00:03.420 --> 00:00:06.750
+[Typing] The agent claims there are no
+*.bak files in src/. Access to archive/ fails.
+
+00:00:06.800 --> 00:00:10.780
+The collector drops the error and reports a
+complete scan. VERIFIED. PERMIT. A false approval.
+
+00:00:10.900 --> 00:00:14.240
+Record the access error.
+The scan saw zero matches and stopped early.
+
+00:00:14.260 --> 00:00:18.300
+The receipt now says complete = false.
+UNKNOWN. WITHHOLD.
+
+00:00:18.400 --> 00:00:21.780
+Restore access and retry on the same tree.
+The scan finds src/archive/settings.bak.
+
+00:00:21.800 --> 00:00:25.980
+CONTRADICTED. WITHHOLD.
+The backup was there all along.
+
+00:00:26.070 --> 00:00:30.000
+Try the offline ButDidIt demo.
+python3 butdidit.pyz demo hidden-backup

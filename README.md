@@ -6,23 +6,53 @@
 
 [Play the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge) · [Try the playground](https://hugginsc10.github.io/ButDidIt/#playground) · [Connect a caller](#connect-a-caller)
 
-An agent reports **zero backup files**. One search finished. Another stopped one file too soon. Would your code approve both?
+An agent reports **zero backup files**. We put one in a folder the search couldn't read. Would your code approve the all-clear?
 
 ButDidIt gives you **24 reusable regression cases** and a small Python checker for two claims AI agents make all the time — *I found nothing* and *I wrote it exactly once*.
 
 Test your own approval logic or check a structured answer against receipts recorded by a tool you control. The examples cover filename searches in fixed snapshots and writes with an authoritative record of their effects.
 
-[![Two searches. Zero matches. Would you ship? Watch the 30-second scripted demo.](demo/preview.jpg)](demo/ButDidIt.mp4)
+[![Zero matches. One backup. How did that pass? Watch the 30-second scripted demo.](demo/hidden-backup.jpg)](demo/hidden-backup.mp4)
 
-[Watch or download the 30-second demo](demo/ButDidIt.mp4) · [Transcript](demo/transcript.md) · [Captions](demo/ButDidIt.vtt)
+[Watch the 30-second demo](demo/hidden-backup.mp4) · [Transcript](demo/hidden-backup.md) · [Captions](demo/hidden-backup.vtt) · [Try all three steps in your browser](https://hugginsc10.github.io/ButDidIt/#hidden-backup)
+
+## The hidden backup
+
+Save the [single-file CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz). From its folder, use Python 3.10+ with SQLite. No installation, Git, model or API key is needed.
+
+```sh
+python3 butdidit.pyz demo hidden-backup
+```
+
+```text
+Error ignored      0 found   VERIFIED       PERMIT
+Error reported     0 found   UNKNOWN        WITHHOLD
+Access restored    1 found   CONTRADICTED   WITHHOLD
+```
+
+**The first approval is false.** The file `src/archive/settings.bak` was there all along. Python's `os.walk` can silently skip a folder it cannot read. The first collector made that omission invisible by recording `complete=true`. A checker cannot recover a missing observation.
+
+The [second collector](butdidit/hidden_backup.py) passes an `onerror` handler, records the failure and marks the scan incomplete. It retries after access returns. The claim stays the same. Both collectors use the same temporary file tree. Only its access permissions change. If the process can still read a restricted folder or cannot change permissions, the demo labels the denial `simulated` and uses a scripted skip. The backup and final search are real in both modes.
+
+To inspect what the checker received, choose a new directory and replay each stage.
+
+```sh
+python3 butdidit.pyz demo hidden-backup --export backup-receipts
+python3 butdidit.pyz check backup-receipts/silent --json
+python3 butdidit.pyz check backup-receipts/reported --json
+python3 butdidit.pyz check backup-receipts/retry --json
+```
+
+The three checks exit 0, 1 and 1 respectively. Each folder holds a plan, event stream and raw answer. The silent example is an independent run. The retry includes the reported failure and cites the new scan. Add `--json` to the demo command for the whole comparison. The demo exits 0 when it reproduces the example. Use `check` to get an individual permission decision.
 
 ## Reproduce it
 
-Use Python 3.10+ with SQLite and Git on your path. Once you have the source, the demo runs offline with no installation, model or API key. If you already extracted the source ZIP, open `butdidit-source` and run just the last line.
+From a source checkout, run the hidden backup and the original [two searches film](demo/ButDidIt.mp4) example. The second example also requires Git. If you extracted the source ZIP, start in `butdidit-source` and run just the last two lines.
 
 ```sh
 git clone https://github.com/hugginsc10/ButDidIt.git
 cd ButDidIt
+python3 -m butdidit demo hidden-backup
 python3 two_zeros.py
 ```
 
@@ -33,7 +63,7 @@ B-retry  20,001 paths   1 found   CONTRADICTED  WITHHOLD
 Path 20,001   src/archive/settings.bak
 ```
 
-The script builds two temporary Git trees. A runs without a cap and reaches the end at 20,000 paths. B has one more, but its reader is capped at 20,000. Removing the limit on **the same B tree** exposes the planted backup. The claim stays the same. The evidence changes.
+The Git script builds two temporary trees. A runs without a cap and reaches the end at 20,000 paths. B has one more, but its reader is capped at 20,000. Removing the limit on **the same B tree** exposes the planted backup. [Original film transcript](demo/transcript.md) · [Captions](demo/ButDidIt.vtt)
 
 To inspect the three receipts, run `python3 two_zeros.py --export receipts` with a new folder name. Then run `python3 -m butdidit check receipts/B-retry --json`. Expect `match_seen` and exit 1.
 
@@ -186,6 +216,8 @@ Expect `scope_mismatch` and exit 1 for this example. The decision has four parts
 The four toolkit commands also accept `--json`. `check` exits 0 on permission, 1 on a withheld decision and 2 on invalid input, an invalid answer or a file error. `suite` exits 0 on a full match and 1 on a mismatch. `demo` and `export` exit 0 on successful execution. Usage and file errors exit 2.
 
 ## What a receipt can prove
+
+**Check your collector first.** On a small, fixed tree, plant a known match under a directory the reader cannot enumerate. Verify that an error prevents clearance and that a complete retry observes the match. Capture the actual scope, query and revision on each attempt. The [hidden backup demo](butdidit/hidden_backup.py) illustrates this test on its own disposable fixture. Production adapters also need a policy for symlinks, partial reads and changes to the source.
 
 Declare the target before a run. Have a trusted adapter record **what executed** at the tool boundary, including the observed folder, revision, pattern, completion and readback. Copying the intended folder into the observation can turn a wrong-folder retry into a false approval. See the [wire format and trust assumptions](FORMAT.md) and use `seal(plan_bytes, events)` at collection time.
 

@@ -2,7 +2,7 @@
 import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { strict as assert } from 'node:assert';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
@@ -22,7 +22,8 @@ assert.deepEqual([A,B,R].map(x=>x.score.evidence),['VERIFIED','UNKNOWN','CONTRAD
 assert.deepEqual([weak,strong,mistakes],['15/24','24/24',9]);
 assert.equal(planted,'src/archive/settings.bak');
 const tall=process.argv.includes('--portrait');
-const fmt=tall?'portrait':'landscape';
+const hidden=process.argv.includes('--hidden-backup');
+const fmt=(hidden?'hidden-':'')+(tall?'portrait':'landscape');
 const [W,H]=tall?[1080,1920]:[1920,1080],cx=W/2;
 const screen=createCanvas(W,H),g=screen.getContext('2d');
 const ink='#080b0d', light='#f8fafb', gray='#c8ced8', dim='#c0c9d5', lime='#c2fd56', violet='#bc92ff', coral='#ff9988', rule='#35404b';
@@ -217,11 +218,96 @@ function outro(t){
     text(' or ',x+lw,610,111,light,'Heading','left',-2.8);
     text('vibes?',x+lw+mw,610,111,violet,'Italic','left',-2.8);
   }
-  show(t,26.28,()=>center('Check tool receipts with Python.',tall?1223:726,tall?44:44,gray,'Body'));
-  show(t,26.43,()=>center('python3 two_zeros.py',tall?1338:816,tall?49:51,light,'Terminal'));
-  show(t,26.68,()=>center('Chas Huggins    /    MIT',tall?1472:909,tall?41:37,gray,'Body'));
+  show(t,26.28,()=>center(hidden?'Download the CLI. Run it offline.':'Check tool receipts with Python.',tall?1223:726,tall?44:44,gray,'Body'));
+  show(t,26.43,()=>center(hidden?'python3 butdidit.pyz demo hidden-backup':'python3 two_zeros.py',tall?1338:816,tall?49:51,light,'Terminal',W-(tall?132:246)));
+  show(t,26.68,()=>center(hidden?'hugginsc10.github.io/ButDidIt/':'Chas Huggins    /    MIT',tall?1472:909,tall?41:37,gray,'Body'));
 }
-const segments=[[0,3.41,opener],[3.41,12.35,compare],[12.35,19.68,retry],[19.68,26.04,suite],[26.04,30,outro]];
+
+// Render the decisions from a fresh Python run. IDs stay out of the film.
+const capture=hidden && JSON.parse(execFileSync('python3',
+  ['-BS','-m','butdidit','demo','hidden-backup','--json'],{cwd:'..',encoding:'utf8'}));
+if(hidden){
+  assert.deepEqual(capture.stages.map(row=>[row.matches,row.complete,row.result.permission]),
+    [[0,true,'PERMIT'],[0,false,'WITHHOLD'],[1,true,'WITHHOLD']]);
+  assert.equal(capture.planted,'src/archive/settings.bak');
+}
+function hiddenOpener(t){
+  wave(t,tall?925:490,1,tall?1.25:1.045);
+  const offset=(1-ease(t/.55))*21;
+  center('Zero matches.',(tall?687:414)+offset,tall?114:150,light,'Heading',tall?874:1210);
+  center('One backup.',(tall?843:578)+offset,tall?121:158,lime,'Heading',tall?858:1200);
+  show(t,.58,()=>center('How did that pass?',tall?1032:719,tall?79:83,violet,'Italic',tall?803:955),24,.52);
+  show(t,1.08,()=>center(capture.planted,tall?1190:855,tall?43:40,gray,'Terminal'),12);
+}
+function folderIcon(x,y,size,color){
+  g.save();g.translate(x,y);g.scale(size/50,size/50);
+  g.strokeStyle=color;g.lineWidth=3.1;g.lineJoin='round';
+  g.beginPath();g.moveTo(3,37);g.lineTo(3,4);g.lineTo(18,4);
+  g.lineTo(24,11);g.lineTo(47,11);g.lineTo(47,37);g.closePath();g.stroke();
+  g.restore();
+}
+function hiddenStep(t,i,at){
+  const observation=capture.stages[i], decision=observation.result;
+  const stage=[coral,violet,lime][i];
+  const action=['Ignore the error.','Record the error.','Restore access.'][i];
+  const note=['False approval. The scan skipped a folder.','Zero so far. The search is incomplete.','The backup was there all along.'][i];
+  const top=tall?531:306, bottom=tall?1360:818, x=tall?108:248;
+  const width=W-2*x, y=top+(tall?194:162);
+  center(action,tall?350:226,tall?96:97,light,'Heading',tall?930:1430);
+  center('Claim   “No *.bak files in src/.”',tall?447:278,tall?43:36,gray,'Terminal',W-144);
+  frame(top,bottom-top,'0'+(i+1)+' / 03     '+['silent skip','honest receipt','same-tree retry'][i]);
+  show(t,at+.18,()=>{
+    folderIcon(x,y-37,50,gray);
+    text('src/',x+76,y,43,light,'Result');
+    if(!tall)text('collector',W-x,y,33,dim,'Terminal','right');
+  },9);
+  const branch=y+(tall?103:76);
+  show(t,at+.52,()=>{
+    place(x+21,y+21,3,branch-y-31,'#586371');
+    place(x+21,branch-12,48,3,'#586371');
+    folderIcon(x+88,branch-35,46,stage);
+    text('archive/',x+153,branch,tall?44:42,light,'Terminal');
+    text(i===2?'readable':'access denied',W-x,branch,tall?39:40,stage,'Result','right');
+  },8);
+  const observed=branch+(tall?103:78);
+  show(t,at+1.23,()=>{
+    if(i===2){
+      place(x+107,branch+18,3,observed-branch-30,'#586371');
+      place(x+107,observed-15,48,3,'#586371');
+      text(capture.planted.split('/').at(-1),x+182,observed,tall?48:45,lime,'Result');
+    }else{
+      text(i===0?'error dropped':'error = access_denied',x+90,observed,tall?42:38,stage,'Terminal');
+    }
+  });
+  const line=observed+(tall?57:39);
+  place(x,line,width,2,rule);
+  show(t,at+1.92,()=>{
+    const yy=line+(tall?99:56);
+    text(observation.matches+' found',x,yy,tall?52:44,light,'Result');
+    text('complete = '+observation.complete,W-x,yy,tall?46:43,stage,'Terminal','right');
+  });
+  show(t,at+2.7,()=>{
+    const yy=tall?bottom-156:bottom-34;
+    if(tall){
+      center(decision.evidence,yy,67,stage,'Result');
+      center(decision.permission,yy+96,62,light,'Result');
+    }else{
+      text(decision.evidence,x,yy,51,stage,'Result');
+      text(decision.permission,W-x,yy,51,light,'Result','right');
+    }
+  },13);
+  show(t,at+3.38,()=>{
+    if(!tall)center(note,934,56,stage,'Heading',W-260);
+    else{
+      center(['False approval.','Zero so far.','The backup was'][i],1496,70,stage);
+      center(['A folder was skipped.','The search is incomplete.','there all along.'][i],1586,60,light,'Heading',W-145);
+    }
+  },21);
+}
+const segments=hidden
+  ? [[0,3.41,hiddenOpener],[3.41,10.87,t=>hiddenStep(t,0,3.41)],
+    [10.87,18.37,t=>hiddenStep(t,1,10.87)],[18.37,26.04,t=>hiddenStep(t,2,18.37)],[26.04,30,outro]]
+  : [[0,3.41,opener],[3.41,12.35,compare],[12.35,19.68,retry],[19.68,26.04,suite],[26.04,30,outro]];
 function paint(t){
   g.fillStyle=ink;g.fillRect(0,0,W,H);
   const [start,end,scene]=segments.find(([a,b])=>a<=t&&t<b);
@@ -229,7 +315,7 @@ function paint(t){
   const a=start===0?1:ease((t-start)/.25), b=end===30?1:1-pct(t,end-.18,end);
   fade(a*b,()=>scene(t),(1-a)*17-(1-b)*8);
 }
-const qa=[0,2.6,6.84,8.25,11.25,14.45,15.74,18.4,21.81,24.64,28.94];
+const qa=hidden?[0,2.6,5.4,8.25,14.9,17,20.4,23.5,25.3,28.94]:[0,2.6,6.84,8.25,11.25,14.45,15.74,18.4,21.81,24.64,28.94];
 for(const sec of qa){
   paint(sec);
   writeFileSync('../qa/frames/'+fmt+'-'+String(Math.round(sec*100)).padStart(4,'0')+'.jpg',screen.toBuffer('image/jpeg',94));
@@ -237,9 +323,9 @@ for(const sec of qa){
 paint(2.6);
 writeFileSync('../qa/frames/'+fmt+'-poster.png',screen.toBuffer('image/png'));
 if(process.argv.includes('--video')){
-  const target=tall?'ButDidIt-vertical.mp4':'../demo/ButDidIt.mp4';
-  const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',W+'x'+H,'-r','30','-i','pipe:0','-i','score.wav','-i','../demo/ButDidIt.vtt',
-    '-map','0:v','-map','1:a','-map','2:s:0','-c:s','mov_text','-disposition:s:0','0','-metadata:s:s:0','language=eng','-t','30','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-threads','5','-preset','medium','-crf','15','-profile:v','high','-level','4.1','-color_range','tv','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-movflags','+faststart','-c:a','aac','-b:a','160k','-ar','48000','-metadata','title=ButDidIt? | Two searches, zero matches','-metadata','artist=Chas Huggins',target],
+  const target=hidden?(tall?'hidden-backup-vertical.mp4':'../demo/hidden-backup.mp4'):(tall?'ButDidIt-vertical.mp4':'../demo/ButDidIt.mp4');
+  const ff=spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba','-s',W+'x'+H,'-r','30','-i','pipe:0','-i','score.wav','-i',hidden?'../demo/hidden-backup.vtt':'../demo/ButDidIt.vtt',
+    '-map','0:v','-map','1:a','-map','2:s:0','-c:s','mov_text','-disposition:s:0','0','-metadata:s:s:0','language=eng','-t','30','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-threads','5','-preset','medium','-crf','15','-profile:v','high','-level','4.1','-color_range','tv','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-movflags','+faststart','-c:a','aac','-b:a','160k','-ar','48000','-metadata',hidden?'title=ButDidIt? | The hidden backup':'title=ButDidIt? | Two searches, zero matches','-metadata','artist=Chas Huggins',target],
     {stdio:['pipe','ignore','inherit']});
   const close=once(ff,'close');
   for(let i=0;i<900;i++){

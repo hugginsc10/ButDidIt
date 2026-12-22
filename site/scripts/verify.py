@@ -44,7 +44,7 @@ def verify_files(root, offline):
         require((root / name).is_file() and name not in seen, name)
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
-    require(len(seen) == 41, "Unreviewed changes to the download set")
+    require(len(seen) == 45, "Unreviewed changes to the download set")
     for folder in ("files", "packets"):
         actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
         require(actual == {n for n in seen if n.startswith(folder + "/")},
@@ -123,11 +123,12 @@ def verify_source(base, root, records):
     src = base / "butdidit-source"
     for local, public in (("FORMAT.md", "FORMAT.md"), ("LICENSE", "LICENSE.txt")):
         require((src / local).read_bytes() == (root / "files" / public).read_bytes(), public)
-    for name in ("ButDidIt.mp4", "ButDidIt.vtt", "preview.jpg"):
+    for name in ("ButDidIt.mp4", "ButDidIt.vtt", "preview.jpg",
+                 "hidden-backup.mp4", "hidden-backup.vtt", "hidden-backup.jpg"):
         require((src / "demo" / name).read_bytes() == (root / "files" / name).read_bytes(), name)
-    vertical = "ButDidIt-vertical.mp4"
-    require((SITE.parent / "film" / vertical).read_bytes() == (root / "files" / vertical).read_bytes(),
-            vertical)
+    for vertical in ("ButDidIt-vertical.mp4", "hidden-backup-vertical.mp4"):
+        require((SITE.parent / "film" / vertical).read_bytes()
+                == (root / "files" / vertical).read_bytes(), vertical)
     cli = base / "butdidit.pyz"
     with ZipFile(cli) as archive:
         compare_launcher(archive, SITE.parent)
@@ -136,10 +137,12 @@ def verify_source(base, root, records):
     require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest()),
             "CLI metadata mismatch")
     docs = (src / "README.md").read_text(encoding="utf-8")
-    for path in [src / "README.md", src / "demo/transcript.md", src / "CONTRIBUTING.md"]:
+    for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
+                 src / "CONTRIBUTING.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground",
+                          SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           "https://github.com/hugginsc10"):
                 continue
             if target == "#connect-a-caller" and "## Connect a caller" in docs:
@@ -161,6 +164,16 @@ def verify_source(base, root, records):
                 score = json.loads(denied)["summary"]
                 require((score["matches"], score["false_approvals"], score["false_refusals"])
                         == (20, 0, 4), "Blanket refusal baseline")
+    stages = json.loads((SITE / ".generated/hidden-backup.json").read_bytes())
+    for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
+        raw, _ = run(cwd, [*launcher, "demo", "hidden-backup", "--export", "backup", "--json"])
+        rows = json.loads(raw)["stages"]
+        require([s["id"] for s in stages] == ["silent", "reported", "retry"], "Demo order")
+        for stage, row, code in zip(stages, rows, (0, 1, 1), strict=True):
+            packet = "backup/" + stage["id"]
+            replay, _ = run(cwd, [*launcher, "check", packet, "--json"], code)
+            require(json.loads(replay) == row["result"], packet)
+            require(all({**row, **row["result"]}[k] == v for k, v in stage.items()), packet)
     caller, _ = run(src, ["-m", "examples.check_caller"])
     require(caller.count("PERMIT") == 2 and caller.count("WITHHOLD") == 2, "Caller example")
     run(src, ["-m","butdidit","export","samples","--case","retry-folder"])

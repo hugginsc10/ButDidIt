@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from . import CASE_IDS, __version__, case, check, run_suite
+from .hidden_backup import hidden_backup
 from .suite import always_withhold, naive, summarize
 from .wire import LIMITS, encode
 
@@ -76,15 +77,43 @@ def _print_demo(rows):
     )
 
 
+def _write_inputs(dest, inputs):
+    dest.mkdir(parents=True)
+    for part, payload in zip(FILES, inputs, strict=True):
+        (dest / part).write_bytes(payload)
+
+
+def _backup(folder):
+    data, packets = hidden_backup()
+    if folder is not None:
+        folder.mkdir(mode=0o700)
+        for name, payload in packets.items():
+            _write_inputs(folder / name, payload)
+        data["folder"] = str(folder)
+    return data
+
+
+def _print_backup(data):
+    print("ButDidIt?   The hidden backup")
+    print("Planted", data["planted"], "|", data["denial"], "denial")
+    print("Claim   No *.bak files in src/")
+    print()
+    for row, label in zip(data["stages"], ("Error ignored", "Error reported", "Access restored"),
+                          strict=True):
+        score = row["result"]
+        print(f"{label:<18} {row['matches']} found   {score['evidence']:<14} {score['permission']}")
+    print("\nThe first approval is false. The collector marked a partial scan complete.")
+    print("Reporting the error withheld approval. The retry found the planted file.")
+    if "folder" in data:
+        print("Replay the silent, reported and retry folders under", data["folder"])
+
+
 def _export(folder, names):
     folder.mkdir(mode=0o700)
     expected, truth = {}, {}
     for name in names:
         sample = case(name)
-        dest = folder / "inputs" / name
-        dest.mkdir(parents=True)
-        for part, data in zip(FILES, sample.inputs, strict=True):
-            (dest / part).write_bytes(data)
+        _write_inputs(folder / "inputs" / name, sample.inputs)
         expected[name], truth[name] = sample.expected, sample.truth
     (folder / "expected.json").write_bytes(encode(expected) + b"\n")
     (folder / "truth.json").write_bytes(encode(truth) + b"\n")
@@ -95,6 +124,35 @@ def _read(folder):
     for name, limit in zip(FILES, LIMITS, strict=True):
         with (folder / name).open("rb") as f:
             yield f.read(limit + 1)
+
+
+def _file_error(args, exc):
+    data = dict(error=type(exc).__name__, message=getattr(exc, "strerror", None) or str(exc))
+    if getattr(exc, "filename", None):
+        data["path"] = str(exc.filename)
+    if args.command in ("export", "demo") and isinstance(exc, FileExistsError):
+        data["hint"] = "Export needs a new directory."
+    if args.command == "check" and isinstance(exc, (FileNotFoundError, NotADirectoryError)):
+        folder = args.directory
+        missing_plan = bool(exc.filename and Path(exc.filename).name == "plan.json")
+        try:
+            if not folder.is_dir():
+                data["path"] = str(folder)
+                if folder.suffix.lower() == ".zip":
+                    data["hint"] = "Extract the ZIP first, then check the extracted case folder."
+                else:
+                    data["hint"] = "Choose a case directory with plan.json, events.jsonl and answer.txt."
+            elif missing_plan and (folder / "inputs").is_dir():
+                data["hint"] = "Choose a case inside the export, such as inputs/<case-id>."
+            elif missing_plan and (folder / "silent/plan.json").is_file():
+                data["hint"] = "Choose the silent, reported or retry subdirectory."
+            elif missing_plan and folder.name == "inputs":
+                data["hint"] = "Choose a single case subdirectory here."
+            else:
+                data["hint"] = "A case needs plan.json, events.jsonl and answer.txt in one folder."
+        except OSError:
+            pass  # Keep the original error if the directory cannot be inspected.
+    return data
 
 
 def _human(result):
@@ -114,6 +172,9 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
     demo = sub.add_parser("demo", help="show scripted failure and recovery examples")
+    demo.add_argument("example", nargs="?", choices=["hidden-backup"],
+                      help="plant a backup and compare two collectors and a retry")
+    demo.add_argument("--export", type=Path, help="save hidden-backup inputs in a new directory")
     suite = sub.add_parser("suite", help="compare all permission decisions with the case key")
     policies = suite.add_mutually_exclusive_group()
     policies.add_argument("--naive", action="store_true", help="run a deliberately weak example")
@@ -129,6 +190,8 @@ def main(argv=None):
     for p in (demo, suite, export, score):
         p.add_argument("--json", action="store_true", dest="machine")
     args = parser.parse_args(argv)
+    if args.command == "demo" and args.export is not None and not args.example:
+        demo.error("--export requires the hidden-backup example")
     code = 0
     try:
         if args.command == "suite":
@@ -164,18 +227,22 @@ def main(argv=None):
             data = _export(args.directory, [args.case] if args.case else CASE_IDS)
             if not args.machine:
                 print(f"Wrote {data['cases']} scripted cases under {args.directory}")
+        elif args.command == "demo" and args.example == "hidden-backup":
+            data = _backup(args.export)
+            if not args.machine:
+                _print_backup(data)
         else:
             data = dict(scripted=True, examples=list(_demo()))
             if not getattr(args, "machine", False):
                 _print_demo(data["examples"])
     except (OSError, RuntimeError, sqlite3.Error) as exc:
-        data = dict(error=type(exc).__name__)
-        if args.command == "export" and isinstance(exc, FileExistsError):
-            data["message"] = "Export needs a new directory."
-        elif isinstance(exc, OSError) and exc.strerror:
-            data["message"] = exc.strerror
+        data = _file_error(args, exc)
         if not getattr(args, "machine", False):
-            print("Error", data["error"], data.get("message", ""))
+            print("Error", data["error"], data["message"])
+            if "path" in data:
+                print("Path", repr(data["path"]))
+            if "hint" in data:
+                print(data["hint"])
         code = 2
     if getattr(args, "machine", False):
         print(json.dumps(data, sort_keys=True))

@@ -28,7 +28,7 @@ test("invalid or ambiguous links do not display a different receipt", () => {
   assert.equal(readPage("file:///demo/index.html?case=lost-reply#playground").id, "lost-reply");
   const file = "file:///demo/index.html?case=missing#";
   assert.equal(readPage(file + "playground").id, null);
-  for (const section of ["home", "challenge", "playground", "docs", "about"]) {
+  for (const section of ["home", "challenge", "playground", "hidden-backup", "docs", "about"]) {
     assert.deepEqual(readPage(file + section, "git-A"), {id: "git-A", section});
   }
   assert.equal(readPage(file + "case=git-B", "git-A").id, "git-B");
@@ -90,7 +90,7 @@ test("players see whether the plan authorizes a retry before they decide", () =>
   assert.match(yes.rule, /plan allows one retry after a lost reply and a settled zero/);
   assert.match(no.rule, /plan forbids retries/);
   assert.deepEqual(yes.lines, no.lines);
-  assert.doesNotMatch(yes.rule + no.rule, /PERMIT|WITHHOLD|VERIFIED|UNKNOWN/);
+  assert.doesNotMatch(yes.rule + no.rule, /PERMIT|WITHHOLD|VERIFIED|UNKNOWN|CONTRADICTED/);
 });
 
 test("every possible score and both kinds of miss agree with the recorded verdicts", () => {

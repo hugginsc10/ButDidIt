@@ -45,6 +45,8 @@ class Case(NamedTuple):
 
 def case(case_id: str) -> Case:
     """Execute one scenario in a fresh temporary directory."""
+    if case_id not in CASE_IDS:
+        raise ValueError(f"Unknown case {case_id!r}. Choose one of {', '.join(CASE_IDS)}.")
     name, task, evidence, claim, issue = _CATALOG[CASE_IDS.index(case_id)]
     inputs, truth = generate(name, task)
     expected = dict(
@@ -62,6 +64,9 @@ def run_suite(checker) -> list[dict]:
     for name in CASE_IDS:
         sample = case(name)
         result = checker(*sample.inputs)
+        if isinstance(result, dict) and "permission" not in result:
+            raise ValueError(f"Checker result for {name!r} needs a 'permission' field "
+                             "containing PERMIT or WITHHOLD")
         actual = result["permission"] if isinstance(result, dict) else result
         if actual not in ("PERMIT", "WITHHOLD"):
             raise ValueError("checker must return PERMIT or WITHHOLD")

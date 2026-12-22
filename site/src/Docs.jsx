@@ -12,7 +12,7 @@ function More({title, children}) {
   </details>;
 }
 
-export function Docs({manual}) {
+export function Docs({manual, watchGit}) {
   return <section className="section docs" id="docs" tabIndex={-1} aria-labelledby="docs-heading">
     <div className="eyebrow">Docs</div>
     <h2 id="docs-heading">Try it <strong>offline.</strong></h2>
@@ -20,19 +20,21 @@ export function Docs({manual}) {
     <div className="quickstart">
       <div>
         <h3>Run the toolkit</h3>
-        <p>Save the single-file CLI. In your downloads folder, run the built-in examples, then check all 24 cases.</p>
+        <p>Save the single-file CLI. In your downloads folder, try the <a className="inline-link" href="#hidden-backup">hidden backup</a>, run the built-in examples, then check all 24 cases.</p>
         <Download className="primary compact" path="files/butdidit.pyz">Download CLI (.pyz)</Download>
       </div>
       <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz demo hidden-backup</Command>
         <Command manual={manual}>python3 butdidit.pyz demo</Command>
         <Command manual={manual}>python3 butdidit.pyz suite</Command>
       </div>
     </div>
     <div className="quickstart">
       <div>
-        <h3>Recreate the film</h3>
+        <h3>Try the original Git demo</h3>
         <p>Extract the source and open the <code>butdidit-source</code> folder. Run the Git example and try the deliberately weak checker.</p>
         <Download className="secondary compact" path="files/ButDidIt-source.zip">Download source (.zip)</Download>
+        <button type="button" className="text-link" onClick={watchGit} aria-haspopup="dialog">Watch Git demo</button>
       </div>
       <div className="commands">
         <Command manual={manual}>python3 two_zeros.py</Command>
@@ -84,6 +86,7 @@ export function Docs({manual}) {
         <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>
       </More>
       <More title="Can I use this with my agent?">
+        <p>Start with the <a className="inline-link" href="#hidden-backup">collector demo</a>. Python’s <code>os.walk</code> can skip an unreadable folder. Record errors with <code>onerror</code> and mark an interrupted scan incomplete.</p>
         <p>Any framework can supply the three inputs through an adapter you control. Capture the observed folder, revision, pattern, completion and effects at the tool boundary. Logging what you requested can falsely clear a retry that ran somewhere else.</p>
         <p>If a timed-out write might still commit, mark the inspection incomplete, report an unknown count and hold the retry. Even a visible zero can change. A safe retry requires an authorized plan and definitive evidence that the earlier write settled with zero effects.</p>
         <p>The toolkit checks structured claims. It cannot judge free-form prose, detect fabricated receipts or prevent a write. These examples use scripted callers and faults. They say nothing about how often a live agent fails.</p>

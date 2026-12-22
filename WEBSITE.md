@@ -1,6 +1,6 @@
 # ButDidIt? website and demo sources
 
-The [toolkit README](README.md) covers the Python checker, regression cases and Git demo. This guide covers the website in `site/` and the two 30-second films in `film/`. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and widescreen demo.
+The [toolkit README](README.md) covers the Python checker, regression cases and both demos. This guide covers the website in `site/` and the 30-second hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and both widescreen films.
 
 ## Build and check the site
 
@@ -32,7 +32,9 @@ The [playground](https://hugginsc10.github.io/ButDidIt/#playground) puts the sel
 
 The [challenge](https://hugginsc10.github.io/ButDidIt/#challenge) draws ten claims from the recorded scenarios. The reader decides before the page reveals the Python checker's verdict and explanation. Five claims merit approval. Five require withholding it. The 24-case regression suite has a different distribution. Both count false approvals and false refusals. These are scripted examples, so the scores cannot measure the reliability of a model.
 
-Answers stay in the current page's memory. Opening a receipt and returning with Back preserves progress. Reloading starts over. The scorecard PNG is drawn locally. Copying a score shares the totals and a fresh challenge link. Neither action uploads answers.
+The challenge saves the round position, choices and a versioned list of public case IDs in this tab's `sessionStorage`. A reload restores the question, feedback or scorecard. Opening a receipt and using **Return to challenge** or Back preserves progress. **Play again** clears the saved round. When storage is unavailable, a notice explains that reloading will reset progress. The scorecard PNG is drawn locally. The shared text contains only the totals and a public challenge link. No answers are uploaded.
+
+The [hidden backup](https://hugginsc10.github.io/ButDidIt/#hidden-backup) is a separate teaching example. The build runs `butdidit.pyz demo hidden-backup --json` and keeps only the three displayed observations and decisions. The player and web controls never scan the visitor's files. In Docs, **Watch Git demo** opens the original film.
 
 Before publishing, finish a round by keyboard, inspect a receipt and return with Back. Finish the challenge and check that **Copy score** stays legible when hovered, focused and clicked. Open an invalid case URL and activate **Open the first case**. Focus should move to the playground. In the standalone file, a newly selected case in the fragment takes priority over a case query typed at launch.
 
@@ -65,7 +67,7 @@ Recording creates fresh trial IDs. Review the changed decisions and run the full
 
 ## Rebuild the films
 
-The render process uses FFmpeg with H.264 support, Python with fontTools and Brotli, and the pinned Node packages in `site/` and `film/`. It instantiates Inter and Geist Mono locally and reads the Git results from the recorded data. The renders write to `demo/ButDidIt.mp4` and `film/ButDidIt-vertical.mp4`. Run in a disposable checkout when exploring changes.
+The render process uses FFmpeg with H.264 support, Python with fontTools and Brotli, and the pinned Node packages in `site/` and `film/`. It instantiates Inter and Geist Mono locally and reads Git results from recorded data. The hidden backup animation uses a fresh Python demo run. Landscape files go to `demo/` and portrait files to `film/`. Run in a disposable checkout when exploring changes.
 
 ```sh
 npm ci --prefix site
@@ -73,12 +75,15 @@ npm ci --prefix film
 mkdir -p qa/frames
 python3 film/fonts.py
 node film/score.mjs
+node film/render.mjs --hidden-backup --video
+node film/render.mjs --hidden-backup --portrait --video
+node film/posters.mjs --hidden-backup
 node film/render.mjs --video
 node film/render.mjs --portrait --video
 node film/posters.mjs
 npm run build --prefix site
 ```
 
-Both films have the same timed text and original instrumental track. The command views are animated from a scripted run. They use condensed layouts for legibility. The script creates temporary Git trees and only reads its synthetic data.
+Each film has matching timed text across both aspect ratios. They use the original instrumental track and condensed layouts for legibility. Only synthetic files and temporary Git trees are used.
 
 The toolkit retains the [MIT license](LICENSE). The site bundles third-party notices in `files/NOTICES.txt` for its user interface and typefaces. The optional `film/compare.mjs` helper needs screenshots from the separate hybrid mockup. The build and tests run without them.

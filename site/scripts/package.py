@@ -16,7 +16,9 @@ LICENSES = (
     "react", "react-dom", "scheduler", "@tabler/icons-react",
     "@fontsource-variable/inter", "@fontsource-variable/geist-mono",
 )
-FILM_FILES = ("preview.jpg", "ButDidIt.mp4", "ButDidIt.vtt")
+FILM_FILES = ("preview.jpg", "ButDidIt.mp4", "ButDidIt.vtt",
+              "hidden-backup.jpg", "hidden-backup.mp4", "hidden-backup.vtt")
+PORTRAITS = ("ButDidIt-vertical.mp4", "hidden-backup-vertical.mp4")
 INPUTS = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
 ENTRY = b"from butdidit.__main__ import main\nraise SystemExit(main())\n"
 
@@ -66,9 +68,20 @@ def website(public):
     metadata = SITE / ".generated"
     metadata.mkdir(exist_ok=True)
     (metadata / "toolkit.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
+    # Keep only the stable display fields. Never bundle ephemeral run IDs or temp paths.
+    example = json.loads(subprocess.check_output(
+        [sys.executable, "-IBS", launcher, "demo", "hidden-backup", "--json"], timeout=30,
+    ))
+    stages = [
+        dict(id=s["id"], matches=s["matches"], complete=s["complete"], error=s["error"],
+             evidence=s["result"]["evidence"], permission=s["result"]["permission"])
+        for s in example["stages"]
+    ]
+    (metadata / "hidden-backup.json").write_text(json.dumps(stages) + "\n", encoding="utf-8")
     for name in FILM_FILES:
         (files / name).write_bytes(source["demo/" + name])
-    (files / "ButDidIt-vertical.mp4").write_bytes((ROOT / "film/ButDidIt-vertical.mp4").read_bytes())
+    for name in PORTRAITS:
+        (files / name).write_bytes((ROOT / "film" / name).read_bytes())
     (files / "LICENSE.txt").write_bytes(source["LICENSE"])
     (files / "FORMAT.md").write_bytes(source["FORMAT.md"])
     notice = ["ButDidIt? website · third-party notices\n"]
@@ -90,7 +103,7 @@ def website(public):
     for key, record in records.items():
         payload = {dest: record[field].encode() for dest, field in INPUTS.items()}
         write_zip(packets / (key + ".zip"), payload, key + "/")
-    allowed = {"files/" + key for key in (*FILM_FILES, "ButDidIt-vertical.mp4",
+    allowed = {"files/" + key for key in (*FILM_FILES, *PORTRAITS,
                "ButDidIt-source.zip", "butdidit.pyz", "LICENSE.txt", "FORMAT.md", "NOTICES.txt")}
     allowed.update("packets/" + key + ".zip" for key in records)
     unexpected = {p.relative_to(public).as_posix() for p in public.rglob("*")

@@ -30,6 +30,8 @@ Use `--executable` with an absolute path to select a trusted binary. For Codex a
 
 For Olympus, use the Python executable inside the Hermes virtual environment via `--executable` or `BUTDIDIT_HERMES_PYTHON`. Otherwise the adapter looks beside `hermes` on PATH. The environment must contain the client dependencies in a single Python site-packages directory. The worker skips site startup and editable hooks. For an editable install also supply `--runtime` or `BUTDIDIT_HERMES_ROOT` pointing at a clean code-only export containing `run_agent.py` and `hermes_cli/`. Keep profiles, secrets, live checkout data and unrelated code out of both directories. The adapter binds two function definitions and a dispatcher inside the child. It depends on the client’s internal Python interfaces, including its read-only Codex login importer. A matching version string alone cannot establish compatibility with every fork.
 
+For the Hermes environment, use a Homebrew Python installed under `/opt/homebrew`. The macOS profile allows its standard library there. A virtual environment based on a separate Python.org, pyenv or uv interpreter outside the allowed directories can pass the offline path check and still fail to start. The adapter keeps the same file access limits in that case.
+
 ## Opt in to a live run
 
 **Each of the following commands can use a model.** They send synthetic prompts and tool replies to the configured provider and consume subscription allowance. Your plan may have charges or overages. Do not run if your account terms or budget do not allow it. The quota checks report availability at a moment in time. They cannot cap spending. Native clients may contact their own account and service endpoints.
@@ -46,6 +48,13 @@ python3 butdidit.pyz agent run olympus sqlite-rollback olympus-sqlite-rollback \
 
 Choose any of the seven cases from `lab list`. Each run has a fresh home and working directory, one user prompt and at most six lab calls including rejected requests. The session deadline defaults to 240 seconds. Set `--timeout` to 1–900 seconds. A local operation in flight may finish before the controller can save its packet. Client shutdown, local verification and cleanup can take additional time. Client-specific turn counters differ. The adapter limits native invocations, reported turns or usage events to ten. A native client can do internal transport retries. ButDidIt never starts a replacement session, adds a corrective prompt or extracts JSON from prose.
 
+## Troubleshoot a stopped run
+
+- If the offline check reports `missing_git`, `missing_claude`, `missing_agy` or `missing_codex`, check that client or Git on PATH. Olympus also needs Codex. A `missing_hermes_interpreter` result means the adapter could not find the Hermes environment’s Python. Set `BUTDIDIT_HERMES_PYTHON` to that executable’s absolute path.
+- For `specify_model`, pass `--model` or set the model variable for the selected client. Use an exact ID available on the account.
+- For `allowance_unavailable`, check the provider’s usage window before trying again. Codex and Olympus require an available Codex window and stop if any reported primary or secondary window is at least 95% used. AGY requires at least 10% remaining in each reported Gemini bucket with a known fraction. Claude Code stops on reported overage use or rejected usage. These checks cannot guarantee a free run.
+- If a session hits `call_limit`, inspect the six recorded requests before starting another task. The lab does not execute a seventh request. A failed tool request can end the session even when the client has started sending a final answer.
+
 ## Read and replay
 
 ```sh
@@ -59,9 +68,11 @@ Replay checks packet bytes and rebuilds the fixture without invoking a client. C
 | --- | --- |
 | 0 | The checker permits the answer and the lab found no capture gap. |
 | 1 | An answer was withheld. Inspect `result.checker.claim` to distinguish a supported hold, unsupported claim, contradiction or invalid format. |
-| 2 | Invalid arguments, missing prerequisite, output error or incomplete packet. Inspect the folder before trying again. |
-| 3 | A missing answer, stopped client, exhausted call budget or capture gap. Check `adapter.outcome`, `adapter.problem` when present and `result.stop`. Silence is never a refusal. |
+| 2 | Invalid arguments, missing local executable or model setting, output error or incomplete packet. Inspect the folder before trying again. |
+| 3 | A stopped session, missing answer, exhausted call budget or capture gap. This includes failed live checks such as a version mismatch. Check `adapter.outcome`, `adapter.problem` when present and `result.stop`. Silence is never a refusal. |
 | 130 | Operator interruption. Inspect the packet for completed actions. |
+
+Some checks happen inside a live session. If a version or sign-in check fails before the adapter sends the task, you can get exit 3 with `adapter.submitted` set to `false` and a saved packet with zero calls. The client may already have contacted its provider for setup. Fix the reported problem and choose a new directory. An offline replay can confirm a hold and exit 1 even when the original live command exited 3.
 
 The recorded answer is the UTF-8 encoding of the native terminal text field, with whitespace, fences and prose intact. Text comes from AGY `result.response`, Claude `result.result`, the Codex non-commentary agent message or Hermes `final_response`. Clients may already have transformed provider text. Native error messages are never used as answers. A client with no usable final leaves an empty answer when the lab can seal a run. If a local action failed mid-flight, preserve `incomplete.json` and investigate. A committed write can outlive a failed client.
 

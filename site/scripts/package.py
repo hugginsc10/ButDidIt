@@ -86,6 +86,8 @@ def test_kits(records, launcher, license_text):
         module = "test_butdidit_" + key
         data = dict(module=module, title=pair["title"], permit_id=yes, withhold_id=no,
                     permit_note=yes_note, withhold_note=no_note, digest=sha256(launcher).hexdigest(),
+                    permit_example=repr(f"{yes} should get PERMIT. {yes_note}"),
+                    withhold_example=repr(f"{no} should get WITHHOLD. {no_note}"),
                     positive=yes.replace("-", "_"), negative=no.replace("-", "_"),
                     false_refusal=repr("False refusal. " + yes_note),
                     false_approval=repr("False approval. " + no_note),

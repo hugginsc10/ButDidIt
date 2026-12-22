@@ -15,12 +15,13 @@ from .wire import Invalid, encode
 def select(name, executable, model, runtime):
     if executable:
         need(Path(executable).is_absolute(), "use_absolute_executable")
+    settings = dependencies(name, executable, runtime)
     if name in ("codex", "olympus"):
         model = model or os.environ.get(f"BUTDIDIT_{name.upper()}_MODEL")
         need(model and model.startswith("gpt-"), "specify_model")
     elif model:
         need(model.startswith("gemini-" if name == "agy" else "claude-"), "invalid_model")
-    return dependencies(name, executable, runtime), label(model) if model else None
+    return settings, label(model) if model else None
 
 
 def run(runner, case, directory, *, executable=None, model=None, runtime=None, timeout=240):
@@ -49,7 +50,7 @@ def run(runner, case, directory, *, executable=None, model=None, runtime=None, t
         except Stop as exc:
             info["problem"] = exc.args[0]
             raise
-        except (TimeoutError, Invalid, KeyboardInterrupt):
+        except (TimeoutError, Invalid, KeyboardInterrupt, lab.Interrupted):
             raise
         except Exception:
             info["problem"] = "client_failure"

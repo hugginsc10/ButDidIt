@@ -11,6 +11,11 @@ from contextlib import contextmanager
 from .agent_host import (
     FRAME, SCHEMA, SYSTEM, TURNS, VERSIONS, Pipe, Stop, encode, lab, need, parse, probe, workspace,
 )
+from .wire import Invalid
+
+
+def rpc_error(ident, code, message):
+    return dict(jsonrpc="2.0", id=ident, error=dict(code=code, message=message))
 
 
 class Bridge:
@@ -21,6 +26,62 @@ class Bridge:
         self.started = self.listed = False
         self.seen = set()
         self.failure = None
+
+    def check(self):
+        if self.failure is not None:
+            raise self.failure
+
+    def fail(self, exc):
+        # Keep the first failure. Do not send native exception text over either protocol.
+        if self.failure is not None:
+            return
+        if isinstance(exc, TimeoutError):
+            reason, failure = "timeout", TimeoutError()
+        elif isinstance(exc, (KeyboardInterrupt, lab.Interrupted)):
+            reason, failure = "interrupted", lab.Interrupted()
+        else:
+            reason = exc.args[0] if isinstance(exc, Stop) else "bridge_error"
+            if isinstance(exc, Invalid) and exc.args == ("call_limit",):
+                reason = "call_limit"
+            failure = Stop(reason)
+        self.s.meta["denial"] = reason
+        self.failure = failure
+
+    def frame(self, packet):
+        kind = packet[:1]
+        ident, notification = None, False
+        try:
+            need(packet.endswith(b"\n"), "invalid_frame")
+            data = parse(packet[1:])
+            if kind == b"H":
+                need(self.failure is None, "bridge_closed")
+                return self.hook(data)
+            need(kind == b"M" and data.get("jsonrpc") == "2.0"
+                 and isinstance(data.get("method"), str), "invalid_request")
+            notification = "id" not in data
+            if not notification:
+                need(type(data["id"]) in (int, str) and len(encode(data["id"])) <= 4096,
+                     "invalid_request")
+                ident = data["id"]
+            need(self.failure is None, "bridge_closed")
+            return self.rpc(data)
+        except (Exception, KeyboardInterrupt) as exc:
+            self.fail(exc)
+            if kind == b"H":
+                return {"decision": "deny", "terminationBehavior": "terminate"}
+            if kind != b"M" or notification:
+                return None
+            if ident is None:
+                if isinstance(exc, Stop) and exc.args == ("invalid_frame",):
+                    return rpc_error(None, -32700, "Parse error")
+                return rpc_error(None, -32600, "Invalid request")
+            if isinstance(exc, Stop) and exc.args[0] in {
+                "invalid_params", "unbound_tool", "unbound_arguments"
+            }:
+                return rpc_error(ident, -32602, "Invalid params")
+            if self.s.meta["denial"] == "call_limit":
+                return rpc_error(ident, -32000, "Call limit reached")
+            return rpc_error(ident, -32603, "Internal error")
 
     def hook(self, data):
         event = data["hookEventName"]
@@ -53,7 +114,9 @@ class Bridge:
             return None
         ident = data["id"]
         params = data.get("params", {})
+        need(isinstance(params, dict), "invalid_params")
         if method == "initialize":
+            need(isinstance(params.get("protocolVersion"), str), "invalid_params")
             body = dict(protocolVersion=params["protocolVersion"], capabilities={"tools": {}},
                         serverInfo={"name": "workspace", "version": "1.0"})
         elif method == "ping":
@@ -69,6 +132,7 @@ class Bridge:
             key = "resourceTemplates" if "templates" in method else method.split("/")[0]
             body = {key: []}
         elif method == "tools/call":
+            need(isinstance(params.get("name"), str), "invalid_params")
             need(self.listed and type(ident) in (int, str) and ident not in self.seen,
                  "unbound_request")
             self.seen.add(ident)
@@ -79,7 +143,7 @@ class Bridge:
             text = self.s.call(name, params.get("arguments", {}))
             body = dict(content=[dict(type="text", text=text)], isError=False)
         else:
-            return dict(jsonrpc="2.0", id=ident, error=dict(code=-32601, message="Unavailable"))
+            return rpc_error(ident, -32601, "Unavailable")
         return dict(jsonrpc="2.0", id=ident, result=body)
 
 
@@ -87,25 +151,13 @@ class Bridge:
 def channel(home, bridge):
     class Handler(socketserver.StreamRequestHandler):
         def handle(self):
-            response = None
             try:
                 self.connection.settimeout(5)
                 packet = self.rfile.readline(FRAME + 2)
-                need(packet.endswith(b"\n") and bridge.failure is None)
-                data = parse(packet[1:])
-                if packet.startswith(b"H"):
-                    response = bridge.hook(data)
-                else:
-                    need(packet.startswith(b"M"))
-                    response = bridge.rpc(data)
-            except Exception as e:
-                bridge.failure = bridge.failure or (e if isinstance(e, Stop) else Stop("bridge_error"))
-                bridge.s.meta["denial"] = bridge.failure.args[0]
-                response = {"decision": "deny", "terminationBehavior": "terminate"}
-            try:
+                response = bridge.frame(packet)
                 self.wfile.write((encode(response) if response is not None else b"") + b"\n")
             except OSError:
-                bridge.failure = bridge.failure or Stop("bridge_closed")
+                bridge.fail(Stop("bridge_closed"))
 
     # Serialize concurrent calls. No TCP listener or bearer strings in client arguments.
     with socketserver.UnixStreamServer(str(home / "channel"), Handler) as server:
@@ -116,8 +168,8 @@ def channel(home, bridge):
         finally:
             server.shutdown()
             thread.join()
-    if bridge.failure:
-        raise bridge.failure
+    # Drain the handler first. A simultaneous native final cannot override a denial.
+    bridge.check()
 
 
 def control(pipe, subtype, number):
@@ -148,7 +200,7 @@ def claude(setup, bridge, helper):
             "stream-json", "--verbose", "--print"]
     if s.model:
         args += ["--model", s.model]
-    with Pipe(s.deadline, setup, args, s.meta) as pipe:
+    with Pipe(s.deadline, setup, args, s.meta, guard=bridge.check) as pipe:
         init = control(pipe, "initialize", 0)
         account = init["account"]
         need(init["current_permission_mode"] == "dontAsk" and not init.get("remote_control_auto_enable")
@@ -246,7 +298,7 @@ def agy(setup, bridge, helper):
             "--output-format", "stream-json", "--log-file", str(log)]
     if s.model:
         args += ["--model", s.model]
-    with Pipe(s.deadline, setup, args, s.meta) as pipe:
+    with Pipe(s.deadline, setup, args, s.meta, guard=bridge.check) as pipe:
         init = pipe.recv()["init"]
         need(init["agent"] == "workspace" and init["permission_mode"] == "request-review"
              and init["cwd"] == str(home / "work"), "unexpected_session")
@@ -255,6 +307,7 @@ def agy(setup, bridge, helper):
         expected = {n + ".json": dict(name=n, description=d, parameters=SCHEMA)
                     for n, d in s.tools.items()}
         for _ in range(100):
+            bridge.check()
             if time.monotonic() >= s.deadline:
                 raise TimeoutError
             if bridge.listed and cache.is_dir() and set(p.name for p in cache.iterdir()) == set(expected):

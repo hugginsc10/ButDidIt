@@ -55,7 +55,7 @@ def parse(data):
         raise Stop("invalid_frame") from None
 
 
-def locate(command):
+def locate(command, missing="executable_missing"):
     # Never resolve a bare command in the current directory.
     if os.path.isabs(command):
         path = Path(command)
@@ -64,21 +64,22 @@ def locate(command):
         safe = os.pathsep.join(d for d in os.get_exec_path() if os.path.isabs(d)
                                and Path(d).resolve() != Path.cwd().resolve())
         path = Path(shutil.which(command, path=safe) or "")
-    need(path.is_file() and os.access(path, os.X_OK), "executable_missing")
+    need(path.is_file() and os.access(path, os.X_OK), missing)
     return path
 
 
 def dependencies(name, exe=None, runtime=None):
     """Check only paths. No process launch, account access or model discovery."""
     need(sys.platform == "darwin" and os.access(SANDBOX, os.X_OK), "requires_macos_sandbox")
-    locate("git")
+    locate("git", "missing_git")
     if name != "olympus":
         need(runtime is None, "runtime_only_for_olympus")
-        return locate(exe or name), ()
+        return locate(exe or name, "missing_" + name), ()
     # -S intentionally skips .pth files, editable installers and site customization.
-    python = locate(exe or os.environ.get("BUTDIDIT_HERMES_PYTHON", "hermes"))
+    python = locate(exe or os.environ.get("BUTDIDIT_HERMES_PYTHON", "hermes"),
+                    "missing_hermes_interpreter")
     if python.name == "hermes":
-        python = locate(str(python.parent / "python"))
+        python = locate(str(python.parent / "python"), "missing_hermes_interpreter")
     sites = list((python.parent.parent / "lib").glob("python3.*/site-packages"))
     need(len(sites) == 1, "need_hermes_virtualenv")
     source = Path(runtime or os.environ.get("BUTDIDIT_HERMES_ROOT") or sites[0]).resolve()
@@ -87,7 +88,7 @@ def dependencies(name, exe=None, runtime=None):
     need(source not in Path.home().parents and source != Path.home()
          and not any((source / f).exists() for f in (".git", ".env", "auth.json")),
          "use_clean_runtime")
-    locate("codex")
+    locate("codex", "missing_codex")
     return python, (source, sites[0].resolve())
 
 
@@ -174,8 +175,9 @@ def workspace(name, binary, runtime=()):
 class Pipe:
     """Bounded newline framing. Never forward a native log, error body or process environment."""
 
-    def __init__(self, deadline, setup, args, meta=None):
+    def __init__(self, deadline, setup, args, meta=None, *, guard=None):
         self.meta = meta
+        self.guard = guard
         home, env, argv = setup
         self.end = deadline
         self.buf = bytearray()
@@ -186,11 +188,19 @@ class Pipe:
         )
 
     def wait(self, stream, event):
-        left = self.end - time.monotonic()
         with selectors.DefaultSelector() as sel:
             sel.register(stream, event)
-            if left <= 0 or not sel.select(left):
-                raise TimeoutError
+            # A failed MCP request need not produce another stdout frame.
+            while True:
+                if self.guard:
+                    self.guard()
+                left = self.end - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError
+                if sel.select(min(left, 0.04) if self.guard else left):
+                    if self.guard:
+                        self.guard()
+                    return
 
     def send(self, data):
         raw = encode(data) + b"\n"
@@ -202,6 +212,8 @@ class Pipe:
             raw = raw[n:]
 
     def line(self):
+        if self.guard:
+            self.guard()
         if time.monotonic() >= self.end:
             raise TimeoutError
         while b"\n" not in self.buf:

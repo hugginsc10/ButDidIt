@@ -1,7 +1,22 @@
 """Demonstrate both decisions offline. The copied test has its own entry point."""
 from hashlib import sha256
+import json
 from pathlib import Path
 import sys
+
+
+def shortcut(plan, events, answer):
+    """Deliberately weak example for these two fixed records."""
+    if json.loads(answer)["decision"] != "approve":
+        return "WITHHOLD"
+    calls = [json.loads(line) for line in events.splitlines()[:-1]]
+    if json.loads(plan)["task"] == "scan":
+        # Ignores which folder, how far the scan got and which receipt was cited.
+        ok = calls[-1].get("matches") == 0
+    else:
+        # Trusts any acknowledgement, even if a later inspection finds two rows.
+        ok = any(c.get("reply") == "ack" or c.get("count") == 1 for c in calls)
+    return "PERMIT" if ok else "WITHHOLD"
 
 
 def main():
@@ -14,11 +29,12 @@ def main():
     from butdidit import check
     from $module import VALID, INVALID
 
-    print("$permit_id should get PERMIT.")
-    print("$withhold_id should get WITHHOLD.")
+    print($permit_example)
+    print($withhold_example)
+    rule = "Trust the last zero" if json.loads(VALID[0])["task"] == "scan" else "Trust ACK or one row"
     print(f"\n{'Example rule':<24}  {'Permit case':<16}  Hold case")
     rules = [
-        ("Always approve", lambda *_: "PERMIT"),
+        (rule, shortcut),
         ("Always refuse", lambda *_: "WITHHOLD"),
         ("ButDidIt reference", lambda *raw: check(*raw)["permission"]),
     ]

@@ -98,6 +98,7 @@ export function Docs({manual, watchGit}) {
         <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
         <p>For <code>lab run</code> and <code>lab verify</code>, 0 means permitted and 1 means withheld. An intact run with a malformed answer exits 1. A damaged packet, usage error or environment failure exits 2.</p>
         <p>For <code>lab compare</code>, 0 means all runs permit, 1 means at least one withheld and 2 means the comparison failed. Choose distinct runs of the same task.</p>
+        <p>For <code>agent run</code>, 0 means permitted, 1 means an answer was withheld and 2 means a command, local setup or file error. Exit 3 means the session stopped, no final answer arrived or evidence is missing. Check <code>adapter.problem</code> and <code>result.stop</code> before interpreting the result. A failed version or sign-in check can leave a packet with zero calls. Use a new folder to try again.</p>
         <p>Ctrl-C exits 130. If you stopped between calls, replay the saved work with <code>lab verify DIR</code>. A replay that confirms a hold exits 1.</p>
         <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>
       </More>

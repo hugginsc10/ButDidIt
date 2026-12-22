@@ -75,7 +75,7 @@ function Client({id, choose, except, children}) {
     </label>
     <p className="client-hint" id={hint} role="status">
       Requires {id === "olympus" ? "Hermes" : runners.find(([key]) => key === id)[1]} {toolkit.clients[id]}.
-      {id === "olympus" && <> Use a clean Hermes environment with Codex {toolkit.clients.codex} sign-in.</>}
+      {id === "olympus" && <> Use a clean Hermes environment with Codex {toolkit.clients.codex} sign-in. If <code>hermes</code> isn’t on PATH, set <code>BUTDIDIT_HERMES_PYTHON</code> to the full path of that environment’s Python.</>}
       {id === "claude" && " Use a Claude Pro or Max sign-in in Keychain."}
       {id === "agy" && " Use the native Keychain sign-in."}
       {id === "codex" && " Use a personal ChatGPT Plus or Pro file login."}

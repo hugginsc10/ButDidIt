@@ -30,7 +30,7 @@ The comparison runs in your tab. Reloading clears the pasted comparisons. Agent 
 
 On the completed scorecard choose **Keep this test**. Your first missed case comes up first. If you got all ten right, pick any case. Each test pairs a valid approval with a similar claim that should be withheld. This catches a rule that simply says no to everything.
 
-1. **Try the example.** Download the test kit, extract it and run `python3 try_it.py` in the extracted directory with Python 3.10+ and SQLite. The bundled reference checker and two weak rules run offline.
+1. **Try the example.** Download the test kit, extract it and run `python3 try_it.py` in the extracted directory with Python 3.10+ and SQLite. See how trusting zero matches or a write acknowledgement lets a bad claim through. The included reference checker runs offline.
 2. **Keep one file.** Copy the `test_butdidit_*.py` file into your project, or use **Copy Python test**. Replace the body of `your_gate` with your decision function. It gets the original [plan, events and answer](FORMAT.md) as three byte strings. Return `"PERMIT"` or `"WITHHOLD"`.
 3. **Run your tests.** Use the unittest command on the scorecard from your test directory, or use pytest. Both tests should pass. The file deliberately raises a setup error until your policy is connected.
 

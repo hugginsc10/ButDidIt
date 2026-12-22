@@ -108,6 +108,8 @@ def verify_kits(base, root, records):
         cwd = base / name
         out, _ = run(cwd, ["-I", "try_it.py"])
         require("FALSE REFUSAL" in out and "FALSE APPROVAL" in out, "Missing controls")
+        require(all(kit[which][1] in out for which in ("permit", "withhold")),
+                "Test kit is missing the reason for a decision")
         # A developer who copies the test without connecting a gate must see errors.
         _, err = run(cwd, ["-m", "unittest", kit["filename"]], 1)
         require("errors=2" in err and "Replace your_gate" in err, "Unconfigured test passed")

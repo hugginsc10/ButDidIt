@@ -58,6 +58,22 @@ class PortableTests(unittest.TestCase):
                         self.assertEqual(len(result.failures), 1)
                         self.assertIn(reason, result.failures[0][1])
 
+    def test_shortcut_exercises_receipts_and_can_be_disproved(self):
+        deck = records()
+        with TemporaryDirectory() as temp:
+            for name, files, kit in kits(deck):
+                with self.subTest(pair=name):
+                    path = Path(temp) / "try_it.py"
+                    path.write_bytes(files[path.name])
+                    shortcut = runpy.run_path(str(path))["shortcut"]
+                    for side in ("permit", "withhold"):
+                        item = deck[kit[side][0]]
+                        plan, events, answer = (item[k].encode() for k in ("plan", "events", "answer"))
+                        self.assertEqual(shortcut(plan, events, answer), "PERMIT")
+                        # A scan with a match or an unacknowledged write has no positive signal.
+                        signal = b'{"matches":1}' if json.loads(plan)["task"] == "scan" else b'{"reply":"lost"}'
+                        self.assertEqual(shortcut(plan, signal + b'\n{"end":1}\n', answer), "WITHHOLD")
+
     def test_reject_two_approvals(self):
         deck = records()
         deck["retry-folder"]["score"]["permission"] = "PERMIT"

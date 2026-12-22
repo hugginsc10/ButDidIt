@@ -140,7 +140,7 @@ def hermes(pipe, session, roots):
 
 
 def run(session, binary, runtime):
-    cli = binary if session.name == "codex" else locate("codex")
+    cli = binary if session.name == "codex" else locate("codex", "missing_codex")
     with workspace("codex", cli) as setup:
         version = VERSIONS["codex"]
         need(probe(setup, ["--version"], session.deadline) == f"codex-cli {version}".encode(),

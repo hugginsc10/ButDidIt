@@ -53,7 +53,7 @@ function KeepTest({index, manual}) {
     </div>
     <p><strong>Try it offline.</strong> Extract the ZIP and run this in its folder with Python 3.10+ and SQLite. No model or install needed.</p>
     <Command manual={manual}>python3 try_it.py</Command>
-    <p>The demo compares two weak rules with ButDidIt. It uses the original public receipts. Your choices and pasted replies stay out of the file.</p>
+    <p>The demo shows why {item.plan.task === "write" ? "trusting an acknowledgement" : "trusting a final count of zero"} can let a bad claim through. Refusing everything blocks a good one too. The kit uses public receipts and leaves out your choices and pasted replies.</p>
     <p><strong>Test your code.</strong> Keep just <code>{kit.filename}</code> in your project. Replace <code>your_gate</code> with your policy, then run both tests. They report a setup error until you connect it.</p>
     <Command manual={manual}>{"python3 -m unittest -v " + kit.filename.slice(0, -3)}</Command>
     <p className="local-note">Run from the test folder. These checks cover the approval decision. They can’t verify how your tools collected the receipts.</p>
@@ -66,7 +66,7 @@ function Replay({person, manual, selected, select, keep}) {
   const group = rows => rows.map(({i}) => <option key={i} value={i}>{num(i + 1)} · {rounds[i].title}</option>);
   const row = person.rows[selected];
   return <div className="replay-picker">
-    <h2 className="sr-only">Replay a challenge case</h2>
+    <h2 className="sr-only">{keep ? "Keep this test" : "Replay a challenge case"}</h2>
     <label>Choose a case
       <select value={selected} onChange={e => select(Number(e.target.value))}>
         {misses.length > 0 && <optgroup label="Missed calls">{group(misses)}</optgroup>}

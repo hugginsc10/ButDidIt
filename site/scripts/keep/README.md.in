@@ -13,7 +13,9 @@ Extract the entire ZIP. In the extracted folder, use Python 3.10 or later with i
 python3 try_it.py
 ```
 
-The demo runs offline and needs no installation, model or credentials. It returns 0 when the two deliberately weak rules make opposite mistakes and the included ButDidIt checker passes both tests. Your policy has not run yet.
+The demo runs offline and needs no installation, model or credentials. First it tries a shortcut. For a search, the shortcut trusts a final count of zero. For a write, it trusts any acknowledgement or a count of one. That rule lets the bad claim through. Refusing everything blocks the good claim too.
+
+The demo returns 0 when those rules make opposite mistakes and the included ButDidIt checker passes both tests. Your policy has not run yet.
 
 ## Keep the test
 

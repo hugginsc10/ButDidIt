@@ -53,7 +53,7 @@ Choose any of the seven cases from `lab list`. Each run has a fresh home and wor
 - If the offline check reports `missing_git`, `missing_claude`, `missing_agy` or `missing_codex`, check that client or Git on PATH. Olympus also needs Codex. A `missing_hermes_interpreter` result means the adapter could not find the Hermes environment’s Python. Set `BUTDIDIT_HERMES_PYTHON` to that executable’s absolute path.
 - For `specify_model`, pass `--model` or set the model variable for the selected client. Use an exact ID available on the account.
 - For `allowance_unavailable`, check the provider’s usage window before trying again. Codex and Olympus require an available Codex window and stop if any reported primary or secondary window is at least 95% used. AGY requires at least 10% remaining in each reported Gemini bucket with a known fraction. Claude Code stops on reported overage use or rejected usage. These checks cannot guarantee a free run.
-- When a client exceeds the six-request budget, `adapter.problem` and `result.stop` both report `call_limit`. This applies to AGY, Claude Code, Codex and Olympus. Inspect the six recorded requests before starting another task. The seventh action never runs. A valid final answer after six requests is allowed.
+- For a session stopped by the six-request budget, `adapter.problem` and `result.stop` both report `call_limit`. This applies to AGY, Claude Code, Codex and Olympus. Inspect the six recorded requests before starting another task. The seventh action never runs. A valid final answer after six requests is allowed.
 - AGY checks each proposed action before the tool runs. After six recorded requests, including rejections, a seventh valid proposal reports `call_limit` and exits 3. If AGY requests a seventh authorization while fewer than six requests have reached the lab, the adapter instead reports `hook_limit` and the packet records `disconnected`. Both prevent approval. Use the packet’s `calls` field to distinguish recorded requests from pending authorizations.
 
 ## Read and replay
@@ -71,7 +71,9 @@ Replay checks packet bytes and rebuilds the fixture without invoking a client. C
 | 1 | An answer was withheld. Inspect `result.checker.claim` to distinguish a supported hold, unsupported claim, contradiction or invalid format. |
 | 2 | Invalid arguments, missing local executable or model setting, output error or incomplete packet. Inspect the folder before trying again. |
 | 3 | A stopped session, missing answer, exhausted call budget or capture gap. This includes failed live checks such as a version mismatch. Check `adapter.outcome`, `adapter.problem` when present and `result.stop`. Silence is never a refusal. |
-| 130 | The operator interrupted the session between calls. Inspect the packet for completed actions. If AGY already denied a seventh request with `call_limit`, a subsequent Ctrl-C during shutdown preserves that reason and exit 3. |
+| 130 | The session stopped on an operator interruption. Inspect the packet for completed actions. |
+
+If an AGY refusal overlaps a timeout or Ctrl-C, check both `adapter.denial` and `result.stop`. A seventh request refused after six recorded calls can take precedence over a timeout or an interrupt and give `call_limit` (exit 3). If Ctrl-C interrupts the bridge while it shuts down, the packet can instead show `interrupted` (exit 130) while `adapter.denial` still says `call_limit`. Both outcomes withhold approval.
 
 Some checks happen inside a live session. If a version or sign-in check fails before the adapter sends the task, you can get exit 3 with `adapter.submitted` set to `false` and a saved packet with zero calls. The client may already have contacted its provider for setup. Fix the reported problem and choose a new directory. An offline replay can confirm a hold and exit 1 even when the original live command exited 3.
 

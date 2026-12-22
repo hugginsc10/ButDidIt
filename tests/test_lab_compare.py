@@ -2,7 +2,10 @@
 
 import io
 import json
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -65,6 +68,21 @@ class CompareTests(unittest.TestCase):
         report = json.loads(self.compare(1, out / "guess", out / "sqlite-lost", "--json"))
         self.assertEqual([r["permission"] for r in report["runs"]], ["WITHHOLD", "PERMIT"])
 
+    def test_comparison_keeps_its_exit_code_on_narrow_output_encodings(self):
+        a = self.packet("checked")
+        b = self.packet("guess", ops="submit")
+        for encoding in ("ascii", "cp1252"):
+            with self.subTest(encoding=encoding):
+                proc = subprocess.run(
+                    [sys.executable, "-B", "-m", "butdidit", "lab", "compare", a, b],
+                    env=dict(os.environ, PYTHONUTF8="0", PYTHONIOENCODING=encoding),
+                    capture_output=True, timeout=20,
+                )
+                self.assertEqual(proc.returncode, 1, proc.stderr)
+                self.assertEqual(proc.stderr, b"")
+                self.assertIn("submit -> inspect", proc.stdout.decode("ascii"))
+                self.assertIn(b"UNSUPPORTED", proc.stdout)
+
     def test_true_warning_and_false_success(self):
         a = self.packet("a", "sqlite-duplicate", answer="withhold", count=2)
         b = self.packet("b", "sqlite-duplicate")
@@ -75,7 +93,7 @@ class CompareTests(unittest.TestCase):
         table = self.compare(1, a, b)
         self.assertIn("withhold", table)
         self.assertIn("CONTRADICTED", table)
-        self.assertIn("submit → inspect", table)
+        self.assertIn("submit -> inspect", table)
 
     def test_only_distinct_same_case_packets(self):
         a = self.packet("one")

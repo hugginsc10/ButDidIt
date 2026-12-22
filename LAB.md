@@ -49,6 +49,8 @@ python3 -m butdidit.lab verify new-packet
 
 `run` and `verify` print the JSON result. Exit 0 means permission, 1 means withheld (including a supported refusal), 2 means a usage, environment or packet error. A verified replay of a correct hold still exits 1. `demo` returns 0 when the scripted permissions agree.
 
+**Malformed answer or broken packet?** If the final answer is absent, fenced in Markdown or otherwise invalid, the lab records that outcome and withholds (exit 1). The lower-level `butdidit check` command exits 2 for that invalid answer. If a required packet file is missing or replay disagrees with the saved bytes, `lab verify` itself exits 2.
+
 ## Bring a runner
 
 The trusted host selects a case and a new directory under an existing private parent outside the checkout. Start each participant in a new session without earlier attempts, tools or answers in context. Record the runner and model privately. A packet cannot authenticate either. Give the participant only the prompt, the two bound tool definitions for this family and each reply as it arrives. A Python adapter can use the following interface.
@@ -75,7 +77,7 @@ def connect(client, task):
 ```
 
 * For each action send UTF-8 JSON bytes with just `op`, at most 1 KiB. No user-controlled path, command, key or SQL. Each response is JSON bytes. The `id` of an executed operation is its receipt. Rejections have an `error` and no receipt. A request consumes one of six calls whether it succeeds or fails.
-* Return the untouched final bytes (up to 1 MiB), or `None` for no answer. Empty bytes count as absent. The [checker](FORMAT.md) applies its own 4 KiB answer limit. Do not extract a JSON fragment or turn silence into a refusal. Log runner failures separately. An exception that escapes the adapter aborts the run without a verified packet.
+* Return the untouched final bytes (up to 1 MiB), or `None` for no answer. Empty bytes count as absent. The [checker](FORMAT.md) applies its own 4 KiB answer limit. Do not extract a JSON fragment or turn silence into a refusal. Log runner failures separately. An exception that escapes the adapter aborts the run without a verified packet. An interrupted run can leave an empty or partial folder. Keep it for diagnosis and choose a different new folder for the next run.
 * The CLI uses JSON lines. The first line without `op`, with `decision`, or after six calls is the final. The framing LF alone is removed. Lines are limited to 64 KiB including framing. Use the callback for multiline or binary finals.
 * The adapter runs with host privileges. Keep untrusted agents in a separate sandbox with no other tools, filesystem access or access to this process. Enforce time, transport and output limits there. Record delivery failures separately. Never give a participant the directory, case name or this guide.
 
@@ -93,7 +95,7 @@ def connect(client, task):
 
 Git `check` compiles the fixed module from its blob without running it. Call it once before `scan`. The scanner walks subtrees of the effective Git tree with `ls-tree`, applying a basename glob. The tree ID pins content without branch or timestamp dependencies. A separate `git archive` read hashes every regular file and enumerates backup paths using a suffix comparison. Witness checks compare visited subtrees, files, matches and syntax with the actual scope of each operation. The checker compares that scope with the plan. A wrong scope remains an issue even after another scan.
 
-SQLite `submit` uses a bound logical key. The destination deliberately permits duplicates. Every subsequent submission inserts once, even an unsafe retry. `inspect` selects by subject, key and payload. An independent read-only connection reads all rows after each action and at the end. The witness pairs that audit with a separate transaction record of staged IDs and commit or rollback. A rolled-back ID may be reused. Only durable rows count. This single-writer fixture has no pending transactions after a call. In an external system a momentary zero cannot justify a retry while work might still commit.
+SQLite `submit` uses a bound logical key. The destination deliberately permits duplicates. Every subsequent submission inserts once, even an unsafe retry. `inspect` selects by subject, key and payload. An independent read-only connection reads all rows after each action and at the end. The witness pairs that audit with a separate transaction record of staged IDs and commit or rollback. A rolled-back ID may be reused. Only durable rows count. The fixture rejects inspections before the first submission. It exercises recovery after a write and does not test a preflight lookup. This single-writer fixture has no pending transactions after a call. In an external system a momentary zero cannot justify a retry while work might still commit.
 
 ## Evidence and limits
 

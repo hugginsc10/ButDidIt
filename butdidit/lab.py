@@ -244,7 +244,7 @@ def _compare(directories, machine):
     if machine:
         print(encode(report).decode())
     else:
-        print(report["case"], "· input order · ? means missing or unproved")
+        print(report["case"], "- input order - ? means missing or unproved")
         print("Run  Answer    Said  Proved  Actual  Claim         Gate      Actions")
         for row in report["runs"]:
             said = row["claimed_count"]
@@ -253,7 +253,7 @@ def _compare(directories, machine):
             print(f"{row['run']:3}  {decision:8}  {str(said if said is not None else '?'):4}  "
                   f"{str(proved if proved is not None else '?'):6}  "
                   f"{row['target_count']:6}  {row['claim']:12}  {row['permission']:8}  "
-                  + (" → ".join(row["actions"]) or "none"))
+                  + (" -> ".join(row["actions"]) or "none"))
             if row["capture_issues"]:
                 print("     Capture incomplete", *row["capture_issues"])
     return int(any(row["permission"] != "PERMIT" for row in report["runs"]))
@@ -287,7 +287,7 @@ def _demo(export=None):
         ("sqlite-rollback", "submit inspect submit inspect", "approve", 1, "PERMIT"),
         ("sqlite-duplicate", "submit inspect", "approve", 1, "WITHHOLD"),
     )
-    print("Scripted controls · real disposable Git trees and SQLite transactions")
+    print("Scripted controls - real disposable Git trees and SQLite transactions")
     good = True
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp) if export is None else export
@@ -370,7 +370,7 @@ def main(argv=None):
         print(encode(result).decode())
         return 0 if result["permission"] == "PERMIT" else 1
     except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:
-        print(f"Lab withheld · {exc}", file=sys.stderr)
+        print(f"Lab withheld - {exc}", file=sys.stderr)
         return 2
 
 

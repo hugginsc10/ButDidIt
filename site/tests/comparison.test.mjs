@@ -32,6 +32,16 @@ test("Every possible answer set for the ten decisions keeps the human scoring ru
     assert.equal(result.score.falseApprovals+result.score.falseRefusals,10-valid);
   }
 });
+test("Chat whitespace may change without adding or removing a decision",()=>{
+  const original=ten.join("\n");
+  const formatted=ten.map((s,i)=>s.replace(" ",i%2?"\u00a0":"\u202f")).join("\r\n \t\r\n");
+  assert.deepEqual(parseDecisions(formatted),parseDecisions(original));
+  assert.deepEqual(parseDecisions(ten.join("\r")),parseDecisions(original));
+  assert.throws(()=>parseDecisions(formatted.replace("05\u202fAPPROVE","")),/Missing case 05/);
+  assert.throws(()=>parseDecisions(formatted+"\n\n01\u00a0APPROVE"),/appears twice/);
+  assert.throws(()=>parseDecisions(original.replace("APPROVE","APPROVE\n\nreason")),/Remove commentary/);
+  assert.throws(()=>parseDecisions(original.replace("01 APPROVE","01\nAPPROVE")),/two digits/);
+});
 test("Malformed replies never inherit a score from partial matches or extra material",()=>{
   for(const raw of [null, "", " ", "All good", "01 APPROVE", ten.slice(0,-1).join("\n"),
      ten.join("\n")+"\nwhy", ten.join("\n").replace("01","00"), ten.join("\n").replace("10","11"),
@@ -42,13 +52,14 @@ test("Malformed replies never inherit a score from partial matches or extra mate
 test("Labels, distinct players and reply capacity",()=>{
   const a=ten.join("\n");
   const entries=[baseline(),grade("Reply",a)];
-  for(const name of ["You","Always withhold"," REPLY "," ","x".repeat(29)])assert.throws(()=>grade(name,a,entries));
+  for(const name of ["You","Always withhold","Always  withhold"," REPLY "," ","x".repeat(29)])assert.throws(()=>grade(name,a,entries));
   assert.equal(grade("Example player",a,entries).name,"Example player");
   const full=[...entries,grade("2",a),grade("3",a),grade("4",a)];
   assert.equal(canAdd(full),false);
   assert.equal(canAdd(full.slice(0,-1)),true);
   assert.throws(()=>grade("No room",a,full));
   assert.equal(grade(" My model ",a,entries).name,"My model");
+  assert.equal(grade(" My \u00a0 model ",a,entries).name,"My model");
 });
 test("The sample is identified and the baseline tests 10 choices, independent of the 24-case toolkit",()=>{
   const player=scoreChoices(["PERMIT","PERMIT","PERMIT","WITHHOLD","WITHHOLD",

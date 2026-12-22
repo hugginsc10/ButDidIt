@@ -54,33 +54,50 @@ function Call({name, row}) {
 }
 
 function Differences({entry, person, manual}) {
-  const [all, setAll] = useState(false);
   const rows = entry.score.rows.map((row, i) => ({row, mine: person.rows[i], i}));
   const differences = rows.filter(x => x.row.choice !== x.mine.choice);
   const both = rows.filter(x => !x.row.correct && !x.mine.correct);
-  const shown = all ? rows : rows.filter(x => x.row.choice !== x.mine.choice || !x.row.correct);
   return <div className="analysis-panel">
-    <p className="impact" role="status">{plural(differences.length, "disagreement")} · {both.length} missed by both</p>
+    <p className="impact" role="status" aria-atomic="true">
+      <span className="sr-only">Comparing with {entry.name}. </span>
+      {plural(differences.length, "disagreement")} · {both.length} missed by both
+    </p>
+    <DecisionList key={entry.name} name={entry.name} rows={rows} manual={manual}/>
+  </div>;
+}
+
+function DecisionList({name, rows, manual}) {
+  const [all, setAll] = useState(false);
+  const notable = rows.filter(x => x.row.choice !== x.mine.choice || !x.row.correct);
+  const shown = all ? rows : notable;
+  return <>
     <p>{shown.length ? "Open a case to see the evidence and replay it locally." : "You both got all ten right. Review any case to see why."}</p>
     <div className="difference">
       {shown.map(({row, mine, i}) => <details key={i}>
         <summary>
           <span className="mini">{num(i + 1)}</span>
           <span><b>{rounds[i].title}</b>
-            <span className="calls"><Call name="You" row={mine}/><Call name={entry.name} row={row}/></span>
+            <span className="calls"><Call name="You" row={mine}/><Call name={name} row={row}/></span>
           </span>
           <IconArrowRight aria-hidden size={17}/>
         </summary>
         <Reproduce index={i} manual={manual}/>
       </details>)}
     </div>
-    {differences.length + both.length < rows.length && <button type="button" className="text-link" onClick={() => setAll(!all)}>
+    {notable.length < rows.length && <button type="button" className="text-link" onClick={() => setAll(!all)}>
       {all ? "Show only differences and misses" : "Review all ten decisions"}
     </button>}
-  </div>;
+  </>;
 }
 
-function Standings({entries, person, entry, choose, remove, start, editing}) {
+function SamplePolicy({entries, add}) {
+  if (entries.some(r => r.sample)) return null;
+  return <button type="button" className="sample-policy" onClick={() => add(baseline())}>
+    Try a sample policy <IconArrowRight size={16} aria-hidden/>
+  </button>;
+}
+
+function Standings({entries, person, entry, choose, remove, start, editing, add, addButton}) {
   return <>
     <h2>Same cases. <em>Different calls?</em></h2>
     <p>Select a result to compare it with your decisions.</p>
@@ -97,8 +114,9 @@ function Standings({entries, person, entry, choose, remove, start, editing}) {
         </tr>)}</tbody>
     </table>
     <div className="compare-tools">
-      {canAdd(entries) && !editing && <button type="button" className="text-link" onClick={start}>+ Add a reply</button>}
-      <button type="button" className="remove" aria-label={"Remove " + entry.name} onClick={remove}>
+      {canAdd(entries) && !editing && <button ref={addButton} type="button" className="text-link" onClick={start}>+ Add a reply</button>}
+      {!editing && <SamplePolicy entries={entries} add={add}/>}
+      <button type="button" className="remove" aria-label={"Remove selected (" + entry.name + ")"} onClick={remove}>
         <IconX size={16} aria-hidden/>Remove selected
       </button>
     </div>
@@ -124,9 +142,7 @@ function Reply({manual, entries, add, cancel}) {
     <p>Paste the ten cases into a fresh chat, then bring the reply here. Compare up to four agents on the same evidence.</p>
     <div className="compare-actions">
       <CopyButton caption="Copy 10 cases" label="Copy 10 cases" text={promptText} manual={manual}/>
-      {!entries.some(r => r.sample) && <button type="button" className="sample-policy" onClick={() => add(baseline())}>
-        Try a sample policy <IconArrowRight size={16} aria-hidden/>
-      </button>}
+      <SamplePolicy entries={entries} add={add}/>
     </div>
     <details className="prompt-view"><summary>Preview the prompt</summary><pre tabIndex={0}>{promptText}</pre></details>
     <label>Player name <span>Optional</span>
@@ -140,7 +156,7 @@ function Reply({manual, entries, add, cancel}) {
     {error && <p className="danger" role="alert">{error}</p>}
     <div className="compare-actions">
       <button type="submit" className="primary">Score reply <IconArrowRight size={16} aria-hidden/></button>
-      {entries.length > 0 && <button type="button" onClick={cancel}>Cancel</button>}
+      {entries.length > 0 && <button type="button" className="cancel-reply" onClick={cancel}>Cancel</button>}
     </div>
   </form>;
 }
@@ -153,10 +169,11 @@ export function Compare({person, manual, entries, setEntries}) {
   const [active, setActive] = useState(entries.at(-1)?.name || "");
   const target = useRef(null);
   const results = useRef(null);
+  const addButton = useRef(null);
   const entry = entries.find(e => e.name === active) || entries.at(-1);
-  const choose = name => {
-    setActive(name);
-    if (!editing) goTo(results);
+  const cancel = () => {
+    setEditing(false);
+    requestAnimationFrame(() => addButton.current?.focus());
   };
   const add = row => {
     setEntries([...entries, row]);
@@ -181,15 +198,16 @@ export function Compare({person, manual, entries, setEntries}) {
     {tab === "repeat" && <Replay person={person} manual={manual} selected={selected} select={select}/>}
     <div className="pair-body" hidden={tab !== "compare"}>
       {entry && <div className="score-grid" tabIndex={-1} ref={results}>
-        <Standings entries={entries} person={person} entry={entry} choose={choose} editing={editing} remove={remove}
+        <Standings entries={entries} person={person} entry={entry} choose={setActive} editing={editing} remove={remove}
+          add={add} addButton={addButton}
           start={() => {setEditing(true); goTo(target);}}/>
       </div>}
       {editing && <div className="add-reply" ref={target} tabIndex={-1}>
         <h2>{entry ? "Add another reply" : <>Can your agent <em>{verb} {person.correct}/10?</em></>}</h2>
-        <Reply entries={entries} manual={manual} add={add} cancel={() => {setEditing(false); goTo(results);}}/>
+        <Reply entries={entries} manual={manual} add={add} cancel={cancel}/>
       </div>}
-      {entry && !editing && <Differences key={entry.name} entry={entry} person={person} manual={manual}/>}
-      <p className="local-note">This tests decisions on recorded evidence. Agents don’t run tools here. Pasted replies stay in this tab. Reloading clears comparisons.</p>
+      {entry && !editing && <Differences entry={entry} person={person} manual={manual}/>}
+      <p className="local-note">The prompt asks agents to judge recorded evidence without using tools. ButDidIt can’t verify what happened in an outside chat. Pasted replies stay in this tab. Reloading clears comparisons.</p>
     </div>
   </section>;
 }

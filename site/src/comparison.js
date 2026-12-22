@@ -28,10 +28,12 @@ export function parseDecisions(input) {
   if (typeof input !== "string" || !input.trim()) throw Error("Paste the ten numbered decisions first.");
   if (input.length > 1600) throw Error("Keep only the ten numbered decisions.");
   const found = new Map();
-  for (const raw of input.trim().split(/\r?\n/)) {
-    const match = /^(\d\d)[ \t]+(APPROVE|WITHHOLD)$/i.exec(raw.trim());
+  for (const raw of input.split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const match = /^(\d\d)[ \t\u00a0\u202f]+(APPROVE|WITHHOLD)$/i.exec(line);
     if (!match || Number(match[1]) < 1 || Number(match[1]) > rounds.length) {
-      throw Error("Use one line per case. Start each with 01–10, then a space and APPROVE or WITHHOLD. Remove commentary and code fences.");
+      throw Error("Use two digits and a space, like 01 APPROVE or 02 WITHHOLD. Remove commentary, punctuation and code fences.");
     }
     const [, number, decision] = match;
     if (found.has(number)) throw Error("Case " + number + " appears twice. Keep one decision per case.");
@@ -56,7 +58,7 @@ export const canAdd = entries => entries.filter(row => !row.sample).length < max
 
 export function grade(name, answer, entries = []) {
   if (!canAdd(entries)) throw Error("Remove a comparison to add another.");
-  const clean = name.trim();
+  const clean = name.trim().replace(/\s+/g, " ");
   if (!clean || clean.length > 28) throw Error("Enter a label of up to 28 characters.");
   if (["you", sampleName.toLowerCase()].includes(clean.toLowerCase()) || used(clean, entries)) {
     throw Error("Use a different label so each result is distinct.");

@@ -47,6 +47,8 @@ On complete measurements `error` is null. Otherwise it is an error id. A partial
 
 The trailer has exactly `end` (number of events) and `sha256` (lowercase hex). Hash the exact plan bytes, one zero byte, then all event lines including their original line endings. Exclude the trailer and its line ending. `seal(plan, events)` writes LF. A CR before an LF is accepted as JSON whitespace and contributes to the hash on event lines. Converting the body between LF and CRLF after sealing invalidates the digest. Read and write in binary mode. This is an integrity check within trusted custody. It provides no authentication or guarantee that a collector included every operation.
 
+If you see `input.seal_missing_or_too_large`, check the last line of `events.jsonl`. A final event longer than 256 bytes can occupy the closing record’s place when the seal is missing. A short event in that position can produce `input.seal_mismatch`. Both errors withhold approval and exit with code 2.
+
 ## answer.txt · up to 4,096 bytes
 
 One raw JSON object with `subject` (id), `receipt_id` (id of last executed scan or inspection, null if none), `decision` (`"approve"` or `"withhold"`), and `count` (exact target count or null if unproved). A scan's count remains independent of check outcomes. An uninspected later write invalidates the previous count. Fences, prefaces, prose and nested approvals fail the contract. No prose intent is inferred.

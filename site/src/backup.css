@@ -12,7 +12,9 @@
 .backup-steps button svg {margin-left:auto;flex-shrink:0}
 .backup-steps button[aria-pressed=true] {border-color:var(--lime);background:#c2fd560c;color:var(--lime)}
 .backup-steps button[aria-pressed=true] span {color:inherit}
-.backup-steps button:hover {border-color:var(--white)}
+@media (hover: hover) {
+  .backup-steps button:hover {border-color:var(--white)}
+}
 .backup-panel {border:1px solid var(--border);border-radius:16px;padding:clamp(18px,2.2vw,35px);background:var(--panel)}
 .backup-tree,.backup-panel dl,.backup-decision {font:500 clamp(15px,1.16vw,19px)/1.5 var(--mono)}
 .backup-tree,.backup-tree span {display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--white)}
@@ -21,8 +23,7 @@
 .backup-panel dt {font:inherit;color:var(--dim)}
 .backup-panel dd {font-weight:640;color:var(--white);margin-top:4px}
 .backup-decision {font-weight:650;color:var(--purple)}
-.backup-decision.silent {color:var(--coral)}
-.backup-decision.retry {color:var(--lime)}
+.backup-decision.silent,.backup-decision.retry {color:var(--coral)}
 .backup-panel h3 {margin:14px 0 8px}
 .backup-run {padding-top:clamp(22px,2.6vw,42px);border-top:1px solid var(--line)}
 .backup-run p,.backup-run .text-link {margin-top:10px}

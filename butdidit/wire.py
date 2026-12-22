@@ -39,9 +39,9 @@ def _number(raw):
     return value
 
 
-def decode(raw, limit):
+def decode(raw, limit, *, size_error="too_large"):
     require(type(raw) is bytes, "bytes_required")
-    require(len(raw) <= limit, "too_large")
+    require(len(raw) <= limit, size_error)
     try:
         value = json.loads(
             raw.decode("utf-8"),
@@ -193,7 +193,8 @@ def read_events(plan_raw, p, raw):
     require(raw.endswith(b"\n"), "missing_end")
     *parts, end = raw[:-1].split(b"\n")
     require(len(parts) <= 256, "too_many_events")
-    trailer = decode(end, 256)
+    # An unsealed stream can end in a full event, larger than a closing record.
+    trailer = decode(end, 256, size_error="seal_missing_or_too_large")
     require(
         type(trailer.get("end")) is int
         and trailer == _trailer(plan_raw, raw[: -len(end) - 1], len(parts)),

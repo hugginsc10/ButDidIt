@@ -165,6 +165,9 @@ def _human(result):
     )
     for issue in result["issues"]:
         print(" ", issue["code"], *(f"{k}={v}" for k, v in issue.items() if k != "code"))
+        if issue["code"] in ("input.seal_missing_or_too_large", "input.seal_mismatch"):
+            print("  Check the closing seal in events.jsonl. It must match the plan and events"
+                  " and fit in 256 bytes.")
 
 
 def main(argv=None):

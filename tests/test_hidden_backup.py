@@ -1,5 +1,5 @@
 """Exercise the collector, including the platform-independent fallback and replay path."""
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 import os
@@ -22,6 +22,30 @@ def run(*args):
 
 
 class CaptureTests(unittest.TestCase):
+    def test_human_demo_names_the_false_approval_and_replay_path(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "receipts"
+            text = StringIO()
+            with redirect_stdout(text):
+                self.assertEqual(main(["demo", "hidden-backup", "--export", str(out)]), 0)
+            rendered = " ".join(text.getvalue().split())
+            self.assertIn("The first approval is false.", rendered)
+            self.assertIn("Error ignored 0 found VERIFIED PERMIT", rendered)
+            self.assertIn("Error reported 0 found UNKNOWN WITHHOLD", rendered)
+            self.assertIn("Access restored 1 found CONTRADICTED WITHHOLD", rendered)
+            self.assertIn(str(out), rendered)
+            self.assertEqual(run("check", out / "retry")[0], 1)
+
+    def test_export_needs_a_named_demo(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "receipts"
+            error = StringIO()
+            with redirect_stderr(error), self.assertRaises(SystemExit) as caught:
+                main(["demo", "--export", str(out)])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertIn("--export requires the hidden-backup example", error.getvalue())
+            self.assertFalse(out.exists())
+
     def test_three_stages_replay_and_never_overwrite(self):
         with TemporaryDirectory() as tmp:
             out = Path(tmp) / "demo receipts"
@@ -107,6 +131,7 @@ class CaptureTests(unittest.TestCase):
             missing.unlink()
             for arg, expected, hint in [(folder, folder, "directory"), (zipped, zipped, "ZIP"),
                                         (exported, exported / "plan.json", "inputs"),
+                                        (exported / "inputs", exported / "inputs/plan.json", "single case"),
                                         (packet, missing, "answer.txt")]:
                 status, info = run("check", arg)
                 self.assertEqual(status, 2)
@@ -116,6 +141,30 @@ class CaptureTests(unittest.TestCase):
                 with redirect_stdout(text):
                     self.assertEqual(main(["check", str(arg)]), 2)
                 self.assertIn(repr(str(expected)), text.getvalue())
+
+    def test_missing_seal_is_distinct_from_an_oversized_journal(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "captures"
+            self.assertEqual(run("demo", "hidden-backup", "--export", out)[0], 0)
+            folder = out / "retry"
+            journal = folder / "events.jsonl"
+            body, seal = journal.read_bytes().rstrip(b"\n").rsplit(b"\n", 1)
+            for last, reason in (
+                (b"", "seal_missing_or_too_large"),
+                (b"{}\n", "seal_mismatch"),
+                (seal.ljust(257) + b"\n", "seal_missing_or_too_large"),
+                (b" " * 1048576, "too_large"),
+            ):
+                journal.write_bytes(body + b"\n" + last)
+                status, result = run("check", folder)
+                self.assertEqual((status, result["permission"]), (2, "WITHHOLD"))
+                self.assertEqual(result["issues"][0]["code"], "input." + reason)
+                text = StringIO()
+                with redirect_stdout(text):
+                    self.assertEqual(main(["check", str(folder)]), 2)
+                self.assertEqual("closing seal" in text.getvalue(), reason != "too_large")
+            journal.write_bytes(body + b"\n" + seal.ljust(256) + b"\n")
+            self.assertEqual(run("check", folder)[0], 1)
 
     def test_python_integration_errors_name_the_problem(self):
         with self.assertRaisesRegex(ValueError, "Unknown case 'absent'.*clean-scope"):

@@ -14,7 +14,7 @@ complete scan. VERIFIED. PERMIT. A false approval.
 
 00:00:10.900 --> 00:00:14.240
 Record the access error.
-The scan saw zero matches and stopped early.
+Zero matches. The scan skipped a folder.
 
 00:00:14.260 --> 00:00:18.300
 The receipt now says complete = false.

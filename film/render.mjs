@@ -249,6 +249,7 @@ function folderIcon(x,y,size,color){
 function hiddenStep(t,i,at){
   const observation=capture.stages[i], decision=observation.result;
   const stage=[coral,violet,lime][i];
+  const verdict=decision.evidence==='CONTRADICTED'?coral:stage;
   const action=['Ignore the error.','Record the error.','Restore access.'][i];
   const note=['False approval. The scan skipped a folder.','Zero so far. The search is incomplete.','The backup was there all along.'][i];
   const top=tall?531:306, bottom=tall?1360:818, x=tall?108:248;
@@ -289,10 +290,10 @@ function hiddenStep(t,i,at){
   show(t,at+2.7,()=>{
     const yy=tall?bottom-156:bottom-34;
     if(tall){
-      center(decision.evidence,yy,67,stage,'Result');
+      center(decision.evidence,yy,67,verdict,'Result');
       center(decision.permission,yy+96,62,light,'Result');
     }else{
-      text(decision.evidence,x,yy,51,stage,'Result');
+      text(decision.evidence,x,yy,51,verdict,'Result');
       text(decision.permission,W-x,yy,51,light,'Result','right');
     }
   },13);

@@ -48,7 +48,7 @@ export async function drawCard(canvas, score, total) {
     type("evidence", 430, 346, "840 95px Inter", lime, -4);
     type("or", 696, 346, "840 90px Inter", white, -4);
     type("vibes?", 903, 346, "italic 840 95px Inter", purple, -4);
-    type("Check AI agent claims against what actually ran.", 640, 416, "560 34px Inter", white, -1);
+    type("Check AI agent claims against your tool receipts.", 640, 416, "560 34px Inter", white, -1);
   }
   ctx.fillStyle = "#37404b";
   ctx.fillRect(75, 464, 1130, 2);

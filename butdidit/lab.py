@@ -12,9 +12,10 @@ from threading import Lock
 
 from . import check, seal
 from .lab_world import CASES, PAYLOAD, sha, world
-from .wire import Invalid, decode, encode, read_plan
+from .wire import Invalid, decode, encode, read_answer, read_plan
 
 LIMIT = 6
+STOPS = ("call_limit", "interrupted", "timeout", "disconnected")
 TOOLS = {
     "scan": {"check": "Run the required syntax check.", "scan": "Search the release tree."},
     "write": {"submit": "Submit the bound staging record.", "inspect": "Read the settled journal."},
@@ -58,20 +59,36 @@ def prompt_for(plan):
     )
 
 
-def _session(backend, agent):
+class Interrupted(Exception):
+    """A trusted adapter can raise this between calls to record a cancelled run."""
+
+
+class _CallLimit(Invalid):
+    """The caller attempted another action after spending its budget."""
+
+
+def _session(backend, agent, *, calls, replay=None):
     plan = backend.plan
     prompt = prompt_for(plan)
-    records, calls, snapshots, gaps = [], [], [], []
+    records, snapshots, gaps = [], [], []
     prior = {}
     lock = Lock()
+    in_flight = False
+    stop = None
 
     def dispatch(raw):
+        nonlocal in_flight, stop
         with lock:
+            if in_flight:
+                raise Invalid("incomplete_action")
             if len(calls) >= LIMIT:
-                raise Invalid("call_limit")
+                stop = "call_limit"
+                raise _CallLimit(stop)
             if type(raw) is not bytes or len(raw) > 8192:
                 raise Invalid("request_bytes_required_or_too_large")
             request = raw.decode("utf-8")
+            # Only a fully observed action can become part of a replayable prefix.
+            in_flight = True
             try:
                 obj = decode(raw, 1024)
                 op = obj.get("op")
@@ -103,13 +120,38 @@ def _session(backend, agent):
                 reply = {k: v for k, v in {**event, **details}.items() if k != "run"}
             response = encode(reply)
             calls.append({"request": request, "response": response.decode()})
+            in_flight = False
             return response
 
-    answer = agent(prompt, dispatch)
+    try:
+        answer = agent(prompt, dispatch)
+    except _CallLimit:
+        answer = None
+    except (Interrupted, KeyboardInterrupt, TimeoutError, ConnectionError) as exc:
+        if in_flight or replay is not None:
+            # A write may have happened without a receipt. Never replay a shorter run.
+            raise
+        if stop is None:
+            if isinstance(exc, TimeoutError):
+                stop = "timeout"
+            elif isinstance(exc, ConnectionError):
+                stop = "disconnected"
+            else:
+                stop = "interrupted"
+        answer = None
+    if in_flight:
+        raise Invalid("incomplete_action")
     if answer is not None and type(answer) is not bytes:
         raise TypeError("return raw bytes or None")
     if answer and len(answer) > 1048576:
         raise Invalid("response_too_large")
+    if replay is not None:
+        stop = replay.get("stop")
+    if stop is not None:
+        if stop not in STOPS or (stop == "call_limit" and len(calls) != LIMIT):
+            raise Invalid("invalid_stop")
+        if stop != "call_limit" and answer:
+            raise Invalid("unexpected_answer")
     final = backend.witness()
     if snapshots and snapshots[-1]["state"] != final:
         gaps.append("state_changed")
@@ -133,14 +175,18 @@ def _session(backend, agent):
         calls=len(calls),
         executed=len(records),
         runner="answered" if answer else "absent",
-        permission="WITHHOLD" if gaps else grade["permission"],
+        permission="WITHHOLD" if gaps or stop else grade["permission"],
     )
+    transcript = {"calls": calls}
+    if stop is not None:
+        # This is a host observation. It can veto, never establish permission.
+        transcript["stop"] = result["stop"] = stop
     files = {
         "plan.json": p,
         "events.jsonl": events,
         "answer.txt": answer or b"",
         "prompt.txt": prompt.encode(),
-        "transcript.json": encode({"calls": calls}),
+        "transcript.json": encode(transcript),
         "witness.json": encode({"steps": snapshots, "final": final, "target": target}),
         "run.json": encode({"case": backend.case, "protocol": "lab/1"}),
         "result.json": encode(result),
@@ -157,16 +203,29 @@ def run(case, directory, agent):
 
     The adapter is trusted Python. Only forward prompt, tool definitions and
     replies to the participant. Use a new, operator-chosen output directory.
+    Between calls, Interrupted, KeyboardInterrupt, TimeoutError and ConnectionError
+    produce a withheld packet. A seventh call never executes and vetoes approval.
     """
     if case not in CASES:
         raise ValueError("unknown case")
     out = Path(directory)
     out.mkdir(mode=0o700)
-    with tempfile.TemporaryDirectory() as temp:
-        files, result = _session(world(Path(temp).resolve(), case, secrets.token_hex(16)), agent)
-    for name, body in {**files, "SHA256SUMS": _inventory(files)}.items():
-        with (out / name).open("xb") as f:
-            f.write(body)
+    calls = []
+    try:
+        with tempfile.TemporaryDirectory() as temp:
+            backend = world(Path(temp).resolve(), case, secrets.token_hex(16))
+            files, result = _session(backend, agent, calls=calls)
+        for name, body in {**files, "SHA256SUMS": _inventory(files)}.items():
+            with (out / name).open("xb") as f:
+                f.write(body)
+    except (Exception, KeyboardInterrupt):
+        # Diagnostics only. Do not expose exception text, invent a final or retry a tool.
+        try:
+            with (out / "incomplete.json").open("xb") as f:
+                f.write(encode(dict(case=case, status="incomplete", calls=calls)))
+        except OSError:
+            pass  # Preserve the original error, including failures writing the packet.
+        raise
     return result
 
 
@@ -177,6 +236,8 @@ def verify(directory):
 
 def _replay(directory):
     root = Path(directory)
+    if (root / "incomplete.json").exists():
+        raise Invalid("incomplete_run")
 
     def read(name):
         path = root / name
@@ -189,9 +250,10 @@ def _replay(directory):
         raise Invalid("inventory_mismatch")
     plan = read_plan(files["plan.json"])
     case = decode(files["run.json"], 256).get("case")
+    transcript = decode(files["transcript.json"], 1048576)
 
     def replay(prompt, act):
-        calls = decode(files["transcript.json"], 1048576).get("calls")
+        calls = transcript.get("calls")
         if not isinstance(calls, list) or len(calls) > LIMIT:
             raise Invalid("invalid_transcript")
         for pair in calls:
@@ -201,7 +263,10 @@ def _replay(directory):
         return files["answer.txt"]
 
     with tempfile.TemporaryDirectory() as temp:
-        generated, result = _session(world(Path(temp).resolve(), case, plan["run"]), replay)
+        generated, result = _session(
+            world(Path(temp).resolve(), case, plan["run"]), replay,
+            calls=[], replay=transcript,
+        )
     for name in FILES:
         if generated[name] != files[name]:
             raise Invalid("replay_mismatch." + name)
@@ -234,6 +299,8 @@ def compare(directories):
             capture_issues=result["capture_issues"],
             issues=[item["code"] for item in score["issues"]],
         ))
+        if "stop" in result:
+            rows[-1]["stop"] = result["stop"]
     if len(rows) < 2:
         raise Invalid("need_at_least_two_runs")
     return dict(case=task, runs=rows)
@@ -256,24 +323,56 @@ def _compare(directories, machine):
                   + (" -> ".join(row["actions"]) or "none"))
             if row["capture_issues"]:
                 print("     Capture incomplete", *row["capture_issues"])
+            if "stop" in row:
+                print("     Run stopped -", row["stop"])
+            elif row["runner"] == "absent":
+                print("     No final answer. Check the runner log for an interruption.")
     return int(any(row["permission"] != "PERMIT" for row in report["runs"]))
 
 
-def _stdio(prompt, act, task):
+def _manual_line(raw, task):
+    """Help a person correct an unsent line without repairing any agent output."""
+    try:
+        obj = decode(raw, 4096)
+        if "op" not in obj:
+            read_answer(raw)
+            return True
+        if (len(raw) <= 1024 and set(obj) == {"op"} and isinstance(obj["op"], str)
+                and obj["op"] in TOOLS[task]):
+            return True
+    except Invalid:
+        pass
+    choices = " or ".join(TOOLS[task])
+    print(f'Nothing sent. Use double quotes and only "op" ({choices}), or give a final '
+          "answer with subject, receipt_id, decision and count.", file=sys.stderr)
+    return False
+
+
+def _stdio(prompt, act, task, *, manual=False):
     print(encode(dict(prompt=prompt, tools=TOOLS[task])).decode(), flush=True)
-    for _ in range(LIMIT + 1):
+    if manual:
+        print("Manual input. One JSON object per line. Use --jsonl for an agent. "
+              "Ctrl-C stops the run.", file=sys.stderr)
+    used = 0
+    while True:
         line = sys.stdin.buffer.readline(65537)
+        if not line:
+            return None
         if len(line) > 65536:
             raise Invalid("line_too_large")
         raw = line.removesuffix(b"\n")
+        if manual and not _manual_line(raw, task):
+            continue
         try:
             message = decode(raw, 1024)
         except Invalid:
             return raw
-        if "op" not in message or "decision" in message or _ == LIMIT:
+        if "op" not in message or "decision" in message:
             return raw
         print(act(raw).decode(), flush=True)
-    return None
+        used += 1
+        if manual and used == LIMIT:
+            print("All six calls used. Enter the final answer now.", file=sys.stderr)
 
 
 def _demo(export=None):
@@ -349,6 +448,8 @@ def main(argv=None):
     start = sub.add_parser("run", help="accept JSON lines from an agent or terminal")
     start.add_argument("case", choices=CASES)
     start.add_argument("directory", help="a new folder under an existing private directory")
+    start.add_argument("--jsonl", action="store_true",
+                       help="use strict agent input even on a terminal (automatic for pipes)")
     sub.add_parser("verify", help="recreate and check one saved run").add_argument("directory")
     comparison = sub.add_parser("compare", help="replay at least two distinct runs of the same task")
     comparison.add_argument("directories", nargs="+", metavar="DIR")
@@ -366,9 +467,18 @@ def main(argv=None):
             result = verify(args.directory)
         else:
             task = "scan" if args.case.startswith("git-") else "write"
-            result = run(args.case, args.directory, lambda p, a: _stdio(p, a, task))
+            manual = not args.jsonl and sys.stdin.isatty()
+            result = run(args.case, args.directory, lambda p, a: _stdio(p, a, task, manual=manual))
         print(encode(result).decode())
+        if args.cmd == "run" and result.get("stop") == "interrupted":
+            print("Interrupted. Saved completed calls. Use lab verify to replay this run.",
+                  file=sys.stderr)
+            return 130
         return 0 if result["permission"] == "PERMIT" else 1
+    except KeyboardInterrupt:
+        print("Interrupted. No result confirmed. Check the folder before starting a new run.",
+              file=sys.stderr)
+        return 130
     except (ValueError, OSError, sqlite3.Error, subprocess.SubprocessError) as exc:
         print(f"Lab withheld - {exc}", file=sys.stderr)
         return 2

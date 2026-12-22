@@ -94,9 +94,10 @@ export function AgentLab({manual}) {
         <Download path="files/ButDidIt-source.zip">Source and guide (.zip)</Download>
       </div>
       <div className="commands">
-        <p>Start the selected task in a new folder. The terminal waits for one JSON object per line. Try <code>{name.startsWith("git-") ? '{"op":"check"}' : '{"op":"submit"}'}</code> as the first call.</p>
+        <p>Start in a new folder. Enter one JSON object per line. Try <code>{name.startsWith("git-") ? '{"op":"check"}' : '{"op":"submit"}'}</code> first.</p>
         <Command manual={manual}>{"python3 butdidit.pyz lab run " + name + " my-run"}</Command>
-        <p>After the final answer, recreate the task and verify the saved evidence.</p>
+        <p>Typing by hand? <strong>Nothing sent</strong> means you can correct the line without spending a call. For agents, pipe JSON lines or use <code>--jsonl</code> to keep input strict.</p>
+        <p>After the final answer, or Ctrl-C between calls, replay the saved work. An interrupted run stays withheld.</p>
         <Command manual={manual}>python3 butdidit.pyz lab verify my-run</Command>
       </div>
     </div>

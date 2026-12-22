@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "butdidit"
-version = "0.1.0rc8"
+version = "0.1.0rc9"
 description = "Local agent tasks and regression tests for search and exactly-once claims"
 readme = "README.md"
 requires-python = ">=3.10"

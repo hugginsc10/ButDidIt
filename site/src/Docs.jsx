@@ -96,7 +96,14 @@ export function Docs({manual, watchGit}) {
       <More title="What do the exit codes mean?">
         <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
         <p>For <code>lab run</code> and <code>lab verify</code>, 0 means permitted and 1 means withheld. An intact run with a malformed answer exits 1. A damaged packet, usage error or environment failure exits 2.</p>
+        <p>For <code>lab compare</code>, 0 means all runs permit, 1 means at least one withheld and 2 means the comparison failed. Choose distinct runs of the same task.</p>
+        <p>Ctrl-C exits 130. If you stopped between calls, replay the saved work with <code>lab verify DIR</code>. A replay that confirms a hold exits 1.</p>
         <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>
+      </More>
+      <More title="What if a lab run stops early?">
+        <p>Between calls, the lab can save completed work and record why it stopped. A seventh request never executes. Even a correct final answer cannot override that limit.</p>
+        <p>An absent answer alone doesn’t tell you why the session ended. Check the runner log. If a tool stopped mid-action, keep the partial record for diagnosis. Start any repeat in a new folder.</p>
+        <a className="inline-link" href="#lab">Open the agent lab</a>
       </More>
       <More title="Can I use this with my agent?">
         <p>Start with the <a className="inline-link" href="#hidden-backup">collector demo</a>. Python’s <code>os.walk</code> can skip an unreadable folder. Record errors with <code>onerror</code> and mark an interrupted scan incomplete.</p>

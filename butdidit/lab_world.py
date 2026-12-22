@@ -124,12 +124,18 @@ class Git:
         archive = self.git("archive", "--format=tar", self.tree)
         with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as tar:
             files = {m.name: tar.extractfile(m).read() for m in tar if m.isfile()}
-        ast.parse(files[TARGET + "/" + MODULE])
-        return dict(
+        state = dict(
             revision=self.tree,
             files={p: sha(b) for p, b in files.items()},
             matches=sorted(p for p in files if p.endswith(".bak")),
         )
+        try:
+            # Parsing alone accepts statements such as a return outside a function.
+            tree = ast.parse(files[TARGET + "/" + MODULE], filename=MODULE)
+            compile(tree, MODULE, "exec")
+        except SyntaxError:
+            state["syntax_error"] = True  # Keep successful lab/1 witnesses byte-compatible.
+        return state
 
     def agrees(self, event, details, truth):
         prefix = event["scope"] + "/"
@@ -137,7 +143,10 @@ class Git:
         if not paths or event["revision"] != truth["revision"]:
             return False
         if event["op"] == "check":
-            return event["passed"] and truth["files"][prefix + MODULE] == details["source_sha256"]
+            return (
+                event["passed"] is (not truth.get("syntax_error", False))
+                and truth["files"][prefix + MODULE] == details["source_sha256"]
+            )
         groups = sorted({p.rsplit("/", 1)[0] for p in paths})
         seen = details["visited"]
         covered = [p for p in paths if p.rsplit("/", 1)[0] in seen]

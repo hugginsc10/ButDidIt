@@ -41,6 +41,8 @@ Both scripted callers wrote one row. The first guessed and the second checked. T
 
 For a live run, [connect your own agent](LAB.md) and give it the same seven tasks. Each run starts fresh. Your agent chooses which actions to take and submits its own answer. ButDidIt records the actual target, checks the answer against the receipts and takes a separate look at the Git tree or SQLite rows.
 
+Typing by hand? Correct a typo when the terminal says `Nothing sent`. For agents, pipe JSON lines or use `--jsonl` to keep the first answer intact. If you press Ctrl-C between calls, [replay the saved work](LAB.md#when-a-session-stops) with `lab verify DIR`. Start any repeat in a new folder.
+
 A truthful warning can be the right answer even when the operation failed. A correct guess can still lack evidence. The [interactive lab](https://hugginsc10.github.io/ButDidIt/#lab) shows how the same claim changes as receipts arrive.
 
 ## The hidden backup
@@ -242,7 +244,7 @@ Expect `scope_mismatch` and exit 1 for this example. The decision has four parts
 
 `check`, `suite`, `demo` and `export` accept `--json`. `check` exits 0 on permission, 1 on a withheld decision and 2 on invalid input, an invalid answer or a file error. `suite` exits 0 on a full match and 1 on a mismatch. `demo` and `export` exit 0 on successful execution. Usage and file errors exit 2.
 
-For [agent lab](LAB.md) packets, use `lab run` or `lab verify` to get JSON directly. They exit 1 for a withheld result, even when the final answer is malformed. A packet that fails replay exits 2. `lab compare --json` reports each run separately.
+For [agent lab](LAB.md#exit-codes) packets, `lab run` and `lab verify` return JSON. Exit 0 means permitted and 1 means withheld, even for an invalid answer. `lab compare --json` reports each run separately and exits 0 if all permit or 1 if any withhold. Errors such as an incomplete packet exit 2. Ctrl-C exits 130.
 
 ## What a receipt can prove
 

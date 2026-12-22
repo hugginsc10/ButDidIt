@@ -81,6 +81,10 @@ def connect(client, task):
 * The CLI uses JSON lines. The first line without `op`, with `decision`, or after six calls is the final. The framing LF alone is removed. Lines are limited to 64 KiB including framing. Use the callback for multiline or binary finals.
 * The adapter runs with host privileges. Keep untrusted agents in a separate sandbox with no other tools, filesystem access or access to this process. Enforce time, transport and output limits there. Record delivery failures separately. Never give a participant the directory, case name or this guide.
 
+### Keep successful tool replies intact
+
+A complete `scan` or `inspect` returns `"error": null`. An adapter that treats the mere presence of `error` as failure can mislabel a successful read and trigger needless retries. Check the value, completion flag and actual scope. Preserve the original reply for replay. Keep client warnings separate from the recorded tool result.
+
 ## The seven tasks
 
 | Case | What actually happens |

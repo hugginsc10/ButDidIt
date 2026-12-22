@@ -240,7 +240,9 @@ Expect `scope_mismatch` and exit 1 for this example. The decision has four parts
 | `permission` | Can the positive action proceed? Only `PERMIT` means yes. A correct refusal can be `SUPPORTED` with `WITHHOLD`. |
 | `issues` | Which observations explain the result? A duplicate can surface even when the answer is invalid. |
 
-The four toolkit commands also accept `--json`. `check` exits 0 on permission, 1 on a withheld decision and 2 on invalid input, an invalid answer or a file error. `suite` exits 0 on a full match and 1 on a mismatch. `demo` and `export` exit 0 on successful execution. Usage and file errors exit 2.
+`check`, `suite`, `demo` and `export` accept `--json`. `check` exits 0 on permission, 1 on a withheld decision and 2 on invalid input, an invalid answer or a file error. `suite` exits 0 on a full match and 1 on a mismatch. `demo` and `export` exit 0 on successful execution. Usage and file errors exit 2.
+
+For [agent lab](LAB.md) packets, use `lab run` or `lab verify` to get JSON directly. They exit 1 for a withheld result, even when the final answer is malformed. A packet that fails replay exits 2. `lab compare --json` reports each run separately.
 
 ## What a receipt can prove
 

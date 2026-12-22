@@ -145,7 +145,11 @@ def verify_source(base, root, records):
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           "https://github.com/hugginsc10"):
                 continue
-            if target == "#connect-a-caller" and "## Connect a caller" in docs:
+            if target in ("#connect-a-caller", "#find-the-bug-in-your-checker"):
+                headings = {"#" + line[3:].lower().replace(" ", "-")
+                            for line in path.read_text(encoding="utf-8").splitlines()
+                            if line.startswith("## ")}
+                require(target in headings, target)
                 continue
             dest = (path.parent / target.split("#")[0]).resolve()
             require(dest.is_relative_to(src.resolve()) and dest.is_file(), target)

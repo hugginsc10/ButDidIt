@@ -38,6 +38,8 @@ The scorecard puts the two 20,000-path Git searches together after the last deci
 
 **Compare agents** copies the same ten pre-decision descriptions a player saw, excluding names of fixtures, answers and scores. The prompt is fixed so a replay can be matched to its version. If you update the deck, verify the scoring rules, update the prompt fingerprint test and start a fresh comparison. Give one numbered decision per case, in any order. The scorer ignores capitalization, blank lines and surrounding whitespace. Spaces, tabs and nonbreaking spaces can separate the number from the decision. Missing or repeated numbers, extra commentary and unsupported decisions get an error.
 
+If you try the sample or select another player while typing, **Resume draft** brings your text back. Scoring that reply, cancelling it or leaving the scorecard clears the draft.
+
 The browser keeps up to four player labels and scored replies in memory, separate from the optional fixed refusal policy. Labels are self-reported. Reloading the page or choosing Play again clears the comparisons. The copy and save buttons share only the human score. Pasting a prompt into an external chat sends that prompt to the selected service. ButDidIt makes no model calls. The exercise measures decisions about scripted evidence. It cannot establish how an agent would execute an actual search or write.
 
 The [hidden backup](https://hugginsc10.github.io/ButDidIt/#hidden-backup) is a separate teaching example. The build runs `butdidit.pyz demo hidden-backup --json` and keeps only the three displayed observations and decisions. The player and web controls never scan the visitor's files. In Docs, **Watch Git demo** opens the original film.

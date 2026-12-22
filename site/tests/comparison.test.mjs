@@ -41,6 +41,7 @@ test("Chat whitespace may change without adding or removing a decision",()=>{
   assert.throws(()=>parseDecisions(formatted+"\n\n01\u00a0APPROVE"),/appears twice/);
   assert.throws(()=>parseDecisions(original.replace("APPROVE","APPROVE\n\nreason")),/Remove commentary/);
   assert.throws(()=>parseDecisions(original.replace("01 APPROVE","01\nAPPROVE")),/two digits/);
+  assert.throws(()=>parseDecisions("\n"+original.replace("03 APPROVE","03 maybe")),/line 4\b/);
 });
 test("Malformed replies never inherit a score from partial matches or extra material",()=>{
   for(const raw of [null, "", " ", "All good", "01 APPROVE", ten.slice(0,-1).join("\n"),

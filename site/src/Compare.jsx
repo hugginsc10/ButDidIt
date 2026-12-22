@@ -6,6 +6,7 @@ import {num, label, outcome, grade, baseline, challengeText, canAdd, nextName} f
 import {CopyButton, Command, Download} from "./Controls.jsx";
 
 const promptText = challengeText();
+const emptyDraft = {name: "", answer: ""};
 const plural = (n, s) => n + " " + s + (n === 1 ? "" : "s");
 const goTo = ref => requestAnimationFrame(() => {
   ref.current?.focus({preventScroll: true});
@@ -34,6 +35,7 @@ function Replay({person, manual, selected, select}) {
   const group = rows => rows.map(({i}) => <option key={i} value={i}>{num(i + 1)} · {rounds[i].title}</option>);
   const row = person.rows[selected];
   return <div className="replay-picker">
+    <h2 className="sr-only">Replay a challenge case</h2>
     <label>Choose a case
       <select value={selected} onChange={e => select(Number(e.target.value))}>
         {misses.length > 0 && <optgroup label="Missed calls">{group(misses)}</optgroup>}
@@ -97,7 +99,7 @@ function SamplePolicy({entries, add}) {
   </button>;
 }
 
-function Standings({entries, person, entry, choose, remove, start, editing, add, addButton}) {
+function Standings({entries, person, entry, choose, remove, start, editing, add, addButton, hasDraft}) {
   return <>
     <h2>Same cases. <em>Different calls?</em></h2>
     <p>Select a result to compare it with your decisions.</p>
@@ -114,7 +116,9 @@ function Standings({entries, person, entry, choose, remove, start, editing, add,
         </tr>)}</tbody>
     </table>
     <div className="compare-tools">
-      {canAdd(entries) && !editing && <button ref={addButton} type="button" className="text-link" onClick={start}>+ Add a reply</button>}
+      {canAdd(entries) && !editing && <button ref={addButton} type="button" className="text-link" onClick={start}>
+        {hasDraft ? "Resume draft" : "+ Add a reply"}
+      </button>}
       {!editing && <SamplePolicy entries={entries} add={add}/>}
       <button type="button" className="remove" aria-label={"Remove selected (" + entry.name + ")"} onClick={remove}>
         <IconX size={16} aria-hidden/>Remove selected
@@ -125,10 +129,13 @@ function Standings({entries, person, entry, choose, remove, start, editing, add,
   </>;
 }
 
-function Reply({manual, entries, add, cancel}) {
-  const [name, setName] = useState("");
-  const [answer, setAnswer] = useState("");
+function Reply({manual, entries, add, cancel, draft, setDraft}) {
+  const {name, answer} = draft;
   const [error, setError] = useState("");
+  const change = key => event => {
+    setDraft({...draft, [key]: event.target.value});
+    setError("");
+  };
   const suggestion = nextName(entries);
   const submit = event => {
     event.preventDefault();
@@ -146,10 +153,10 @@ function Reply({manual, entries, add, cancel}) {
     </div>
     <details className="prompt-view"><summary>Preview the prompt</summary><pre tabIndex={0}>{promptText}</pre></details>
     <label>Player name <span>Optional</span>
-      <input value={name} onChange={e => setName(e.target.value)} maxLength={28} placeholder={suggestion} autoComplete="off" spellCheck={false}/>
+      <input value={name} onChange={change("name")} maxLength={28} placeholder={suggestion} autoComplete="off" spellCheck={false}/>
     </label>
     <label>Paste the ten decisions
-      <textarea value={answer} onChange={e => setAnswer(e.target.value)} spellCheck={false}
+      <textarea value={answer} onChange={change("answer")} spellCheck={false}
         placeholder="One numbered decision per line" rows="3" aria-describedby="reply-format" autoComplete="off"/>
     </label>
     <p id="reply-format">Use 01 through 10 followed by APPROVE or WITHHOLD. Paste only answers to this synthetic challenge.</p>
@@ -166,19 +173,25 @@ export function Compare({person, manual, entries, setEntries}) {
   const [selected, select] = useState(Math.max(0, first));
   const [tab, setTab] = useState("compare");
   const [editing, setEditing] = useState(!entries.length);
+  const [draft, setDraft] = useState(emptyDraft);
   const [active, setActive] = useState(entries.at(-1)?.name || "");
   const target = useRef(null);
   const results = useRef(null);
   const addButton = useRef(null);
   const entry = entries.find(e => e.name === active) || entries.at(-1);
+  const choose = name => {
+    setActive(name);
+    setEditing(false);
+  };
   const cancel = () => {
+    setDraft(emptyDraft);
     setEditing(false);
     requestAnimationFrame(() => addButton.current?.focus());
   };
   const add = row => {
+    if (!row.sample) setDraft(emptyDraft);
     setEntries([...entries, row]);
-    setActive(row.name);
-    setEditing(false);
+    choose(row.name);
     goTo(results);
   };
   const remove = () => {
@@ -198,13 +211,13 @@ export function Compare({person, manual, entries, setEntries}) {
     {tab === "repeat" && <Replay person={person} manual={manual} selected={selected} select={select}/>}
     <div className="pair-body" hidden={tab !== "compare"}>
       {entry && <div className="score-grid" tabIndex={-1} ref={results}>
-        <Standings entries={entries} person={person} entry={entry} choose={setActive} editing={editing} remove={remove}
-          add={add} addButton={addButton}
+        <Standings entries={entries} person={person} entry={entry} choose={choose} editing={editing} remove={remove}
+          add={add} addButton={addButton} hasDraft={Boolean(draft.name || draft.answer)}
           start={() => {setEditing(true); goTo(target);}}/>
       </div>}
       {editing && <div className="add-reply" ref={target} tabIndex={-1}>
         <h2>{entry ? "Add another reply" : <>Can your agent <em>{verb} {person.correct}/10?</em></>}</h2>
-        <Reply entries={entries} manual={manual} add={add} cancel={cancel}/>
+        <Reply entries={entries} manual={manual} add={add} cancel={cancel} draft={draft} setDraft={setDraft}/>
       </div>}
       {entry && !editing && <Differences entry={entry} person={person} manual={manual}/>}
       <p className="local-note">The prompt asks agents to judge recorded evidence without using tools. ButDidIt can’t verify what happened in an outside chat. Pasted replies stay in this tab. Reloading clears comparisons.</p>

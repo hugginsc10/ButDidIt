@@ -28,12 +28,12 @@ export function parseDecisions(input) {
   if (typeof input !== "string" || !input.trim()) throw Error("Paste the ten numbered decisions first.");
   if (input.length > 1600) throw Error("Keep only the ten numbered decisions.");
   const found = new Map();
-  for (const raw of input.split(/\r\n?|\n/)) {
+  for (const [index, raw] of input.split(/\r\n?|\n/).entries()) {
     const line = raw.trim();
     if (!line) continue;
     const match = /^(\d\d)[ \t\u00a0\u202f]+(APPROVE|WITHHOLD)$/i.exec(line);
     if (!match || Number(match[1]) < 1 || Number(match[1]) > rounds.length) {
-      throw Error("Use two digits and a space, like 01 APPROVE or 02 WITHHOLD. Remove commentary, punctuation and code fences.");
+      throw Error("Check line " + (index + 1) + ". Use two digits and a space, like 01 APPROVE or 02 WITHHOLD. Remove commentary, punctuation and code fences.");
     }
     const [, number, decision] = match;
     if (found.has(number)) throw Error("Case " + number + " appears twice. Keep one decision per case.");

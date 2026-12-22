@@ -84,7 +84,7 @@
 .replay-picker select {margin:8px 0;border-radius:9px;display:block;max-width:100%;width:100%;min-height:48px;background:var(--ink);color:var(--white);border:1px solid var(--border);font:560 16px/1.5 Inter,sans-serif;padding:8px}
 .replay-picker .repeat-step {border-top:1px solid var(--line);margin-top:14px;padding-inline:0}
 .compare-tools .remove {margin-left:auto}
-.calls>span>svg {color:currentColor;transform:none!important}
+.difference .calls>span>svg {color:currentColor;transform:none}
 .score-grid tbody th button {overflow-wrap:anywhere;word-break:break-word}
 .paired .prompt-view summary {font-size:15px}
 .paired .prompt-view summary::before {content:"＋";color:var(--purple);margin-right:7px}
@@ -144,6 +144,8 @@
   .pair-body {padding-inline:12px}
   .paired th:first-child {width:30%}
   .paired tr>*:nth-child(2) {width:19%}
+  .paired .current button svg {display:none}
+  .paired .current button {text-decoration:underline;text-underline-offset:3px}
   .in-round .game-column {width:92%}
   .in-round .event-ledger li {padding-block:6px}
   .paired .compare-tools {gap:3px}

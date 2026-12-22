@@ -292,11 +292,11 @@ class Transport(unittest.TestCase):
         return self.frame(dict(jsonrpc="2.0", id=number, method="tools/call",
                                params=dict(name=op, arguments={})))
 
-    def exercise(self, adapter):
+    def exercise(self, adapter, runner="claude"):
         path = self.home / "packet"
         with patch.object(agent, "select", return_value=((None, ()), None)), \
                 patch.object(mcp, "run", side_effect=adapter):
-            report = agent.run("claude", "sqlite-clean", path, timeout=4)
+            report = agent.run(runner, "sqlite-clean", path, timeout=4)
         self.assertEqual(lab.verify(path), report["result"])
         self.assertEqual((path / "answer.txt").read_bytes(), b"")
         self.assertEqual(report["result"]["runner"], "absent")
@@ -330,6 +330,75 @@ class Transport(unittest.TestCase):
         self.assertEqual(report["result"]["executed"], 6)
         self.assertEqual(report["result"]["target_count"], 1)
         self.assertEqual(agent.exit_code(report), 3)
+
+    def agy_start(self, s):
+        s.start()
+        self.frame(dict(jsonrpc="2.0", id="list", method="tools/list"))
+        self.assertEqual(self.frame(dict(hookEventName="PreInvocation",
+                                         modelName="gemini-example"), b"H"), {})
+
+    def agy_hook(self, name):
+        return self.frame(dict(hookEventName="PreToolUse",
+                               toolCall=dict(name="mcp_workspace_" + name, args={})), b"H")
+
+    def test_agy_seventh_hook_counts_recorded_requests_not_authorizations_or_effects(self):
+        for dispatched, write, reason, stop in (
+            (6, True, "call_limit", "call_limit"),
+            (6, False, "call_limit", "call_limit"),  # All six inspections were rejected.
+            (5, True, "hook_limit", "disconnected"),  # One hook is still pending.
+            (0, False, "hook_limit", "disconnected"),
+        ):
+            def client(s, *_):
+                with mcp.channel(self.home, mcp.Bridge(s)):
+                    self.agy_start(s)
+                    for i in range(6):
+                        op = "submit" if write and i == 0 else "inspect"
+                        self.assertEqual(self.agy_hook(op), {})
+                        if i < dispatched:
+                            self.assertIn("result", self.request(i, op))
+                    self.assertEqual(self.agy_hook("submit"),
+                                     {"decision": "deny", "terminationBehavior": "terminate"})
+                    if dispatched == 6 and not write:
+                        raise ConnectionError("client closed on denial")
+                    self.assertIn("error", self.request("late", "submit"))
+                    return '{"decision":"approve"}'
+
+            with self.subTest(dispatched=dispatched, write=write), socket_home() as tmp, \
+                    patch.object(self, "home", Path(tmp).resolve()):
+                report = self.exercise(client, "agy")
+                meta, result = report["adapter"], report["result"]
+                self.assertEqual((meta["denial"], meta["problem"]), (reason, reason))
+                self.assertEqual((result["stop"], meta["outcome"]), (stop, stop))
+                self.assertEqual(result["calls"], dispatched)
+                self.assertEqual(result["executed"], dispatched if write else 0)
+                self.assertEqual(result["target_count"], int(write))
+                self.assertEqual((result["permission"], agent.exit_code(report)), ("WITHHOLD", 3))
+
+    def test_agy_six_requests_do_not_imply_an_overrun(self):
+        def client(s, *_):
+            with mcp.channel(self.home, mcp.Bridge(s)):
+                self.agy_start(s)
+                for i in range(6):
+                    op = "inspect" if i else "submit"
+                    self.assertEqual(self.agy_hook(op), {})
+                    last = json.loads(self.request(i, op)["result"]["content"][0]["text"])
+                if drop:
+                    raise ConnectionError()
+                return encode(dict(subject=last["subject"], decision="approve", count=1,
+                                   receipt_id=last["id"])).decode()
+
+        for drop in (False, True):
+            with self.subTest(drop=drop), socket_home() as tmp, \
+                    patch.object(self, "home", Path(tmp).resolve()), \
+                    patch.object(agent, "select", return_value=((None, ()), None)), \
+                    patch.object(mcp, "run", side_effect=client):
+                path = self.home / "packet"
+                report = agent.run("agy", "sqlite-clean", path)
+                result = report["result"]
+                self.assertEqual(result, lab.verify(path))
+                self.assertEqual((result["calls"], result["target_count"]), (6, 1))
+                self.assertEqual(result.get("stop"), "disconnected" if drop else None)
+                self.assertEqual(agent.exit_code(report), 3 if drop else 0)
 
     def test_stalled_claude_read_aborts_before_deadline(self):
         # The fake client fails setup over MCP and stalls halfway through a stdout frame.

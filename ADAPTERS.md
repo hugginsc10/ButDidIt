@@ -54,6 +54,7 @@ Choose any of the seven cases from `lab list`. Each run has a fresh home and wor
 - For `specify_model`, pass `--model` or set the model variable for the selected client. Use an exact ID available on the account.
 - For `allowance_unavailable`, check the provider’s usage window before trying again. Codex and Olympus require an available Codex window and stop if any reported primary or secondary window is at least 95% used. AGY requires at least 10% remaining in each reported Gemini bucket with a known fraction. Claude Code stops on reported overage use or rejected usage. These checks cannot guarantee a free run.
 - If a session hits `call_limit`, inspect the six recorded requests before starting another task. The lab does not execute a seventh request. A failed tool request can end the session even when the client has started sending a final answer.
+- AGY checks each proposed action before the tool runs. After six recorded requests, including rejections, a seventh valid proposal reports `call_limit` and exits 3. If AGY requests a seventh authorization while fewer than six requests have reached the lab, the adapter instead reports `hook_limit` and the packet records `disconnected`. Both prevent approval. Use the packet’s `calls` field to distinguish recorded requests from pending authorizations.
 
 ## Read and replay
 

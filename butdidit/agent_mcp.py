@@ -11,7 +11,6 @@ from contextlib import contextmanager
 from .agent_host import (
     FRAME, SCHEMA, SYSTEM, TURNS, VERSIONS, Pipe, Stop, encode, lab, need, parse, probe, workspace,
 )
-from .wire import Invalid
 
 
 def rpc_error(ident, code, message):
@@ -39,10 +38,10 @@ class Bridge:
             reason, failure = "timeout", TimeoutError()
         elif isinstance(exc, (KeyboardInterrupt, lab.Interrupted)):
             reason, failure = "interrupted", lab.Interrupted()
+        elif isinstance(exc, lab.CallLimit):
+            reason, failure = "call_limit", lab.CallLimit()
         else:
             reason = exc.args[0] if isinstance(exc, Stop) else "bridge_error"
-            if isinstance(exc, Invalid) and exc.args == ("call_limit",):
-                reason = "call_limit"
             failure = Stop(reason)
         self.s.meta["denial"] = reason
         self.failure = failure
@@ -100,6 +99,10 @@ class Bridge:
             need(type(args) is dict and set(args) <= {"toolSummary"}
                  and type(args.get("toolSummary", "")) is str and len(args.get("toolSummary", "")) <= 1024,
                  "unbound_arguments")
+            # A hook can precede its MCP request by several frames. Only replies
+            # from the lab count as recorded calls, including rejected requests.
+            if len(self.s.steps) == lab.LIMIT:
+                raise lab.CallLimit()
             need(len(self.allowed) < lab.LIMIT, "hook_limit")
             self.allowed.append(name.removeprefix("mcp_workspace_"))
         else:
@@ -168,6 +171,10 @@ def channel(home, bridge):
         finally:
             server.shutdown()
             thread.join()
+            # A native client can disconnect on a denied hook. Keep the refusal
+            # even if its stream closed before the next guarded read.
+            if isinstance(bridge.failure, lab.CallLimit):
+                bridge.check()
     # Drain the handler first. A simultaneous native final cannot override a denial.
     bridge.check()
 

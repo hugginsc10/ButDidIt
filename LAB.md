@@ -68,6 +68,7 @@ The interrupted run recorded one committed row and no final answer. The separate
 | --- | --- |
 | Ctrl-C between calls | The CLI saves completed calls and exits 130. Verify the saved run to see `WITHHOLD` and `stop: interrupted`. |
 | The caller tried a seventh action | The seventh action never runs. The six prior requests replay. `stop: call_limit` blocks approval even if an adapter catches the exception and returns an answer. A final answer after six requests is fine. |
+| AGY stopped before dispatch | Starting in `0.1.0rc11`, a seventh valid proposal after six recorded calls also saves `call_limit`. With fewer recorded calls, an excess authorization saves `disconnected` with `adapter.problem: hook_limit` in the [native report](ADAPTERS.md). Previously sealed packets keep their original stop reason. |
 | A runner timed out or disconnected between calls | The saved run shows `timeout` or `disconnected`. Keep the runner log with your results. |
 | No final answer and no recorded cause | `runner: absent` alone cannot tell you why. Older packets replay as recorded. Check the runner log before classifying a failure. |
 | A tool stopped mid-action or the adapter failed unexpectedly | Keep the folder private. When possible, the lab writes `incomplete.json` with the completed calls. If a tool was still running, `unfinished` identifies the operation and marks its outcome `unknown`. Verification and comparison refuse the run. |

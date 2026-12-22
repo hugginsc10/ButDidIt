@@ -64,8 +64,11 @@ class Interrupted(Exception):
     """A trusted adapter can raise this between calls to record a cancelled run."""
 
 
-class _CallLimit(Invalid):
-    """The caller attempted another action after spending its budget."""
+class CallLimit(Invalid):
+    """The lab or a trusted adapter refused another request after six recorded calls."""
+
+    def __init__(self):
+        super().__init__("call_limit")
 
 
 def _session(backend, agent, *, transcript, replay=None):
@@ -87,7 +90,7 @@ def _session(backend, agent, *, transcript, replay=None):
                 raise Invalid("incomplete_action")
             if len(calls) >= LIMIT:
                 stop = "call_limit"
-                raise _CallLimit(stop)
+                raise CallLimit()
             if type(raw) is not bytes or len(raw) > 8192:
                 raise Invalid("request_bytes_required_or_too_large")
             request = raw.decode("utf-8")
@@ -134,7 +137,10 @@ def _session(backend, agent, *, transcript, replay=None):
 
     try:
         answer = agent(prompt, dispatch)
-    except _CallLimit:
+    except CallLimit:
+        # A native hook can refuse the seventh request before it reaches dispatch.
+        # The packet checks below still require exactly LIMIT recorded requests.
+        stop = "call_limit"
         answer = None
     except (Interrupted, KeyboardInterrupt, TimeoutError, ConnectionError) as exc:
         if "unfinished" in transcript or replay is not None:

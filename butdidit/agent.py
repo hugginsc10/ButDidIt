@@ -47,7 +47,7 @@ def run(runner, case, directory, *, executable=None, model=None, runtime=None, t
             body = text.encode("utf-8")
             need(len(body) <= 1048576, "final_too_large")
             return body
-        except Stop as exc:
+        except (Stop, lab.CallLimit) as exc:
             info["problem"] = exc.args[0]
             raise
         except (TimeoutError, Invalid, KeyboardInterrupt, lab.Interrupted):

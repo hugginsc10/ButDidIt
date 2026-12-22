@@ -100,6 +100,7 @@ details[open] summary svg {transform:rotate(90deg);color:var(--lime)}
 .more > div {max-width:840px;padding:0.5em 0 1.6em 1.9em}
 .more .text-link,.more .command {margin-top:16px}
 .more .command {margin-bottom:14px}
+.more > div > .inline-link {display:inline-block;margin-top:1em}
 .about {border-top:none;padding:0;align-items:center}
 .about .eyebrow {color:var(--purple)}
 .quotes blockquote {font-size:clamp(24px,2.35vw,38px);font-weight:720;letter-spacing:-.03em;color:var(--lime);line-height:1.25}

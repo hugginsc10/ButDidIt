@@ -103,7 +103,7 @@ export function Docs({manual, watchGit}) {
       <More title="What if a lab run stops early?">
         <p>Between calls, the lab can save completed work and record why it stopped. A seventh request never executes. Even a correct final answer cannot override that limit.</p>
         <p>An absent answer alone doesn’t tell you why the session ended. Check the runner log. If a tool stopped mid-action, keep <code>incomplete.json</code> for diagnosis. Start any repeat in a new folder.</p>
-        <p>In a Python adapter, wait for every call to finish before returning. Later requests fail with <code>session_closed</code>.</p>
+        <p>Wait for every call to finish before your adapter returns. Later requests fail with <code>session_closed</code>. A write already in progress may have committed. Check the actual state before retrying.</p>
         <a className="inline-link" href="#lab">Open the agent lab</a>
       </More>
       <More title="Can I use this with my agent?">

@@ -1,5 +1,6 @@
 """Regression tests for interruptions, operator input and independent syntax checks."""
 
+import asyncio
 import io
 import json
 import sys
@@ -120,7 +121,7 @@ class LabSessions(unittest.TestCase):
                 self.run_packet("early", client)
         workers[0].join(timeout=5)
         self.assertFalse(workers[0].is_alive())
-        self.assertEqual(rejected, ["session_closed"])
+        self.assertEqual(rejected, ["incomplete_action"])
         partial = json.loads((self.root / "early" / "incomplete.json").read_bytes())
         self.assertEqual(partial["calls"], [])
         self.assertEqual(partial["unfinished"]["op"], "submit")
@@ -268,6 +269,23 @@ class LabSessions(unittest.TestCase):
         self.assertEqual(len(json.loads((path / "incomplete.json").read_bytes())["calls"]), 1)
         self.assertEqual(self.command("verify", path)[0], 2)
 
+    def test_cancelled_adapter_keeps_the_completed_call_and_propagates_cancellation(self):
+        path = self.root / "cancelled"
+        cancellation = asyncio.CancelledError("private cancellation details")
+
+        def client(prompt, act):
+            act(SUBMIT)
+            raise cancellation
+
+        with self.assertRaises(asyncio.CancelledError) as raised:
+            self.run_packet("cancelled", client)
+        self.assertIs(raised.exception, cancellation)
+        raw = (path / "incomplete.json").read_bytes()
+        self.assertNotIn(b"private cancellation details", raw)
+        self.assertEqual([c["request"] for c in json.loads(raw)["calls"]], [SUBMIT.decode()])
+        self.assertFalse((path / "result.json").exists())
+        self.assertEqual(self.command("verify", path)[0], 2)
+
     def test_broken_stdout_records_disconnect_and_reports_output_error(self):
         class ClosedReader(io.StringIO):
             def write(self, line):
@@ -278,8 +296,12 @@ class LabSessions(unittest.TestCase):
         with redirect_stdout(ClosedReader()), redirect_stderr(stderr):
             status = lab.main(["run", "sqlite-lost", str(path), "--jsonl"])
         self.assertEqual(status, 2)
-        self.assertIn("Lab output closed", stderr.getvalue())
+        self.assertIn("Check the run folder", stderr.getvalue())
         self.assertEqual(lab.verify(path)["stop"], "disconnected")
+        stderr = io.StringIO()
+        with redirect_stdout(ClosedReader()), redirect_stderr(stderr):
+            self.assertEqual(lab.main(["list"]), 2)
+        self.assertEqual(stderr.getvalue(), "Lab output closed.\n")
 
     def test_tty_typos_do_not_spend_calls_or_repeat_the_submission(self):
         path = self.root / "manual"
@@ -333,7 +355,7 @@ class LabSessions(unittest.TestCase):
         self.assertNotIn("stop", lab.verify(path))
 
     def test_syntax_failure_is_observed_even_if_parsing_alone_succeeds(self):
-        for i, body in enumerate((b"def broken(:\n", b"return 1\n")):
+        for i, body in enumerate((b"def broken(:\n", b"return 1\n", b"x = 1\x00\n")):
             path = self.root / str(i)
             path.mkdir()
             git = lab_world.Git(path, "git-clean", "syntax")

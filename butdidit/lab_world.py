@@ -102,7 +102,7 @@ class Git:
             try:
                 compile(blob, MODULE, "exec")
                 passed = True
-            except SyntaxError:
+            except (SyntaxError, ValueError):  # Python 3.10 reports a NUL byte as ValueError.
                 passed = False
             return dict(fields, name="syntax", passed=passed), {"source_sha256": sha(blob)}
         shards = self.names(rev, scope)
@@ -135,7 +135,7 @@ class Git:
                 # Parsing alone accepts statements such as a return outside a function.
                 tree = ast.parse(files[path], filename=path)
                 compile(tree, path, "exec")
-            except SyntaxError:
+            except (SyntaxError, ValueError):
                 # Keep successful lab/1 witnesses byte-compatible.
                 state.setdefault("syntax_errors", []).append(scope)
         return state

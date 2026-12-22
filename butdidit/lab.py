@@ -125,7 +125,9 @@ def _session(backend, agent, *, transcript, replay=None):
                 reply = {k: v for k, v in {**event, **details}.items() if k != "run"}
             response = encode(reply)
             if closed.is_set():
-                raise Invalid("session_closed")
+                # The tool may already have committed. Only calls refused at
+                # entry can promise that no action was taken.
+                raise Invalid("incomplete_action" if "unfinished" in transcript else "session_closed")
             calls.append({"request": request, "response": response.decode()})
             transcript.pop("unfinished", None)
             return response
@@ -231,8 +233,9 @@ def run(case, directory, agent):
         for name, body in {**files, "SHA256SUMS": _inventory(files)}.items():
             with (out / name).open("xb") as f:
                 f.write(body)
-    except (Exception, KeyboardInterrupt, SystemExit):
-        # Diagnostics only. Do not expose exception text, invent a final or retry a tool.
+    except BaseException:
+        # Preserve diagnostics even during cancellation, then propagate the
+        # original exit. Never save exception text, invent a final or retry a tool.
         try:
             with (out / "incomplete.json").open("xb") as f:
                 f.write(encode(dict(case=case, status="incomplete", **transcript)))
@@ -491,6 +494,8 @@ def _command(argv):
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
     try:
         code = _command(argv)
         sys.stdout.flush()
@@ -501,7 +506,8 @@ def main(argv=None):
         with suppress(OSError):
             sys.stdout.close()
         with suppress(OSError):
-            print("Lab output closed. Check the run folder before retrying.", file=sys.stderr)
+            hint = " Check the run folder before retrying." if argv and argv[0] == "run" else ""
+            print("Lab output closed." + hint, file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print("Interrupted. No result confirmed. Check the folder before starting a new run.",

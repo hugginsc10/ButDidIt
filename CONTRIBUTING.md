@@ -20,6 +20,12 @@ The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change a
 
 If pytest is already installed, `python3 -m pytest -q tests examples` runs the same test classes. Use `python3 -m` so the current source package is importable. With an installed wheel, copy [the example](examples/test_your_checker.py) into your own tests.
 
+## Test an adapter
+
+Run `python3 -m unittest discover -s tests -p 'test_agent*.py' -v` for offline checks. Keep tests deterministic with synthetic client messages. Verify what reached the lab, the exact answer it saved and what happened when the client stopped. A passing replay of recorded evidence cannot prove a live integration works.
+
+For optional live trials, read [the adapter guide](ADAPTERS.md). Use a private folder outside this checkout and a fresh session for every task. The generated folder names are ignored at the repository root as an extra precaution. Never commit live replies or client logs. Do not invoke a paid client in CI.
+
 ## Add a regression
 
 A tool-specific regression can live in `tests/` without changing the portable case library. For example, [the Git integration tests](tests/test_git_scan.py) require an empty folder to pass and a missing folder to withhold on the same revision.

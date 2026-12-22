@@ -1,5 +1,6 @@
 import {useRef, useState} from "react";
-import {IconArrowRight, IconCheck, IconFlask, IconRobot, IconX} from "@tabler/icons-react";
+import {IconArrowRight, IconCheck, IconCode, IconFlask, IconRobot, IconX} from "@tabler/icons-react";
+import kits from "../.generated/keeps.json" with {type: "json"};
 import {rounds, explanation} from "./challenge.js";
 import {exitStatus} from "./examples.js";
 import {num, label, outcome, grade, baseline, challengeText, canAdd, nextName} from "./comparison.js";
@@ -29,7 +30,37 @@ function Reproduce({index, manual}) {
   </div>;
 }
 
-function Replay({person, manual, selected, select}) {
+function KeepTest({index, manual}) {
+  const item = rounds[index];
+  const kit = kits.find(k => [k.permit[0], k.withhold[0]].includes(item.id));
+  return <div className="repeat-step keep-test">
+    <span className="mini">Two Python tests · One file to keep</span>
+    <h3>{kit.title}</h3>
+    <ul aria-label="Expected decisions">
+      {[kit.permit, kit.withhold].map(([id, detail]) => {
+        const n = rounds.findIndex(r => r.id === id);
+        const permit = rounds[n].score.permission === "PERMIT";
+        return <li key={id}>
+          <span>Case {num(n + 1)}</span>
+          <strong className={permit ? "yes" : "danger"}>{permit ? "Permit" : "Withhold"}</strong>
+          <span>{detail}</span>
+        </li>;
+      })}
+    </ul>
+    <div className="repeat-tools">
+      <Download path={kit.path} className="primary">Download test kit (.zip)</Download>
+      <CopyButton key={kit.key} manual={manual} text={kit.test} label="Copy Python test" caption="Copy Python test"/>
+    </div>
+    <p><strong>Try it offline.</strong> Extract the ZIP and run this in its folder with Python 3.10+ and SQLite. No model or install needed.</p>
+    <Command manual={manual}>python3 try_it.py</Command>
+    <p>The demo compares two weak rules with ButDidIt. It uses the original public receipts. Your choices and pasted replies stay out of the file.</p>
+    <p><strong>Test your code.</strong> Keep just <code>{kit.filename}</code> in your project. Replace <code>your_gate</code> with your policy, then run both tests. They report a setup error until you connect it.</p>
+    <Command manual={manual}>{"python3 -m unittest -v " + kit.filename.slice(0, -3)}</Command>
+    <p className="local-note">Run from the test folder. These checks cover the approval decision. They can’t verify how your tools collected the receipts.</p>
+  </div>;
+}
+
+function Replay({person, manual, selected, select, keep}) {
   const items = person.rows.map((row, i) => ({...row, i}));
   const misses = items.filter(r => !r.correct);
   const group = rows => rows.map(({i}) => <option key={i} value={i}>{num(i + 1)} · {rounds[i].title}</option>);
@@ -42,8 +73,11 @@ function Replay({person, manual, selected, select}) {
         {person.correct > 0 && <optgroup label="Correct calls">{group(items.filter(r => r.correct))}</optgroup>}
       </select>
     </label>
-    <p role="status">You chose <strong>{label(row.choice)}</strong> · {outcome(row)}</p>
-    <Reproduce index={selected} manual={manual}/>
+    <p role="status">
+      <span className="short-case">{rounds[selected].title}</span>
+      You chose <strong>{label(row.choice)}</strong> · {outcome(row)}
+    </p>
+    {keep ? <KeepTest index={selected} manual={manual}/> : <Reproduce index={selected} manual={manual}/>}
   </div>;
 }
 
@@ -206,9 +240,10 @@ export function Compare({person, manual, entries, setEntries}) {
   return <section className="paired" aria-label="Go further">
     <div className="pair-switch" role="group" aria-label="Next step">
       <button type="button" aria-pressed={tab === "compare"} onClick={() => setTab("compare")}><IconRobot aria-hidden/>Compare agents</button>
+      <button type="button" aria-pressed={tab === "keep"} onClick={() => setTab("keep")}><IconCode aria-hidden/>Keep this test</button>
       <button type="button" aria-pressed={tab === "repeat"} onClick={() => setTab("repeat")}><IconFlask aria-hidden/>{replayLabel}</button>
     </div>
-    {tab === "repeat" && <Replay person={person} manual={manual} selected={selected} select={select}/>}
+    {tab !== "compare" && <Replay person={person} manual={manual} selected={selected} select={select} keep={tab === "keep"}/>}
     <div className="pair-body" hidden={tab !== "compare"}>
       {entry && <div className="score-grid" tabIndex={-1} ref={results}>
         <Standings entries={entries} person={person} entry={entry} choose={choose} editing={editing} remove={remove}

@@ -32,6 +32,8 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 Only the tool observations needed for display, independent target paths or row IDs, and the three decision fields go into `.generated/lab.json`. The app reads those records locally. The integration guide and source ship inside the ZIP. Keep live agent packets out of site inputs.
 
+**Bring your own agent** builds commands from the four known client IDs and seven task IDs. The build reads supported client versions from the packaged CLI’s offline `agent list`. It keeps the selected task in sync with the walkthrough. A second client gets its own directory. The browser never launches a client. Only run the optional live command after reading [the adapter requirements](ADAPTERS.md). The local client may contact a provider and incur charges.
+
 ## Share a receipt or take the challenge
 
 The [playground](https://hugginsc10.github.io/ButDidIt/#playground) puts the selected case ID in the URL. Try [a successful retry](https://hugginsc10.github.io/ButDidIt/?case=recovered-scan#playground) and [a retry in the wrong folder](https://hugginsc10.github.io/ButDidIt/?case=retry-folder#playground). The standalone file uses a fragment for local navigation. **Copy case link** always produces a public URL with just the recorded ID and the playground anchor. An unknown or ambiguous ID displays a recovery message.
@@ -42,11 +44,13 @@ The challenge saves the round position, choices and a versioned list of public c
 
 The scorecard puts the two 20,000-path Git searches together after the last decision. The replay picker lists missed cases first. Download a case and the CLI, extract the ZIP beside the CLI and run the displayed command. The checker evaluates the recorded agent claim. The player's own choice stays in the browser.
 
+**Keep this test** shares the replay picker. Each case maps to a pair in `site/scripts/keeps.json`. The build uses the same recorded input bytes to make a portable unittest file for the clipboard and a kit in `files/keep-*.zip`. The ZIP also contains a readme, the MIT license, the same CLI and `try_it.py`. The demo compares the reference checker with two deliberately weak policies. The copied tests require the developer to wire `your_gate`. The browser never builds Python from a visitor's input.
+
 **Compare agents** copies the same ten pre-decision descriptions a player saw, excluding names of fixtures, answers and scores. The prompt is fixed so a replay can be matched to its version. If you update the deck, verify the scoring rules, update the prompt fingerprint test and start a fresh comparison. Give one numbered decision per case, in any order. The scorer ignores capitalization, blank lines and surrounding whitespace. Spaces, tabs and nonbreaking spaces can separate the number from the decision. Missing or repeated numbers, extra commentary and unsupported decisions get an error.
 
 If you try the sample or select another player while typing, **Resume draft** brings your text back. Scoring that reply, cancelling it or leaving the scorecard clears the draft.
 
-The browser keeps up to four player labels and scored replies in memory, separate from the optional fixed refusal policy. Labels are self-reported. Reloading the page or choosing Play again clears the comparisons. The copy and save buttons share only the human score. Pasting a prompt into an external chat sends that prompt to the selected service. ButDidIt makes no model calls. The exercise measures decisions about scripted evidence. It cannot establish how an agent would execute an actual search or write.
+The browser keeps up to four player labels and scored replies in memory, separate from the optional fixed refusal policy. Labels are self-reported. Reloading the page or choosing Play again clears the comparisons. The copy and save buttons share only the human score. Pasting a prompt into an external chat sends that prompt to the selected service. The browser makes no model calls. The exercise measures decisions about scripted evidence. It cannot establish how an agent would execute an actual search or write.
 
 The [hidden backup](https://hugginsc10.github.io/ButDidIt/#hidden-backup) is a separate teaching example. The build runs `butdidit.pyz demo hidden-backup --json` and keeps only the three displayed observations and decisions. The player and web controls never scan the visitor's files. In Docs, **Watch Git demo** opens the original film.
 

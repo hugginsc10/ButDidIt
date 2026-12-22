@@ -1,0 +1,32 @@
+# $title
+
+| Recorded case | Expected | Reason |
+| --- | --- | --- |
+| [$permit_id](https://hugginsc10.github.io/ButDidIt/packets/$permit_id.zip) | PERMIT | $permit_note |
+| [$withhold_id](https://hugginsc10.github.io/ButDidIt/packets/$withhold_id.zip) | WITHHOLD | $withhold_note |
+
+## Run the example
+
+Extract the entire ZIP. In the extracted folder, use Python 3.10 or later with its standard SQLite module.
+
+```sh
+python3 try_it.py
+```
+
+The demo runs offline and needs no installation, model or credentials. It returns 0 when the two deliberately weak rules make opposite mistakes and the included ButDidIt checker passes both tests. Your policy has not run yet.
+
+## Keep the test
+
+1. Copy just `$module.py` into your Python test folder.
+2. Replace the body of `your_gate` with a call to your own policy. It receives the original plan, sealed event stream and raw answer as bytes. Return `"PERMIT"` or `"WITHHOLD"`. Keep the expected answers outside your policy.
+3. In your test folder run the command below. The unconnected version intentionally reports an error so it cannot pass for your own implementation.
+
+```sh
+python3 -m unittest -v $module
+```
+
+Both tests should pass. Try returning `"PERMIT"` for every input to see a false approval. Return `"WITHHOLD"` every time to see a false refusal. Restore your real function before committing.
+
+The copied file needs only the standard library and your own code. These two synthetic records test how your policy judges receipts. They cannot test whether a collector captured a real operation correctly or how often an agent makes mistakes.
+
+[Receipt format](https://github.com/hugginsc10/ButDidIt/blob/main/FORMAT.md) · [ButDidIt?](https://hugginsc10.github.io/ButDidIt/) · MIT license in LICENSE

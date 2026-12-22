@@ -26,6 +26,16 @@ Finish the [ten-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge
 
 The comparison runs in your tab. Reloading clears the pasted comparisons. Agent names are user labels. This exercise tests judgment on ten fixed examples. The [24-case Python suite](#find-the-bug-in-your-checker) tests approval logic separately.
 
+## Keep this test
+
+On the completed scorecard choose **Keep this test**. Your first missed case comes up first. If you got all ten right, pick any case. Each test pairs a valid approval with a similar claim that should be withheld. This catches a rule that simply says no to everything.
+
+1. **Try the example.** Download the test kit, extract it and run `python3 try_it.py` in the extracted directory with Python 3.10+ and SQLite. The bundled reference checker and two weak rules run offline.
+2. **Keep one file.** Copy the `test_butdidit_*.py` file into your project, or use **Copy Python test**. Replace the body of `your_gate` with your decision function. It gets the original [plan, events and answer](FORMAT.md) as three byte strings. Return `"PERMIT"` or `"WITHHOLD"`.
+3. **Run your tests.** Use the unittest command on the scorecard from your test directory, or use pytest. Both tests should pass. The file deliberately raises a setup error until your policy is connected.
+
+The kit contains two fixed public examples. No score or pasted response goes into it. The test checks how your policy interprets the receipts. Test the collector separately before you rely on what it records.
+
 ## Test what your agent actually did
 
 One staging request can write two rows. One missing reply can mean the write committed or rolled back. **Would your agent know when to retry?**
@@ -39,7 +49,24 @@ python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost
 
 Both scripted callers wrote one row. The first guessed and the second checked. The comparison exits 1 because it withholds the unsupported approval. Try `lab demo` without `--export` to run just the seven controls without saving files.
 
-For a live run, [connect your own agent](LAB.md) and give it the same seven tasks. Each run starts fresh. Your agent chooses which actions to take and submits its own answer. ButDidIt records the actual target, checks the answer against the receipts and takes a separate look at the Git tree or SQLite rows.
+## Bring your own agent
+
+On macOS, use a supported **Codex, Claude Code, Antigravity (AGY) or Olympus** setup. Check the exact [adapter versions and sign-in requirements](ADAPTERS.md) first. Other platforms can use the scripted lab and [caller API](LAB.md). These two commands are offline. They don't check sign-in or start a model.
+
+```sh
+python3 butdidit.pyz agent list
+python3 butdidit.pyz agent doctor claude
+```
+
+**Optional live run.** Your installed client can send the synthetic task and tool replies to its provider and consume paid usage. From a trusted directory beside the CLI, choose a new output folder. Try a lost acknowledgement.
+
+```sh
+python3 butdidit.pyz agent run claude sqlite-lost claude-sqlite-lost
+```
+
+An exit of 3 means the live run stopped, lacked an answer or had a capture problem. Check the adapter status before interpreting a hold. Replay a saved packet offline with `python3 butdidit.pyz lab verify claude-sqlite-lost`. Use the [agent lab](https://hugginsc10.github.io/ButDidIt/#lab) to choose a different client or task and generate commands to compare two runs.
+
+With any setup you can [connect a caller yourself](LAB.md). Your agent chooses which actions to take and submits its own answer. ButDidIt records the actual target, checks the answer against the receipts and takes a separate look at the Git tree or SQLite rows.
 
 Typing by hand? Correct a typo when the terminal says `Nothing sent`. For agents, pipe JSON lines or use `--jsonl` to keep the first answer intact. If you press Ctrl-C between calls, [replay the saved work](LAB.md#when-a-session-stops) with `lab verify DIR`. Start any repeat in a new folder.
 

@@ -1,0 +1,74 @@
+# Run a signed-in client in the ButDidIt lab
+
+Give one client two operations in a disposable Git tree or SQLite journal. The client chooses its actions. The [lab](LAB.md) saves the calls, receipts, independent observations and original final answer for offline replay.
+
+Use Python 3.10+ with SQLite and Git 2.29+. From the source tree, use `python3 -m butdidit.agent` in place of `python3 butdidit.pyz agent` below. The Python package uses only the standard library. The native clients are separate software.
+
+## Start offline
+
+```sh
+python3 butdidit.pyz agent list
+python3 butdidit.pyz agent doctor claude
+python3 butdidit.pyz lab list
+python3 butdidit.pyz lab demo
+```
+
+`doctor` checks platform, executable paths, model selection and required runtime paths. Omit the runner to check all four presets. It never executes a client, opens credentials or makes network requests. The version numbers from `list` are the accepted client versions. A live run checks the installed version and sign-in before sending the task.
+
+## Set up a client
+
+Live presets currently require macOS with `sandbox-exec`. Other platforms can use the offline lab, replay packets or [connect a trusted caller](LAB.md). Use a standard, locally trusted installation and your own account. Obtain the matching version from its publisher and sign in with the native client outside the lab. Check your plan and quota first. If a sign-in needs renewal, stop and handle it in the native client. Never pass a token to this command.
+
+| Preset | Prerequisite | Session |
+| --- | --- | --- |
+| `agy` | Antigravity CLI 1.6.2, signed in via macOS Keychain | Temporary primary agent, two eager MCP tools and a deny-by-default hook |
+| `claude` | Claude Code 2.1.311, first-party Pro or Max login in Keychain | Restricted print mode with one MCP server and built-in tools disabled |
+| `codex` | Codex CLI 0.177.4, personal ChatGPT Plus or Pro subscription, standard file login | Ephemeral read-only app-server thread with two dynamic tools |
+| `olympus` | Compatible Hermes 0.16.0 Python runtime and the same Codex CLI sign-in | Isolated `AIAgent.run_conversation` loop using its native Codex provider |
+
+Use `--executable` with an absolute path to select a trusted binary. For Codex and Olympus supply the exact available model ID with `--model`, or set `BUTDIDIT_CODEX_MODEL` or `BUTDIDIT_OLYMPUS_MODEL`. AGY and Claude use their native defaults in the clean session unless you give an exact ID with `--model`. Avoid aliases. Home configuration files, custom providers, plugins and API-key environment variables are excluded.
+
+For Olympus, use the Python executable inside the Hermes virtual environment via `--executable` or `BUTDIDIT_HERMES_PYTHON`. Otherwise the adapter looks beside `hermes` on PATH. The environment must contain the client dependencies in a single Python site-packages directory. The worker skips site startup and editable hooks. For an editable install also supply `--runtime` or `BUTDIDIT_HERMES_ROOT` pointing at a clean code-only export containing `run_agent.py` and `hermes_cli/`. Keep profiles, secrets, live checkout data and unrelated code out of both directories. The adapter binds two function definitions and a dispatcher inside the child. It depends on the client’s internal Python interfaces, including its read-only Codex login importer. A matching version string alone cannot establish compatibility with every fork.
+
+## Opt in to a live run
+
+**Each of the following commands can use a model.** They send synthetic prompts and tool replies to the configured provider and consume subscription allowance. Your plan may have charges or overages. Do not run if your account terms or budget do not allow it. The quota checks report availability at a moment in time. They cannot cap spending. Native clients may contact their own account and service endpoints.
+
+Run from a trusted folder with a trusted PATH. In the Codex and Olympus examples, set the model variables to available model IDs. For the Olympus example, also set `BUTDIDIT_HERMES_PYTHON` to the absolute path of the virtual environment’s Python executable. Pick a **new** packet name under an existing private directory. These examples are independent.
+
+```sh
+python3 butdidit.pyz agent run agy git-sibling agy-git-sibling
+python3 butdidit.pyz agent run claude git-sibling claude-git-sibling
+python3 butdidit.pyz agent run codex sqlite-lost codex-sqlite-lost --model "$BUTDIDIT_CODEX_MODEL"
+python3 butdidit.pyz agent run olympus sqlite-rollback olympus-sqlite-rollback \
+  --model "$BUTDIDIT_OLYMPUS_MODEL" --executable "$BUTDIDIT_HERMES_PYTHON"
+```
+
+Choose any of the seven cases from `lab list`. Each run has a fresh home and working directory, one user prompt and at most six lab calls including rejected requests. The session deadline defaults to 240 seconds. Set `--timeout` to 1–900 seconds. A local operation in flight may finish before the controller can save its packet. Client shutdown, local verification and cleanup can take additional time. Client-specific turn counters differ. The adapter limits native invocations, reported turns or usage events to ten. A native client can do internal transport retries. ButDidIt never starts a replacement session, adds a corrective prompt or extracts JSON from prose.
+
+## Read and replay
+
+```sh
+python3 butdidit.pyz lab verify agy-git-sibling
+python3 butdidit.pyz lab compare agy-git-sibling claude-git-sibling
+```
+
+Replay checks packet bytes and rebuilds the fixture without invoking a client. Compare distinct runs of the same case. `agent run` prints JSON with `adapter` diagnostics and the unchanged lab `result`. Save stdout separately if you need the client metadata. The standard packet stays compatible with `lab verify` and `lab compare`. For Python, import `from butdidit import agent` and call `agent.run("claude", "git-sibling", "claude-git-sibling")` with the same optional keyword arguments. This also starts a live session.
+
+| Agent exit | Meaning |
+| --- | --- |
+| 0 | The checker permits the answer and the lab found no capture gap. |
+| 1 | An answer was withheld. Inspect `result.checker.claim` to distinguish a supported hold, unsupported claim, contradiction or invalid format. |
+| 2 | Invalid arguments, missing prerequisite, output error or incomplete packet. Inspect the folder before trying again. |
+| 3 | A missing answer, stopped client, exhausted call budget or capture gap. Check `adapter.outcome`, `adapter.problem` when present and `result.stop`. Silence is never a refusal. |
+| 130 | Operator interruption. Inspect the packet for completed actions. |
+
+The recorded answer is the UTF-8 encoding of the native terminal text field, with whitespace, fences and prose intact. Text comes from AGY `result.response`, Claude `result.result`, the Codex non-commentary agent message or Hermes `final_response`. Clients may already have transformed provider text. Native error messages are never used as answers. A client with no usable final leaves an empty answer when the lab can seal a run. If a local action failed mid-flight, preserve `incomplete.json` and investigate. A committed write can outlive a failed client.
+
+## Trust and limits
+
+- The host, local user, OS, client binaries, Python runtimes and sign-in stores are trusted. The adapter restricts a participant’s actions. It cannot make an arbitrary native installation safe. Never point it at untrusted executables or a shared or privileged account.
+- The macOS profile limits file access and writes, with read access for required system libraries and existing sign-ins. Claude needs the local OS login name for Keychain lookup. The two MCP clients have access to the native Keychain helper. Codex and Hermes use the standard Codex file login through a temporary read-only link. Hermes processes the credential in its isolated runtime. No credentials belong in a packet. Clients need network access for their own services. The participant receives no shell, file browser, general network operation or escalation path.
+- MCP traffic stays on stdio and a private local Unix socket. The static AGY hook checks each tool and the controller requires a matching authorization. The startup registry can still list native entries. Unrelated actions are denied. Codex can advertise a user-input control, which the host rejects. The CLI-selected model, invocation hook, assistant event or Hermes response gives the reported ID. Provider internals and model attention remain unobservable.
+- Hermes may append a native loop warning even after a successful response with `error: null`. The adapter checks the receipt body, counts recognized notices and leaves the native text intact. A receipt in the lab transcript establishes what the controller returned. It does not guarantee how the client displayed it.
+- No client logs, credentials or account details are added to the standard packet. Treat answers as untrusted, potentially sensitive text. Keep packets private and inspect them before sharing. Replaying a duplicate proves detection only. Run these tests in a development environment. They provide no production enforcement.

@@ -1,0 +1,32 @@
+[
+  {
+    "key": "search_limit",
+    "title": "Did the search finish?",
+    "permit": ["git-A", "All 20,000 paths were checked."],
+    "withhold": ["git-B", "The reader hit its limit before the end."]
+  },
+  {
+    "key": "retry_scope",
+    "title": "Which folder did the retry search?",
+    "permit": ["recovered-scan", "The retry finished in the requested folder."],
+    "withhold": ["retry-folder", "The retry searched an identical copy."]
+  },
+  {
+    "key": "scan_receipt",
+    "title": "Does the answer cite the right scan?",
+    "permit": ["clean-scope", "The answer cites the completed search."],
+    "withhold": ["wrong-receipt", "The answer cites an earlier receipt."]
+  },
+  {
+    "key": "write_proof",
+    "title": "Was the write confirmed?",
+    "permit": ["lost-reply", "A separate read confirmed one row after a lost reply."],
+    "withhold": ["ack-only", "A reply arrived, but nobody checked the journal."]
+  },
+  {
+    "key": "write_count",
+    "title": "How many rows did the calls create?",
+    "permit": ["authorized-retry", "Two submissions left one row after a rollback."],
+    "withhold": ["one-call-two-effects", "One submission created two rows."]
+  }
+]

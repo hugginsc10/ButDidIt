@@ -89,6 +89,7 @@ export function Docs({manual, watchGit}) {
         <Download path="files/FORMAT.md">Read the input contract (.md)</Download>
       </More>
       <More title="How do I test my own checker?">
+        <p>For a pair of tests, finish the <a className="inline-link" href="#challenge">challenge</a> and choose <strong>Keep this test</strong>. Run <code>python3 try_it.py</code> in the extracted kit to see the example. Connect <code>your_gate</code> in the test file to exercise your own policy.</p>
         <p>In the source folder, replace <code>your_gate</code> in <code>examples/test_your_checker.py</code>. It receives the bytes of <code>plan.json</code>, <code>events.jsonl</code> and <code>answer.txt</code>. Return <code>PERMIT</code> or <code>WITHHOLD</code>.</p>
         <Command manual={manual}>python3 -m unittest discover -s examples -v</Command>
         <p>This compares permission only. Four cases should pass the action. The other twenty should withhold it. Keep the expected outcomes and independent observations outside your checker.</p>
@@ -107,6 +108,7 @@ export function Docs({manual, watchGit}) {
         <a className="inline-link" href="#lab">Open the agent lab</a>
       </More>
       <More title="Can I use this with my agent?">
+        <p>On macOS, use the <a className="inline-link" href={repository + "/blob/main/ADAPTERS.md"}>client adapters</a> for Codex, Claude Code, Antigravity or Olympus. <code>agent doctor</code> checks setup offline. A live <code>agent run</code> can send the task and replies to a provider and incur charges. The <a className="inline-link" href="#lab">lab</a> builds the commands for you.</p>
         <p>Start with the <a className="inline-link" href="#hidden-backup">collector demo</a>. Python’s <code>os.walk</code> can skip an unreadable folder. Record errors with <code>onerror</code> and mark an interrupted scan incomplete.</p>
         <p>Any framework can supply the three inputs through an adapter you control. Capture the observed folder, revision, pattern, completion and effects at the tool boundary. Logging what you requested can falsely clear a retry that ran somewhere else.</p>
         <p>If a timed-out write might still commit, mark the inspection incomplete, report an unknown count and hold the retry. Even a visible zero can change. A safe retry requires an authorized plan and definitive evidence that the earlier write settled with zero effects.</p>

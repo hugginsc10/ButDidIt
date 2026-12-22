@@ -1,8 +1,10 @@
 import {useState} from "react";
 import {IconArrowLeft, IconChevronRight, IconDatabase, IconGitBranch} from "@tabler/icons-react";
 import runs from "../.generated/lab.json" with {type: "json"};
+import toolkit from "../.generated/toolkit.json" with {type: "json"};
 import {Command, Download} from "./Controls.jsx";
 import {repository} from "./links.js";
+import {recipe, runners} from "./agents.js";
 import {amount, explain, folder, groups, observed} from "./lab.js";
 
 function TaskPicker({name, choose}) {
@@ -62,6 +64,74 @@ function Walkthrough({name}) {
   </div>;
 }
 
+function Client({id, choose, except, children}) {
+  const hint = except ? "second-hint" : "first-hint";
+  return <div>
+    <label>{children}
+      <select value={id} onChange={e => choose(e.target.value)} aria-describedby={hint}>
+        {runners.filter(([key]) => key !== except).map(([key, label]) =>
+          <option key={key} value={key}>{label}</option>)}
+      </select>
+    </label>
+    <p className="client-hint" id={hint} role="status">
+      Requires {id === "olympus" ? "Hermes" : runners.find(([key]) => key === id)[1]} {toolkit.clients[id]}.
+      {id === "olympus" && <> Use a clean Hermes environment with Codex {toolkit.clients.codex} sign-in.</>}
+      {id === "claude" && " Use a Claude Pro or Max sign-in in Keychain."}
+      {id === "agy" && " Use the native Keychain sign-in."}
+      {id === "codex" && " Use a personal ChatGPT Plus or Pro file login."}
+      {(id === "codex" || id === "olympus") &&
+        <> In your terminal, export <code>BUTDIDIT_{id.toUpperCase()}_MODEL</code> with a supported <code>gpt-</code> model ID.</>}
+    </p>
+  </div>;
+}
+
+function Adapters({task, choose, manual}) {
+  const [first, setFirst] = useState("claude");
+  const [second, setSecond] = useState("codex");
+  const commands = recipe(first, task, second);
+  const change = id => {
+    if (id === second) setSecond(first);
+    setFirst(id);
+  };
+  return <section className="quickstart adapter" aria-labelledby="adapter-title">
+    <div>
+      <h3 id="adapter-title">Bring your own agent</h3>
+      <p>Give a local client the two lab tools. It decides when to retry and what to claim. ButDidIt checks its answer against the receipts and the actual files or rows.</p>
+      <div className="adapter-pick">
+        <Client id={first} choose={change}>Agent</Client>
+        <label>Lab task
+          <select value={task} onChange={e => choose(e.target.value)}>
+            {groups.map(({name, tasks}) => <optgroup key={name} label={name}>
+              {tasks.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+            </optgroup>)}
+          </select>
+        </label>
+      </div>
+      <p>Live adapters require macOS and a supported client. The browser only prepares commands. Copy them into a terminal beside the CLI.</p>
+      <a className="text-link" href={repository + "/blob/main/ADAPTERS.md"}>Check adapter requirements <IconChevronRight size={18} aria-hidden/></a>
+    </div>
+    <div className="commands">
+      <p><strong>1. Check setup offline.</strong> This checks paths and settings. The live run checks versions and sign-in.</p>
+      <Command manual={manual}>{commands.doctor}</Command>
+      <p><strong>2. Run one live task.</strong> Your client can send the synthetic task and tool replies to its provider. Usage may cost money. Use a new folder for every run.</p>
+      <Command manual={manual}>{commands.run}</Command>
+      <p><strong>3. Replay offline.</strong> Check the saved packet. A withheld approval exits 1. If the live run exited 3, check the client status before interpreting the replay.</p>
+      <Command manual={manual}>{commands.verify}</Command>
+      <details>
+        <summary>Compare a second agent <IconChevronRight size={19} aria-hidden/></summary>
+        <div className="commands">
+          <Client id={second} choose={setSecond} except={first}>Second agent</Client>
+          <p>Check setup first. The second run uses the same task and may incur another charge.</p>
+          <Command manual={manual}>{commands.secondDoctor}</Command>
+          <Command manual={manual}>{commands.secondRun}</Command>
+          <p>Compare both saved runs offline. A single run can show what went wrong. It can’t rank agents.</p>
+          <Command manual={manual}>{commands.compare}</Command>
+        </div>
+      </details>
+    </div>
+  </section>;
+}
+
 export function AgentLab({manual}) {
   const [name, setName] = useState("sqlite-duplicate");
   return <section className="section lab" id="lab" tabIndex={-1} aria-labelledby="lab-title">
@@ -86,6 +156,7 @@ export function AgentLab({manual}) {
         <p>Both wrote once. Only one checked. The comparison exits 1 because the guess lacks proof.</p>
       </div>
     </div>
+    <Adapters task={name} choose={setName} manual={manual}/>
     <div className="quickstart">
       <div>
         <h3>Let your agent choose</h3>

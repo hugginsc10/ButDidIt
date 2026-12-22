@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -44,7 +45,7 @@ def verify_files(root, offline):
         require((root / name).is_file() and name not in seen, name)
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
-    require(len(seen) == 45, "Unreviewed changes to the download set")
+    require(len(seen) == 50, "Unreviewed changes to the download set")
     for folder in ("files", "packets"):
         actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
         require(actual == {n for n in seen if n.startswith(folder + "/")},
@@ -76,6 +77,7 @@ def packets(base, root, records):
     all_records.update({"first-" + k: v for k, v in records["prefixes"].items()})
     all_records.update({"git-" + k: v for k, v in records["git"].items()})
     require(len(all_records) == 31, "Wrong number of records")
+    verify_kits(base, root, all_records)
     for key, value in all_records.items():
         with ZipFile(root / "packets" / (key + ".zip")) as z:
             require(sorted(z.namelist()) == sorted(key + "/" + n for n in FILES), key)
@@ -88,6 +90,29 @@ def packets(base, root, records):
         require(json.loads(out) == result, "Decision mismatch " + key)
         count[code] += 1
     return count
+
+
+def verify_kits(base, root, records):
+    pack = runpy.run_path(str(SITE / "scripts/package.py"))
+    build = pack["test_kits"]
+    metadata = []
+    for name, members, kit in build(records, (base / "butdidit.pyz").read_bytes(),
+                                     (SITE.parent / "LICENSE").read_bytes()):
+        metadata.append(kit)
+        with ZipFile(root / kit["path"]) as z:
+            expected = {name + "/" + file: data for file, data in members.items()}
+            require(sorted(z.namelist()) == sorted(expected), kit["path"])
+            for path, data in expected.items():
+                require(z.read(path) == data, f"Changed kit file {path}")
+            z.extractall(base)
+        cwd = base / name
+        out, _ = run(cwd, ["-I", "try_it.py"])
+        require("FALSE REFUSAL" in out and "FALSE APPROVAL" in out, "Missing controls")
+        # A developer who copies the test without connecting a gate must see errors.
+        _, err = run(cwd, ["-m", "unittest", kit["filename"]], 1)
+        require("errors=2" in err and "Replace your_gate" in err, "Unconfigured test passed")
+    require(len(metadata) == 5 and metadata == json.loads((SITE / ".generated/keeps.json").read_bytes()),
+            "Test kit and scorecard disagree")
 
 
 def compare_source(archive, checkout, sources):
@@ -134,11 +159,14 @@ def verify_source(base, root, records):
         compare_launcher(archive, SITE.parent)
     info = json.loads((SITE / ".generated/toolkit.json").read_bytes())
     version, _ = run(base, ["butdidit.pyz", "--version"])
-    require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest()),
+    listing, _ = run(base, ["butdidit.pyz", "agent", "list"])
+    clients = dict(item.split() for item in listing.splitlines())
+    require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest(),
+                         clients=clients),
             "CLI metadata mismatch")
     docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
-                 src / "CONTRIBUTING.md", src / "LAB.md"]:
+                 src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
@@ -172,6 +200,11 @@ def verify_source(base, root, records):
     restored, _ = run(base, [str(SITE / "scripts/lab_preview.py"), "butdidit.pyz"])
     require(json.loads(restored) == json.loads(lab), "Stale agent lab walkthrough")
     for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
+        names, _ = run(cwd, [*launcher, "agent", "list"])
+        require(names == listing, "Inconsistent adapter versions")
+        # The clean test environment has no selected model. No live client is started.
+        check, _ = run(cwd, [*launcher, "agent", "doctor", "codex"], 2)
+        require("specify_model" in check, "Missing offline model selection check")
         names, _ = run(cwd, [*launcher, "lab", "list"])
         require(sorted(names.splitlines()) == sorted(json.loads(lab)), "Agent lab task list")
         run(cwd, [*launcher, "lab", "demo", "--export", "lab-demo"])

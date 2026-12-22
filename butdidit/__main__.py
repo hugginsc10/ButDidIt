@@ -173,6 +173,9 @@ def _human(result):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["agent"]:
+        from .agent import main as agent_main
+        return agent_main(argv[1:])
     if argv[:1] == ["lab"]:
         from .lab import main as lab_main
         return lab_main(argv[1:])
@@ -180,6 +183,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="butdidit", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
+    sub.add_parser("agent", help="check local clients or run one on a disposable lab task")
     sub.add_parser("lab", help="run and verify agent tasks in disposable Git and SQLite workspaces")
     demo = sub.add_parser("demo", help="show scripted failure and recovery examples")
     demo.add_argument("example", nargs="?", choices=["hidden-backup"],

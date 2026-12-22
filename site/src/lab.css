@@ -50,6 +50,20 @@ nav a[aria-current="page"] {text-decoration:underline;text-underline-offset:.35e
 .lab .lab-note {margin:0 0 clamp(32px,4vw,58px)}
 .lab .quickstart p+.text-link {margin-top:12px}
 .lab .commands {min-width:0}
+.adapter>div {min-width:0}
+.adapter .commands strong {color:var(--white);font-weight:640}
+.adapter .command+p {margin-top:7px}
+.adapter-pick {margin:24px 0;display:grid;gap:16px}
+.adapter .client-hint {font-size:15px;line-height:1.5;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+.adapter label {display:grid;gap:7px;min-width:0;font-weight:620;font-size:16px}
+.adapter select {
+  min-width:0;width:100%;background:#13191e;border-radius:9px;border:1px solid #59656f;
+  font:580 17px/1.45 Inter,sans-serif;letter-spacing:-.015em;color:var(--lime);padding:12px;min-height:48px
+}
+.adapter summary {min-height:48px;justify-content:space-between;color:var(--lime);font-weight:640;gap:8px}
+.adapter summary svg {flex-shrink:0;margin-right:5px}
+.adapter details .commands {margin-top:12px}
+.adapter details {border-top:1px solid var(--line);margin-top:7px;padding-top:6px;min-width:0}
 @media(hover:hover) {
   .lab-calls button:hover,.lab-picker button:hover {border-color:var(--white)}
 }

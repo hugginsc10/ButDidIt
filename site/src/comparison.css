@@ -15,7 +15,7 @@
 .in-results .share-actions {margin-top:14px}
 .paired,.two-zeros {text-align:left;background:#0e1317fa;border:1px solid #475460;border-radius:19px;overflow:hidden;margin:18px 0}
 .pair-switch {display:flex;align-items:stretch;background:#10161b;border-bottom:1px solid #35404a}
-.pair-switch button {padding:15px 9px;flex:1;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:660;min-height:48px;color:var(--gray);line-height:1.35}
+.pair-switch button {min-width:0;text-wrap:balance;padding:15px 9px;flex:1;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:660;min-height:48px;color:var(--gray);line-height:1.35}
 .pair-switch button[aria-pressed=true] {color:var(--lime);box-shadow:0 -2px var(--lime) inset;background:#c2fd5608}
 .pair-switch button:focus-visible {outline-offset:-5px}
 .pair-switch button svg {width:21px;height:21px}
@@ -81,8 +81,25 @@
 .zero-pair b {font-size:18px}
 .replay-picker {padding:23px 26px 0;text-align:left}
 .replay-picker label {margin-top:0}
+.replay-picker .short-case {display:none}
+.replay-picker select {text-overflow:ellipsis}
 .replay-picker select {margin:8px 0;border-radius:9px;display:block;max-width:100%;width:100%;min-height:48px;background:var(--ink);color:var(--white);border:1px solid var(--border);font:560 16px/1.5 Inter,sans-serif;padding:8px}
 .replay-picker .repeat-step {border-top:1px solid var(--line);margin-top:14px;padding-inline:0}
+.keep-test ul {list-style:none;padding:0;margin:15px 0}
+.keep-test li {display:grid;grid-template-columns:5em 5em 1fr;gap:8px 12px;align-items:baseline;padding:12px 0;line-height:1.45;color:var(--gray);font-size:16px}
+.keep-test li+li {border-top:1px solid var(--line)}
+.keep-test li span:first-child {font:500 14px var(--mono);color:var(--dim)}
+.keep-test p strong {color:var(--white)}
+.keep-test code {overflow-wrap:anywhere}
+.keep-test .repeat-tools {margin:14px 0 21px;gap:10px 16px}
+.keep-test .copy-action {color:var(--white);background:transparent;border:1px solid var(--border)}
+.keep-test .copy-action:hover {border-color:var(--lime)}
+@media(max-width:600px) {
+  .replay-picker .short-case {display:block;color:var(--white);margin-bottom:3px}
+  .pair-switch button svg {display:none}
+  .keep-test li {grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}
+  .keep-test li span:last-child {grid-column:1/-1}
+}
 .compare-tools .remove {margin-left:auto}
 .difference .calls>span>svg {color:currentColor;transform:none}
 .score-grid tbody th button {overflow-wrap:anywhere;word-break:break-word}
@@ -140,7 +157,7 @@
   .in-results .big-score strong {font-size:40px}
   .in-results .big-score span {font-size:12px}
   .in-results .mistakes div {font-size:13px}
-  .paired .pair-switch button {font-size:13px}
+  .paired .pair-switch button {font-size:13px;padding-inline:7px}
   .pair-body {padding-inline:12px}
   .paired th:first-child {width:30%}
   .paired tr>*:nth-child(2) {width:19%}

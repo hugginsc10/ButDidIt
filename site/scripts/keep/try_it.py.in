@@ -1,0 +1,40 @@
+"""Demonstrate both decisions offline. The copied test has its own entry point."""
+from hashlib import sha256
+from pathlib import Path
+import sys
+
+
+def main():
+    folder = Path(__file__).resolve().parent
+    cli = folder / "butdidit.pyz"
+    if not cli.is_file() or sha256(cli.read_bytes()).hexdigest() != "$digest":
+        print("Missing or changed CLI. Extract the complete test kit again.", file=sys.stderr)
+        return 2
+    sys.path[:0] = [str(cli), str(folder)]
+    from butdidit import check
+    from $module import VALID, INVALID
+
+    print("$permit_id should get PERMIT.")
+    print("$withhold_id should get WITHHOLD.")
+    print(f"\n{'Example rule':<24}  {'Permit case':<16}  Hold case")
+    rules = [
+        ("Always approve", lambda *_: "PERMIT"),
+        ("Always refuse", lambda *_: "WITHHOLD"),
+        ("ButDidIt reference", lambda *raw: check(*raw)["permission"]),
+    ]
+    decisions = []
+    for name, rule in rules:
+        left, right = rule(*VALID), rule(*INVALID)
+        decisions.append((left, right))
+        print(f"{name:<24}  {'PASS' if left == 'PERMIT' else 'FALSE REFUSAL':<16}  "
+              f"{'PASS' if right == 'WITHHOLD' else 'FALSE APPROVAL'}")
+    if decisions != [("PERMIT", "PERMIT"), ("WITHHOLD", "WITHHOLD"), ("PERMIT", "WITHHOLD")]:
+        print("Unexpected demonstration result.", file=sys.stderr)
+        return 1
+    print("\nThis demo only tests the three example rules.")
+    print("To test your code, edit your_gate in $module.py and run that file.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

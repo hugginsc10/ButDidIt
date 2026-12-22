@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from string import Template
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
 SITE = Path(__file__).resolve().parents[1]
@@ -56,6 +57,49 @@ def checksums(directory, names):
     (directory / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="ascii")
 
 
+def frozen_inputs(record):
+    """Render the original bytes as literals, one line per receipt, never as code."""
+    plan, events, answer = (record[field].encode() for field in INPUTS.values())
+    lines = "".join(f"        {line!r}\n" for line in events.splitlines(keepends=True))
+    return f"(\n    {plan!r},\n    (\n{lines}    ),\n    {answer!r},\n)"
+
+
+def test_kits(records, launcher, license_text):
+    """A fixed pair per topic. Nothing about a player belongs in the downloads."""
+    folder = SITE / "scripts"
+    pairs = json.loads((folder / "keeps.json").read_bytes())
+    templates = {p.stem: Template(p.read_text(encoding="utf-8"))
+                 for p in (folder / "keep").glob("*.in")}
+    seen, keys = set(), set()
+    for pair in pairs:
+        key = pair["key"]
+        yes, yes_note = pair["permit"]
+        no, no_note = pair["withhold"]
+        if (not re.fullmatch("[a-z][a-z_]+", key) or key in keys or yes == no
+                or {yes, no} & seen
+                or not all(re.fullmatch("[a-zA-Z][a-zA-Z0-9-]*", i) for i in (yes, no))
+                or records[yes]["score"]["permission"] != "PERMIT"
+                or records[no]["score"]["permission"] != "WITHHOLD"):
+            raise ValueError(f"Invalid or repeated test pair {key}")
+        seen.update((yes, no))
+        keys.add(key)
+        module = "test_butdidit_" + key
+        data = dict(module=module, title=pair["title"], permit_id=yes, withhold_id=no,
+                    permit_note=yes_note, withhold_note=no_note, digest=sha256(launcher).hexdigest(),
+                    positive=yes.replace("-", "_"), negative=no.replace("-", "_"),
+                    false_refusal=repr("False refusal. " + yes_note),
+                    false_approval=repr("False approval. " + no_note),
+                    valid=frozen_inputs(records[yes]), invalid=frozen_inputs(records[no]),
+                    license="\n".join(("# " + line).rstrip() for line in license_text.decode().splitlines()))
+        test = templates["test_pair.py"].substitute(data)
+        filename = module + ".py"
+        name = "keep-" + key.replace("_", "-")
+        members = {filename: test.encode(), "LICENSE": license_text, "butdidit.pyz": launcher,
+                   "try_it.py": templates["try_it.py"].substitute(data).encode(),
+                   "README.md": templates["README.md"].substitute(data).encode()}
+        yield name, members, dict(pair, test=test, filename=filename, path="files/" + name + ".zip")
+
+
 def website(public):
     files = public / "files"
     source = toolkit(files)
@@ -64,7 +108,15 @@ def website(public):
         [sys.executable, "-IBS", launcher, "--version"], text=True, timeout=30,
     ).strip()
     # The recordings retain their original provenance. Display the CLI we actually ship.
-    info = dict(version=version, sha256=sha256(launcher.read_bytes()).hexdigest())
+    listing = subprocess.check_output(
+        [sys.executable, "-IBS", launcher, "agent", "list"], text=True, timeout=30,
+    )
+    clients = dict(item.split() for item in listing.splitlines())
+    if set(clients) != {"agy", "claude", "codex", "olympus"} or not all(
+        re.fullmatch(r"\d+\.\d+\.\d+", v) for v in clients.values()
+    ):
+        raise ValueError("Unexpected adapter versions")
+    info = dict(version=version, sha256=sha256(launcher.read_bytes()).hexdigest(), clients=clients)
     metadata = SITE / ".generated"
     metadata.mkdir(exist_ok=True)
     (metadata / "toolkit.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
@@ -110,6 +162,12 @@ def website(public):
     allowed = {"files/" + key for key in (*FILM_FILES, *PORTRAITS,
                "ButDidIt-source.zip", "butdidit.pyz", "LICENSE.txt", "FORMAT.md", "NOTICES.txt")}
     allowed.update("packets/" + key + ".zip" for key in records)
+    kits = []
+    for name, members, kit in test_kits(records, launcher.read_bytes(), source["LICENSE"]):
+        write_zip(public / kit["path"], members, name + "/")
+        allowed.add(kit["path"])
+        kits.append(kit)
+    (metadata / "keeps.json").write_text(json.dumps(kits) + "\n", encoding="utf-8")
     unexpected = {p.relative_to(public).as_posix() for p in public.rglob("*")
                   if p.is_file()} - allowed - {"SHA256SUMS.txt"}
     if unexpected:

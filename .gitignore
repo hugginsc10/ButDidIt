@@ -32,5 +32,14 @@ __pycache__/
 /my-run/
 /new-packet/
 /stopped-run/
+# Local run folders from the adapter guide and command picker.
+/agy-sqlite-*/
+/agy-git-*/
+/claude-sqlite-*/
+/claude-git-*/
+/codex-sqlite-*/
+/codex-git-*/
+/olympus-sqlite-*/
+/olympus-git-*/
 /site/public/
 /site/.generated/

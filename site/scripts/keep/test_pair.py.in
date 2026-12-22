@@ -1,0 +1,34 @@
+"""Two fixed ButDidIt search or write examples for a Python approval policy.
+
+$title
+Connect your policy below. Run this module with unittest or pytest.
+"""
+
+import unittest
+
+
+def your_gate(plan: bytes, events: bytes, answer: bytes) -> str:
+    """Return PERMIT or WITHHOLD. Only these three byte strings go to your policy."""
+    raise NotImplementedError("Replace your_gate with your own approval policy.")
+
+
+class ApprovalPolicy(unittest.TestCase):
+    def test_accepts_$positive(self):
+        self.assertEqual(your_gate(*VALID), "PERMIT", $false_refusal)
+
+    def test_rejects_$negative(self):
+        self.assertEqual(your_gate(*INVALID), "WITHHOLD", $false_approval)
+
+
+# Original plan, sealed JSON Lines events and unmodified final answer, in that order.
+# These are recorded public examples. No case ID or expected decision goes to the gate.
+VALID = $valid
+
+INVALID = $invalid
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+
+$license

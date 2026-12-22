@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from butdidit import agent, agent_host as host, agent_mcp as mcp, agent_rpc as rpc, lab
-from butdidit.wire import encode
+from butdidit.wire import Invalid, encode
 
 
 class Script:
@@ -185,7 +185,7 @@ class Packets(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "packet with spaces"
 
-    def execute(self, caller, case="sqlite-clean", folder=None):
+    def execute(self, caller, case="sqlite-clean", folder=None, *, runner="codex"):
         directory = folder or self.path
         def fixture(s, *_):
             s.observed("gpt-example")
@@ -193,7 +193,7 @@ class Packets(unittest.TestCase):
 
         with patch.object(agent, "select", return_value=((None, ()), None)), \
                 patch.object(rpc, "run", side_effect=fixture):
-            report = agent.run("codex", case, directory)
+            report = agent.run(runner, case, directory)
         self.assertEqual(lab.verify(directory), report["result"])
         return report
 
@@ -253,11 +253,28 @@ class Packets(unittest.TestCase):
             s.start()
             for _ in range(7):
                 s.call("inspect", {})
-        report = self.execute(loop)
-        self.assertEqual(report["result"]["stop"], "call_limit")
-        self.assertEqual(report["result"]["calls"], 6)
-        self.assertEqual(report["result"]["executed"], 0)
-        self.assertEqual(agent.exit_code(report), 3)
+
+        for runner in ("codex", "olympus"):
+            with self.subTest(runner=runner):
+                report = self.execute(loop, folder=self.path.with_name(runner), runner=runner)
+                self.assertEqual(report["adapter"]["problem"], "call_limit")
+                self.assertEqual(report["result"]["stop"], "call_limit")
+                self.assertEqual(report["result"]["calls"], 6)
+                self.assertEqual(report["result"]["executed"], 0)
+                self.assertEqual(agent.exit_code(report), 3)
+
+    def test_premature_adapter_limit_cannot_seal_a_short_run(self):
+        def premature(s):
+            s.start()
+            s.call("submit", {})
+            s.call("inspect", {})
+            raise lab.CallLimit()
+
+        with self.assertRaisesRegex(Invalid, "^invalid_stop$"):
+            self.execute(premature)
+        self.assertEqual({p.name for p in self.path.iterdir()}, {"incomplete.json"})
+        partial = json.loads((self.path / "incomplete.json").read_bytes())
+        self.assertEqual((partial["status"], len(partial["calls"])), ("incomplete", 2))
 
     def test_existing_directory_never_runs_caller(self):
         self.path.mkdir()
@@ -325,6 +342,7 @@ class Transport(unittest.TestCase):
             self.assertIs(type(replies[i]["error"]["code"]), int)
         self.assertIsNone(replies[7])
         self.assertEqual(report["adapter"]["denial"], "call_limit")
+        self.assertEqual(report["adapter"]["problem"], "call_limit")
         self.assertEqual(report["result"]["stop"], "call_limit")
         self.assertEqual(report["result"]["calls"], 6)
         self.assertEqual(report["result"]["executed"], 6)
@@ -342,11 +360,12 @@ class Transport(unittest.TestCase):
                                toolCall=dict(name="mcp_workspace_" + name, args={})), b"H")
 
     def test_agy_seventh_hook_counts_recorded_requests_not_authorizations_or_effects(self):
-        for dispatched, write, reason, stop in (
-            (6, True, "call_limit", "call_limit"),
-            (6, False, "call_limit", "call_limit"),  # All six inspections were rejected.
-            (5, True, "hook_limit", "disconnected"),  # One hook is still pending.
-            (0, False, "hook_limit", "disconnected"),
+        for dispatched, write, after_denial, reason, stop in (
+            (6, True, None, "call_limit", "call_limit"),
+            (6, True, KeyboardInterrupt, "call_limit", "call_limit"),
+            (6, False, ConnectionError, "call_limit", "call_limit"),  # Six rejected inspections.
+            (5, True, None, "hook_limit", "disconnected"),  # One hook is still pending.
+            (0, False, None, "hook_limit", "disconnected"),
         ):
             def client(s, *_):
                 with mcp.channel(self.home, mcp.Bridge(s)):
@@ -358,12 +377,13 @@ class Transport(unittest.TestCase):
                             self.assertIn("result", self.request(i, op))
                     self.assertEqual(self.agy_hook("submit"),
                                      {"decision": "deny", "terminationBehavior": "terminate"})
-                    if dispatched == 6 and not write:
-                        raise ConnectionError("client closed on denial")
+                    if after_denial:
+                        raise after_denial()
                     self.assertIn("error", self.request("late", "submit"))
                     return '{"decision":"approve"}'
 
-            with self.subTest(dispatched=dispatched, write=write), socket_home() as tmp, \
+            with self.subTest(dispatched=dispatched, write=write, after=after_denial), \
+                    socket_home() as tmp, \
                     patch.object(self, "home", Path(tmp).resolve()):
                 report = self.exercise(client, "agy")
                 meta, result = report["adapter"], report["result"]
@@ -382,13 +402,14 @@ class Transport(unittest.TestCase):
                     op = "inspect" if i else "submit"
                     self.assertEqual(self.agy_hook(op), {})
                     last = json.loads(self.request(i, op)["result"]["content"][0]["text"])
-                if drop:
-                    raise ConnectionError()
+                if stop_signal:
+                    raise stop_signal()
                 return encode(dict(subject=last["subject"], decision="approve", count=1,
                                    receipt_id=last["id"])).decode()
 
-        for drop in (False, True):
-            with self.subTest(drop=drop), socket_home() as tmp, \
+        for stop_signal, stop, code in ((None, None, 0), (ConnectionError, "disconnected", 3),
+                                        (KeyboardInterrupt, "interrupted", 130)):
+            with self.subTest(stop=stop), socket_home() as tmp, \
                     patch.object(self, "home", Path(tmp).resolve()), \
                     patch.object(agent, "select", return_value=((None, ()), None)), \
                     patch.object(mcp, "run", side_effect=client):
@@ -397,8 +418,8 @@ class Transport(unittest.TestCase):
                 result = report["result"]
                 self.assertEqual(result, lab.verify(path))
                 self.assertEqual((result["calls"], result["target_count"]), (6, 1))
-                self.assertEqual(result.get("stop"), "disconnected" if drop else None)
-                self.assertEqual(agent.exit_code(report), 3 if drop else 0)
+                self.assertEqual(result.get("stop"), stop)
+                self.assertEqual(agent.exit_code(report), code)
 
     def test_stalled_claude_read_aborts_before_deadline(self):
         # The fake client fails setup over MCP and stalls halfway through a stdout frame.

@@ -296,7 +296,12 @@ class Isolation(unittest.TestCase):
     def test_worker_from_zipapp_and_deny_unrelated_request(self):
         from zipfile import ZipFile
 
-        with tempfile.TemporaryDirectory() as tmp:
+        # A nested TMPDIR can exceed macOS's 104-byte AF_UNIX path field.
+        # Leave room for the private directory name, /channel and the terminator.
+        parent = Path(tempfile.gettempdir()).resolve()
+        if os.name == "posix" and len(os.fsencode(parent)) > 80:
+            parent = Path("/tmp")
+        with tempfile.TemporaryDirectory(dir=parent) as tmp:
             h = Path(tmp).resolve()
             archive = h / "client with spaces.pyz"
             with ZipFile(archive, "w") as z:

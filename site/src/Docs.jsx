@@ -31,6 +31,19 @@ export function Docs({manual, watchGit}) {
     </div>
     <div className="quickstart">
       <div>
+        <h3>Test a delayed retry</h3>
+        <p>Move a second write across the <a className="inline-link" href="#release-gate">release gate</a>.
+          Compare two SQLite destinations and see when enforcing a unique key matters.</p>
+        <Download path="files/release-gate.pyz">Get release-gate.pyz</Download>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 release-gate.pyz</Command>
+        <p>The standalone example makes real local writes in temporary databases. The separate
+          checker command only evaluates the receipts you give it.</p>
+      </div>
+    </div>
+    <div className="quickstart">
+      <div>
         <h3>Try the original Git demo</h3>
         <p>Extract the source and open the <code>butdidit-source</code> folder. Run the Git example and try the deliberately weak checker.</p>
         <Download className="secondary compact" path="files/ButDidIt-source.zip">Download source (.zip)</Download>
@@ -114,7 +127,7 @@ export function Docs({manual, watchGit}) {
         <p>Start with the <a className="inline-link" href="#hidden-backup">collector demo</a>. Python’s <code>os.walk</code> can skip an unreadable folder. Record errors with <code>onerror</code> and mark an interrupted scan incomplete.</p>
         <p>Any framework can supply the three inputs through an adapter you control. Capture the observed folder, revision, pattern, completion and effects at the tool boundary. Logging what you requested can falsely clear a retry that ran somewhere else.</p>
         <p>If a timed-out write might still commit, mark the inspection incomplete, report an unknown count and hold the retry. Even a visible zero can change. A safe retry requires an authorized plan and definitive evidence that the earlier write settled with zero effects.</p>
-        <p>The toolkit checks structured claims. It cannot judge free-form prose, detect fabricated receipts or prevent a write. These examples use scripted callers and faults. They say nothing about how often a live agent fails.</p>
+        <p>The checker grades structured answers against trusted receipts. It cannot detect fabricated evidence or stop an external write. The optional <a href="#release-gate" className="inline-link">SQLite gate</a> protects a local authorization by checking the rows again in the same transaction. These examples use scripted callers and faults. They say nothing about how often a live agent fails.</p>
       </More>
     </div>
   </section>;

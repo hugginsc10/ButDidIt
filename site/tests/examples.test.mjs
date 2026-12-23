@@ -132,7 +132,7 @@ test("download names, bytes and published checksums cover only expected files", 
   assert.deepEqual((await readdir(new URL("packets/", source))).sort(),ids.sort());
   const files = ["ButDidIt.mp4","ButDidIt-vertical.mp4","ButDidIt.vtt","preview.jpg","butdidit.pyz",
     "keep-retry-scope.zip","keep-scan-receipt.zip","keep-search-limit.zip","keep-write-proof.zip","keep-write-count.zip",
-    "right-count.pyz","right-count.mp4","right-count-vertical.mp4","right-count.vtt","right-count.jpg",
+    "GATE.md","release-gate.pyz","right-count.pyz","right-count.mp4","right-count-vertical.mp4","right-count.vtt","right-count.jpg",
     "hidden-backup.mp4","hidden-backup-vertical.mp4","hidden-backup.vtt","hidden-backup.jpg",
     "ButDidIt-source.zip","FORMAT.md","NOTICES.txt","LICENSE.txt"];
   assert.deepEqual((await readdir(new URL("files/", source))).sort(),files.sort());

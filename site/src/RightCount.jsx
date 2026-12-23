@@ -85,7 +85,9 @@ export function RightCount({manual, watch}) {
         <p>The browser shows a recording. The download creates a temporary database, writes one row,
           and cuts the second read short. No agent or network required.</p>
         <p>Your plan supplies the rule. ButDidIt relies on a trusted tool to record each read.
-          Three reads can’t reveal a row the tool leaves out every time.</p></div>
+          Three reads can’t reveal a row the tool leaves out every time.</p>
+        <a className="text-link" href="#release-gate">What if a retry comes after read five? <IconArrowRight size={18} aria-hidden/></a>
+      </div>
       <div>
         <p>Run this from the download folder with Python 3.10+ and SQLite.</p>
         <Command manual={manual}>python3 right-count.pyz</Command>

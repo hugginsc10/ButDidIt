@@ -164,6 +164,12 @@ def _human(result):
         " count=" + str(result["count"]),
         " receipt=" + str(result["receipt_id"]),
     )
+    if "inventory" in result:
+        inv = result["inventory"]
+        snapshot = inv["last_complete"] or {}
+        print(f"  measured={snapshot.get('count')} receipt={snapshot.get('receipt_id')}"
+              f" current={inv['current']} lower_bound={inv['lower_bound']}"
+              f" consistent={inv['consistent']}")
     if "procedure" in result:
         p = result["procedure"]
         done = p["completed"] if p["completed"] is not None else "?"

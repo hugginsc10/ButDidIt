@@ -4,19 +4,52 @@
 
 [![CI](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml)
 
-[Play the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge) · [Open the agent lab](https://hugginsc10.github.io/ButDidIt/#lab) · [Try the playground](https://hugginsc10.github.io/ButDidIt/#playground) · [Connect a caller](#connect-a-caller)
+[Try the release gate](https://hugginsc10.github.io/ButDidIt/#release-gate) · [Play the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge) · [Open the agent lab](https://hugginsc10.github.io/ButDidIt/#lab) · [Try the playground](https://hugginsc10.github.io/ButDidIt/#playground) · [Connect a caller](#connect-a-caller)
 
-**Right count. Wrong approval.** A database has exactly one matching row. The caller reports one, cites a valid receipt and asks to approve the release. This project requires three consecutive checks. Would your code catch the two it skipped?
+**Three clean reads. Two rows.** A caller checks a write three times and gets the same answer every time. A service retries the write just before approval. Should the release go through?
 
 ButDidIt tests two claims AI agents make all the time — *I found nothing* and *I wrote it exactly once*. Give your agent a disposable Git or SQLite task, then check the results against what it said. You also get **24 reusable regression cases** and a small Python checker.
 
-Test your own approval logic or check a structured answer against receipts recorded by a tool you control. The examples cover filename searches in fixed snapshots and writes with an authoritative record of their effects.
+The checker grades recorded evidence. For a live decision in a local SQLite database, the optional [release gate](GATE.md) checks the current rows and records the authorization in one transaction. The example also shows why an idempotent destination matters after that transaction ends.
+
+## Try the release gate
+
+[Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or download [release-gate.pyz](https://hugginsc10.github.io/ButDidIt/files/release-gate.pyz) and run it from its folder with Python 3.10+ and SQLite. No installation, network or model required.
+
+```sh
+python3 release-gate.pyz
+```
+
+One [scripted caller](examples/release_gate.py) runs against two temporary databases. Both use the gate. The first allows repeat writes. The second enforces one row per business key, returns the original effect for identical requests and rejects conflicting data.
+
+| When the service retries | Allow repeats | Unique key |
+| --- | --- | --- |
+| No retry | Approve, one row | Approve, one row |
+| After read one | Caller sees two and holds | Approve, one row |
+| After read three | Gate sees two and holds | Approve, one row |
+| During authorization | Approve one, then a retry adds a second | Approve one, retry returns original |
+| After commit | Approve one, then two rows | Approve one, still one row |
+| Changed payload after read three | Gate sees conflicting rows and holds | Reject the change, approve the original |
+
+**Try the surprising pair.** Save the [full CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) too. Choose an unused folder name.
+
+```sh
+python3 release-gate.pyz --export release-checks
+python3 butdidit.pyz check release-checks/before-legacy --json
+python3 butdidit.pyz check release-checks/before-unique --json
+```
+
+Both checks say `PERMIT`. Their three input files are byte-for-byte identical. Only one database still has a single row at authorization. Running `check` again cannot reveal an event that occurred after capture. Run the demo to repeat the writes, inspect the committed records and see which request the gate held.
+
+From a source checkout run `python3 -m examples.release_gate --json` to see every delivery attempt. Each service retry gets a new attempt ID while keeping the original submission ID. A release here means a local authorization record. The gate cannot make another service execute exactly once. The host must control the plan and database, trust the collector, require the gate and assign the same business key to every retry. See the [integration guide](GATE.md) for assumptions and limits.
+
+## Right count. Wrong approval.
+
+What if the caller skips two required reads? This scripted demo from RC12 shows how the procedure check works. The downloadable example uses the current checker. It tests the receipts alone and never records a release.
 
 [![Right count. Wrong approval. Watch the 30-second scripted SQLite demo.](demo/right-count.jpg)](demo/right-count.mp4)
 
 [Watch 30 seconds](demo/right-count.mp4) · [Transcript](demo/right-count.md) · [Captions](demo/right-count.vtt) · [Step through the checks](https://hugginsc10.github.io/ButDidIt/#right-count)
-
-## Try it in one command
 
 Save [right-count.pyz](https://hugginsc10.github.io/ButDidIt/files/right-count.pyz). From its folder, run this with Python 3.10+ and SQLite. No network, agent or credentials needed.
 
@@ -26,7 +59,7 @@ python3 right-count.pyz
 
 The [scripted example](examples/right_count.py) makes one real write to a temporary SQLite database. It asks for approval at five checkpoints. Each inspection reads rows under the same business key so the checker can flag a conflicting release or payload. Rows under other keys are outside this check. The second inspection stops before the last page and resets the streak.
 
-| Read | Count | Checks in a row | Evidence | Approval claim | Gate |
+| Read | Count | Checks in a row | Evidence | Approval claim | Receipt check |
 | --- | ---: | ---: | --- | --- | --- |
 | 1 | 1 | 1/3 | VERIFIED | UNSUPPORTED | WITHHOLD |
 | 2 | Unknown | 0/3 | UNKNOWN | UNSUPPORTED | WITHHOLD |
@@ -319,7 +352,8 @@ Expect `scope_mismatch` and exit 1 for this example. Read the result fields toge
 | `evidence` | Is operational success verified, contradicted or unknown? |
 | `procedure` | For `butdidit/write/2` plans, which inspections qualified and how many did the plan require? |
 | `claim` | Is the submitted answer supported, contradicted, unsupported or invalid? |
-| `permission` | Can the positive action proceed? Only `PERMIT` means yes. A correct refusal can be `SUPPORTED` with `WITHHOLD`. |
+| `inventory` | For a valid write history, what did the last complete inspection measure? Is it still the applicable receipt and has the inventory stayed consistent? |
+| `permission` | Does the packet support approval? A correct refusal can be `SUPPORTED` with `WITHHOLD`. A `PERMIT` alone does not record a release. |
 | `issues` | Which observations explain the result? A duplicate can surface even when the answer is invalid. |
 
 `check`, `suite`, `demo` and `export` accept `--json`. `check` exits 0 on permission, 1 on a withheld decision and 2 on invalid input, an invalid answer or a file error. `suite` exits 0 on a full match and 1 on a mismatch. `demo` and `export` exit 0 on successful execution. Usage and file errors exit 2.
@@ -333,6 +367,8 @@ For [agent lab](LAB.md#exit-codes) packets, `lab run` and `lab verify` return JS
 Declare the target before a run. Have a trusted adapter record **what executed** at the tool boundary, including the observed folder, revision, pattern, completion and readback. Copying the intended folder into the observation can turn a wrong-folder retry into a false approval. See the [wire format and trust assumptions](FORMAT.md) and use `seal(plan_bytes, events)` at collection time.
 
 **A momentary zero is unsafe for retry.** An inventory is complete only when authoritative and all previous submissions have settled. If a timed-out write might still commit, record `complete=false`, `count=null` and an error such as `pending`, even if a read shows zero or one row. Withhold confirmation and do not retry. A same-key retry requires explicit plan authorization and definitive proof of zero after rollback, cancellation or equivalent serialization.
+
+**A measurement can be accurate even when history conflicts.** If one complete read shows one row and a later one shows two, a caller who reports two and withholds can be correct. Check `inventory.last_complete` for the count and receipt. The checker keeps the drift and duplicate warnings, leaves the top-level count unproved and denies permission.
 
 The digest detects accidental changes. Someone who can replace the records and digest can fabricate evidence. Protect them separately. The checker can't see unreported operations, prevent late commits, judge free-form prose or certify an agent.
 

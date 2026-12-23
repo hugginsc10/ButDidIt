@@ -5,6 +5,7 @@ export const site = "https://hugginsc10.github.io/ButDidIt/";
 export const profile = "https://github.com/hugginsc10";
 export const repository = profile + "/ButDidIt";
 export const challengeLink = site + "#challenge";
+export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];
 export const firstCase = "retry-folder";
 
 // Only known, synthetic IDs belong in a share URL. Drop local paths, queries and fragments.
@@ -23,6 +24,13 @@ export function readPage(href, selected) {
   const fragment = url.hash.slice(1);
   const task = fragment.startsWith("lab/") ? fragment.slice(4) : "";
   const lab = tasks.has(task) ? {task} : {};
+  if (fragment === "release-gate" || fragment.startsWith("release-gate/")) {
+    const selectedTiming = fragment.slice("release-gate/".length);
+    const timing = gateTimings.includes(selectedTiming) ? selectedTiming : "before";
+    const id = url.protocol === "file:" && selected !== undefined
+      ? (Object.hasOwn(library, selected) ? selected : null) : firstCase;
+    return {id, section: "release-gate", timing};
+  }
   const hash = lab.task ? "lab" : fragment;
   // Navigating to a section replaces the fragment on standalone files.
   // Keep the open receipt until the reader chooses an explicit #case= link.

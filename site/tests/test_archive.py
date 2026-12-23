@@ -21,8 +21,9 @@ class SourceArchive(unittest.TestCase):
             build["toolkit"](root)
             with ZipFile(root / "butdidit.pyz") as archive:
                 compare_launcher(archive, SCRIPTS.parents[1])
-            with ZipFile(root / "right-count.pyz") as archive:
-                verify["compare_count_demo"](archive, SCRIPTS.parents[1])
+            for name in ("right-count", "release-gate"):
+                with ZipFile(root / (name + ".pyz")) as archive:
+                    verify["compare_sqlite_demo"](archive, SCRIPTS.parents[1], name.replace("-", "_"))
             with ZipFile(root / "ButDidIt-source.zip") as archive:
                 compare_source(archive, SCRIPTS.parents[1], verify["SOURCES"])
 
@@ -45,12 +46,16 @@ class SourceArchive(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             build["toolkit"](root)
-            with ZipFile(root / "right-count.pyz") as good, ZipFile(BytesIO(), "w") as bad:
-                for member in good.namelist():
-                    data = good.read(member)
-                    bad.writestr(member, data + b"\n# stale" if member == "__main__.py" else data)
-                with self.assertRaisesRegex(ValueError, "Stale SQLite demo member __main__"):
-                    verify["compare_count_demo"](bad, SCRIPTS.parents[1])
+            for name in ("right-count", "release-gate"):
+                self.check_stale_entrypoint(root, name)
+
+    def check_stale_entrypoint(self, root, name):
+        with ZipFile(root / (name + ".pyz")) as good, ZipFile(BytesIO(), "w") as bad:
+            for member in good.namelist():
+                data = good.read(member)
+                bad.writestr(member, data + b"\n# stale" if member == "__main__.py" else data)
+            with self.assertRaisesRegex(ValueError, "Stale SQLite demo member __main__"):
+                verify["compare_sqlite_demo"](bad, SCRIPTS.parents[1], name.replace("-", "_"))
 
     def test_stale_contributor_guide_fails_before_extraction(self):
         with TemporaryDirectory() as tmp, ZipFile(BytesIO(), "w") as archive:

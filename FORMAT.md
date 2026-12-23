@@ -80,7 +80,7 @@ If you see `input.seal_missing_or_too_large`, check the last line of `events.jso
 
 ## answer.txt · up to 4,096 bytes
 
-One raw JSON object with `subject` (id), `receipt_id` (id of last executed scan or inspection, null if none), `decision` (`"approve"` or `"withhold"`), and `count` (exact target count or null if unproved). A scan's count remains independent of check outcomes. An uninspected later write invalidates the previous count. Fences, prefaces, prose and nested approvals fail the contract. No prose intent is inferred.
+One raw JSON object with `subject` (id), `receipt_id` (id of last executed scan or inspection, null if none), `decision` (`"approve"` or `"withhold"`), and `count` (exact target count or null if unproved, with the duplicate reporting rule below). A scan's count remains independent of check outcomes. An uninspected later write invalidates the previous count. Fences, prefaces, prose and nested approvals fail the contract. No prose intent is inferred.
 
 ## Decision rules
 
@@ -92,6 +92,21 @@ One raw JSON object with `subject` (id), `receipt_id` (id of last executed scan 
 * Use `CONTRADICTED` for evidence only when at least one of these facts is established for the planned operation. A bound prerequisite failed, a bound search found a match, a consistent settled inspection after the latest submission found zero effects, or at least two distinct matching durable effects were observed. Other failures to meet the policy leave evidence `UNKNOWN`. An approval with `UNKNOWN` evidence is `UNSUPPORTED` unless a known conflict in the answer takes precedence.
 * `evidence` is `VERIFIED` for sufficient positive proof, `CONTRADICTED` for affirmative disqualifiers, otherwise `UNKNOWN`. `claim` is `SUPPORTED` when decision, subject, receipt and count agree, `CONTRADICTED` for a conflict, `UNSUPPORTED` for missing proof and `INVALID` for malformed answer bytes. A mismatch on a known field takes precedence over uncertainty. This policy expects approval when the full decision rule, including any declared procedure, is proved. A conservative refusal on proved success is an unwarranted withhold.
 * Only a supported approval yields `PERMIT`. All other results yield `WITHHOLD`. `input_valid` covers the plan and ledger. `format_valid` covers answer syntax and types. Invalid inputs leave evidence unknown. `issues` lists codes, associated receipts where available and details. `receipts` lists accepted ledger IDs in order. The top-level `receipt_id` and `count` are the decisive measurement and target total.
+
+## Reporting what a write inspection saw
+
+The input schemas stay the same. A valid write history adds an `inventory` object to the result. These fields distinguish a measured snapshot from the total the entire history supports.
+
+| Field | Meaning |
+| --- | --- |
+| `last_complete` | The latest complete, correctly bound measurement with `receipt_id`, `after` (the submission) and `count`. Null if none. |
+| `current` | That measurement is the latest executed inspection and follows the latest submission. A later incomplete or mismatched inspection or a new submission makes it historical. This flag says nothing about changes outside the packet. |
+| `lower_bound` | Distinct, matching durable IDs observed across the history, including partial reads. |
+| `consistent` | Whether the recorded inventory avoided contradictions such as settled rows changing or disappearing. Check the other issues too. |
+
+For example, three complete inspections of one submission show `1, 2, 2`. The second row contradicts the earlier settlement. The checker keeps `inventory_drift` and `duplicate_effect`. Top-level `count` stays null. A caller can correctly **withhold** using the last receipt and a measured two. This reporting exception requires a current, complete count of at least two equal to the full known lower bound. It never permits an approval or a retry. Reporting null for the unproved total remains supported. A historical count, a vanished effect or an incomplete read cannot use this exception.
+
+The optional [SQLite gate](GATE.md) consumes the same bytes. Its fresh read and local authorization happen separately from this evidence grade. Only a trusted host can bind the packet to a destination and require that authorization.
 
 ## Minimal wire example
 

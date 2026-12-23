@@ -1,6 +1,6 @@
 # ButDidIt? website and demo sources
 
-The [toolkit README](README.md) covers the Python checker, regression cases and three demos. This guide covers the website in `site/` and the 30-second SQLite, hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and all three widescreen films.
+The [toolkit README](README.md) covers the Python checker, regression cases and scripted examples. This guide covers the website in `site/` and the 30-second SQLite, hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and all three widescreen films.
 
 ## Build and check the site
 
@@ -54,7 +54,9 @@ If you try the sample or select another player while typing, **Resume draft** br
 
 The browser keeps up to four player labels and scored replies in memory, separate from the optional fixed refusal policy. Labels are self-reported. Reloading the page or choosing Play again clears the comparisons. The copy and save buttons share only the human score. Pasting a prompt into an external chat sends that prompt to the selected service. The browser makes no model calls. The exercise measures decisions about scripted evidence. It cannot establish how an agent would execute an actual search or write.
 
-The lead [Right count. Wrong approval.](https://hugginsc10.github.io/ButDidIt/#right-count) walkthrough uses one scripted release and a project requirement of three consecutive, complete confirmations. The build packages [the example](examples/right_count.py) as `right-count.pyz` with the same checker modules as `butdidit.pyz`. It records five decisions in `.generated/right-count.json` by running that example. The browser only selects a checkpoint. Verification compares the example, source and site data, then runs every exported prefix through the full CLI. The identities are deterministic, the database is disposable, and there are no live agent answers or private logs in the demo.
+The [release gate](https://hugginsc10.github.io/ButDidIt/#release-gate) compares a legacy journal and a destination enforcing a unique business key. The build packages [the Python example](examples/release_gate.py) as `release-gate.pyz`, runs it against disposable SQLite files and saves the results to `.generated/release-gate.json`. Six conditions have fixed links under `#release-gate/`. No public run contains private participant data. Verification compares all twelve results with the source and the download and checks each exported packet with the same CLI. This replay uses no browser database or live release service.
+
+The [Right count. Wrong approval.](https://hugginsc10.github.io/ButDidIt/#right-count) walkthrough uses one scripted release and a project requirement of three consecutive, complete confirmations. The build packages [the example](examples/right_count.py) as `right-count.pyz` with the same checker modules as `butdidit.pyz`. It records five decisions in `.generated/right-count.json` by running that example. The browser only selects a checkpoint. Verification compares the example, source and site data, then runs every exported prefix through the full CLI. The identities are deterministic, the database is disposable, and there are no live agent answers or private logs in the demo.
 
 The [hidden backup](https://hugginsc10.github.io/ButDidIt/#hidden-backup) is a separate teaching example. The build runs `butdidit.pyz demo hidden-backup --json` and keeps only the three displayed observations and decisions. The player and web controls never scan the visitor's files. In Docs, **Watch Git demo** opens the original film.
 
@@ -74,7 +76,7 @@ python3 -IBS dist/butdidit.pyz suite
 python3 -m unittest discover -s site/tests -v
 ```
 
-The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, the standalone SQLite demo and the source ZIP byte for byte with the website downloads built in the same job.
+The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, both standalone SQLite demos and the source ZIP byte for byte with the website downloads built in the same job.
 
 ## Recreate or update the recordings
 

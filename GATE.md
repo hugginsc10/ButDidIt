@@ -1,0 +1,160 @@
+# Check a write at the point of release
+
+A complete inspection can be true when it runs and stale when a release starts.
+The optional Python API in `butdidit.gate` checks a write packet and then checks
+the destination again under the same SQLite write lock that protects the
+authorization. Here, a release means one committed row in `authorizations`.
+There is no network call, deployment, worker or automatic retry.
+
+## Keep the identifiers separate
+
+| Identifier | Who owns it | What changes on a service retry? |
+| --- | --- | --- |
+| Business key | Application | Nothing. It represents one operation in this destination. |
+| Submission ID (`origin`) | Tool collector | Nothing. This is the dispatch that caused the write. Each effect reports it in `submit`. |
+| Delivery attempt ID | Service or host log | Every attempt gets its own ID, including a busy attempt. Keep it outside the wire effect. |
+| Durable row ID | Destination | A duplicate has a new ID. A replay returns the original ID. |
+| Release ID | Host | Keep it fixed when reconciling the same authorization. |
+
+A **new submission** after a confirmed rollback gets its own submission ID. Deliveries of that submission retain the new ID, never the rolled-back one. If the creator is unknown, preserve that uncertainty. Do not relabel an unrelated row as a duplicate from this caller. The receipt checker flags an unknown creator and refuses approval. The fresh gate counts every row under the key, regardless of creator.
+
+Run `python3 -m examples.release_gate` from the checkout for the six scenarios. The [standalone demo](https://hugginsc10.github.io/ButDidIt/files/release-gate.pyz) uses temporary SQLite databases. Add `--json` to either invocation to see the service attempt log. The host records these attempts separately in memory for the demonstration. The reference table only persists the **effect** and its original submission. Keep your own durable delivery log if you need one.
+
+## Try a late delivery
+
+Run this example from the source directory with Python 3.10 or later. The host
+creates a temporary store and collects three real inspections. A second delivery
+arrives after the last inspection. The example scripts the answer and admission
+to make the two policies easy to compare.
+
+```python
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from butdidit import seal
+from butdidit.gate import Destination
+from butdidit.wire import encode
+
+with TemporaryDirectory() as folder:
+    for policy in ("legacy", "unique"):
+        root = Path(folder) / policy
+        root.mkdir()
+        store = Destination(root, "stage.db", "generation-1", policy)
+        store.create()
+        request = dict(key="order-7", subject="build-42", payload=b"release data")
+        target = dict(run="job-1", scope=store.scope, revision=store.revision,
+                      key=request["key"], subject=request["subject"],
+                      payload_sha256=sha256(request["payload"]).hexdigest())
+        plan = encode(dict(target, schema="butdidit/write/2", task="write",
+                           required_inspections=3, allow_retry=False))
+        attempts = []
+        def deliver(attempt_id):
+            attempts.append((attempt_id, "send-1"))
+            return store.deliver(**request, origin="send-1")
+
+        first = deliver("delivery-1")
+        assert first["status"] == "INSERTED"
+        events = [dict(target, seq=1, op="submit", id="send-1", retry_of=None, reply="ack")]
+        previous = None
+        for n in range(2, 5):
+            effects = store.inspect(target["key"])
+            events.append(dict(target, seq=n, op="inspect", id=f"read-{n}",
+                               after="send-1", retry_of=previous, effects=effects,
+                               count=len(effects), complete=True, error=None))
+            previous = events[-1]["id"]
+        receipts = seal(plan, events)
+        answer = encode(dict(subject="build-42", count=1, receipt_id=previous, decision="approve"))
+
+        delivery = deliver("delivery-2")
+        if delivery["status"] == "REPLAYED":
+            assert delivery["effect"] == first["effect"]
+        result = store.authorize(plan, receipts, answer, release_id="release-7", ready=True)
+        print(policy, delivery["status"], result["checker"]["permission"],
+              result["observed_count"], result["status"])
+```
+
+```text
+legacy INSERTED PERMIT 2 WITHHELD
+unique REPLAYED PERMIT 1 RECORDED
+```
+
+## Read a write report
+
+For a valid write history, `check(plan, events, answer)` and `check DIR --json`
+add an `inventory` object. The wire formats and answer fields are unchanged.
+
+| Field | Meaning |
+| --- | --- |
+| `inventory.last_complete` | Latest complete, correctly bound measurement with `receipt_id`, `after` (submission ID) and `count`, or `null`. |
+| `inventory.current` | That measurement is the last inspection and follows the latest submission in the packet. A rejection breaks the required streak but supplies no replacement measurement. |
+| `inventory.lower_bound` | Distinct known matching effect IDs seen across bound observations, including partial reads. |
+| `inventory.consistent` | No observed drift, disappearance or reassignment among the rows the checker could bind. A foreign row or unknown creator can leave this true. Check `current`, `issues` and `permission` separately. |
+| `count` | Exact total established by the latest coherent inventory, or `null` if unknown. |
+| `receipt_id` | Last executed inspection, even if partial or mismatched. |
+
+A new matching row after settlement can leave the exact total unknown. A
+withhold citing the latest complete duplicate snapshot and its count is
+supported when that count covers the entire known lower bound. A hold can
+still report `null` for an unknown total. Drift, unsafe retries, foreign rows,
+missing inspections and stops still block approval. A measurement in a packet
+says nothing about subsequent writes. The checker never queries the database.
+
+## Bind the host and the store
+
+- The trusted host supplies an existing private root, a fixed relative file
+  scope, an immutable generation ID as revision, and one policy. Keep parent
+  directories, database files and connections inaccessible to the participant.
+  Use a fresh revision for a replacement store. The host must protect against
+  file substitution, arbitrary SQL, forged receipts and rollback to a backup.
+- `create()` exclusively initializes a new file. Each operation opens its own
+  connection and checks the path, schema, identity and integrity. Use a small
+  local SQLite store with normal locking and DELETE journaling. Existing stores
+  are never migrated, repaired or deduplicated.
+- `deliver(key=..., subject=..., payload=..., origin=...)` takes payload bytes
+  and a submission ID. An optional `row_id` is a host-allocated integer. The
+  unique policy enforces one row per case-sensitive business key in SQLite.
+  Identical build and bytes return `REPLAYED` with the original row and origin,
+  even if a later submission has its own ID. A different build or different bytes return
+  `CONFLICT`. A fresh key is a distinct operation even with identical bytes.
+  The host must keep the business key stable. Legacy delivery appends each time.
+  Both policies protect rows against updates, deletion and replacement.
+- `inspect(key)` returns every row for the key as wire effects. The host must
+  establish completeness and settlement, capture actual replies and preserve
+  the original submission links. A replayed delivery does not create a fresh
+  effect to attribute to a new submission.
+- `authorize(plan, events, answer, release_id=..., ready=...)` takes the exact
+  assigned plan bytes, sealed observations and unedited terminal answer. A
+  digest binds bytes. It cannot establish their provenance. Only supply
+  `ready=True` after verifying identity, normal completion, custody, applicable
+  limits and every external admission condition. Never take the plan, release
+  ID, path, admission flag or events from the participant. Use a procedural
+  write plan if repeated inspections are required.
+
+## Act on the authorization
+
+The gate requires a supported, verified one-row approval with `PERMIT`.
+It acquires `BEGIN IMMEDIATE`, reads **all** rows for the business key and
+requires exactly the inspected row ID, origin, key, subject and payload digest.
+It checks prior releases and records the authorization in that same transaction.
+
+Only `RECORDED` means a new local authorization committed. `REPLAYED` means
+the identical release already exists and the current inventory still matches.
+A changed packet, release ID, run or business binding cannot reuse the record.
+`packet_sha256` hashes the compact JSON array of the three original SHA-256
+hex digests in argument order. `observed_count` is null when no fresh read
+finished. Treat `WITHHELD`, missing results and all exceptions as no permission
+to act. Inspect `reason` and the nested `checker` report for diagnosis.
+
+A busy writer can fail immediately. A reader can block commit. Database errors
+during authorization produce `store_error` and an open transaction is rolled back.
+Delivery errors propagate to the host. After a crash or lost response, reconcile
+the durable ledger directly. Read the `authorizations` table by release ID and
+verify the recorded business key, run, row, origin, subject, digest, receipt and
+packet against the original request. Retry identical bytes and ID only if still
+admitted. A new hold does not erase a prior authorization. For example, a late
+legacy duplicate makes a replay return `inventory_mismatch` even though the
+earlier release committed. In legacy mode
+another writer can duplicate the effect **after** commit. The unique policy
+addresses that separate risk. An external side effect would need its own
+delivery protocol and idempotency guarantees.

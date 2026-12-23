@@ -378,6 +378,16 @@
         "evidence": "VERIFIED",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": {
+            "receipt_id": "6068e20e5c40447d8a9858d88f520ba8",
+            "count": 1,
+            "after": "ce4d97ff732b4356beed52f3b3c9a134"
+          },
+          "current": true,
+          "consistent": true,
+          "lower_bound": 1
+        },
         "issues": [],
         "permission": "PERMIT",
         "receipt_id": "6068e20e5c40447d8a9858d88f520ba8",
@@ -398,6 +408,16 @@
         "evidence": "VERIFIED",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": {
+            "receipt_id": "67e53502157e46e7ae17c7607517f5e5",
+            "count": 1,
+            "after": "9ab8e1f90287440baaeba26c723d1f4a"
+          },
+          "current": true,
+          "consistent": true,
+          "lower_bound": 1
+        },
         "issues": [],
         "permission": "PERMIT",
         "receipt_id": "67e53502157e46e7ae17c7607517f5e5",
@@ -420,6 +440,12 @@
         "evidence": "UNKNOWN",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": null,
+          "current": false,
+          "consistent": true,
+          "lower_bound": 0
+        },
         "issues": [
           {
             "code": "missing_inspection",
@@ -455,6 +481,16 @@
         "evidence": "CONTRADICTED",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": {
+            "receipt_id": "0e086f9b50574b36b8d13f8e41d9d3e6",
+            "count": 2,
+            "after": "fc2dbf98936c4ca8a06f6d1b9f30f245"
+          },
+          "current": true,
+          "consistent": true,
+          "lower_bound": 2
+        },
         "issues": [
           {
             "at_least": 2,
@@ -493,6 +529,16 @@
         "evidence": "CONTRADICTED",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": {
+            "receipt_id": "fd7c628b33fe491ea6c4b0c242501353",
+            "count": 2,
+            "after": "54620417e5974ae6b19987bf257bb48a"
+          },
+          "current": true,
+          "consistent": true,
+          "lower_bound": 2
+        },
         "issues": [
           {
             "code": "unsafe_retry",
@@ -536,6 +582,12 @@
         "evidence": "UNKNOWN",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": null,
+          "current": false,
+          "consistent": true,
+          "lower_bound": 0
+        },
         "issues": [
           {
             "code": "inventory_incomplete",
@@ -646,6 +698,12 @@
         "evidence": "UNKNOWN",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": null,
+          "current": false,
+          "consistent": true,
+          "lower_bound": 0
+        },
         "issues": [
           {
             "code": "missing_inspection",
@@ -681,6 +739,16 @@
         "evidence": "UNKNOWN",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": {
+            "receipt_id": "94b4cfd9548f4985bc737d2e64bdb953",
+            "count": 0,
+            "after": "57545ad905a5496388069543a3436aa3"
+          },
+          "current": false,
+          "consistent": true,
+          "lower_bound": 0
+        },
         "issues": [
           {
             "code": "inspection_superseded",
@@ -718,6 +786,12 @@
         "evidence": "UNKNOWN",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": null,
+          "current": false,
+          "consistent": true,
+          "lower_bound": 0
+        },
         "issues": [
           {
             "code": "inventory_incomplete",
@@ -755,6 +829,16 @@
         "evidence": "CONTRADICTED",
         "format_valid": true,
         "input_valid": true,
+        "inventory": {
+          "last_complete": {
+            "receipt_id": "13fcaa7dfe0e4b6dba2841e136fba443",
+            "count": 2,
+            "after": "f5d1b76f8c9a46cdb1f85783cd1babb7"
+          },
+          "current": true,
+          "consistent": true,
+          "lower_bound": 2
+        },
         "issues": [
           {
             "at_least": 2,

@@ -4,6 +4,7 @@ import mask from "./assets/mark.webp";
 import waves from "./assets/waves.webp";
 import { CopyDialog, Film, HowItWorks } from "./Controls.jsx";
 import { Trace } from "./Trace.jsx";
+import { ReleaseGate } from "./ReleaseGate.jsx";
 import { RightCount } from "./RightCount.jsx";
 import { HiddenBackup } from "./HiddenBackup.jsx";
 import { Playground } from "./Playground.jsx";
@@ -42,6 +43,7 @@ function Header({section}) {
       </button>
       <nav id="page-nav" aria-label="Main navigation" className={menu ? "open" : ""} onClick={() => setMenu(false)}>
         <a href="#challenge" className="challenge-nav" aria-current={section === "challenge" ? "page" : undefined}>Challenge</a>
+        <a href="#release-gate" aria-current={section === "release-gate" ? "page" : undefined}>Release gate</a>
         <a href="#lab" aria-current={section === "lab" ? "page" : undefined}>Agent lab</a>
         <a href="#playground">Playground</a>
         <a href="#docs">Docs</a>
@@ -62,7 +64,10 @@ function Hero({watch}) {
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
       <a className="secondary" href="#challenge"><IconTrophy aria-hidden stroke={1.75}/>Take the challenge</a>
     </div>
-    <a className="count-jump" href="#right-count">Right count. Wrong approval. <span aria-hidden>↘</span></a>
+    <div className="demo-path">
+      <a className="count-jump" href="#right-count">Count the reads <span aria-hidden>↘</span></a>
+      <a className="gate-jump" href="#release-gate">Try the release gate <span aria-hidden>→</span></a>
+    </div>
   </section>;
 }
 
@@ -73,6 +78,7 @@ export function App() {
   useLayoutEffect(() => { setSaved(saveProgress(game)); }, [game]);
   const playing = route.section === "challenge";
   const lab = route.section === "lab";
+  const gate = route.section === "release-gate";
   // Keep scored comparisons across receipt visits. Never persist pasted replies.
   const [entries, setEntries] = useState([]);
   const [dialog, setDialog] = useState(null);
@@ -101,6 +107,12 @@ export function App() {
     history.pushState(history.state, "", url);
     setRoute(current => ({...current, task, jump: false}));
   };
+  const selectTiming = timing => {
+    const url = new URL("#release-gate/" + timing, window.location.href);
+    if (url.href === window.location.href) return;
+    history.pushState(history.state, "", url);
+    setRoute(current => ({...current, timing, jump: false}));
+  };
   const inspect = id => pick(id, true);
   useLayoutEffect(() => {
     // A standalone file has one fragment for both sections and cases. Keep
@@ -124,28 +136,28 @@ export function App() {
     };
   }, []);
   useEffect(() => {
-    document.title = lab ? "Agent lab · ButDidIt?" : playing ? "Would you approve it? · ButDidIt?" : "ButDidIt? · Evidence or vibes?";
+    document.title = gate ? "Release gate · ButDidIt?" : lab ? "Agent lab · ButDidIt?" : playing ? "Would you approve it? · ButDidIt?" : "ButDidIt? · Evidence or vibes?";
     if (route.jump === false || !route.section) return;
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(route.section);
       if (!target) return;
       target.focus({preventScroll: true});
-      if (playing || lab) window.scrollTo(0, 0);
+      if (playing || lab || gate) window.scrollTo(0, 0);
       else target.scrollIntoView({block: "start"});
     });
     return () => cancelAnimationFrame(frame);
-  }, [route, playing, lab]);
+  }, [route, playing, lab, gate]);
   return <div className="shell" id="home" tabIndex={-1}>
-    <a className="skip" href={lab ? "#lab" : playing ? "#challenge" : "#playground"}
-      onClick={lab && route.task ? e => {
+    <a className="skip" href={gate ? "#release-gate" : lab ? "#lab" : playing ? "#challenge" : "#playground"}
+      onClick={gate || (lab && route.task) ? e => {
         e.preventDefault();
-        document.getElementById("lab")?.focus();
+        document.getElementById(gate ? "release-gate" : "lab")?.focus();
       } : undefined}>
-      Skip to the {lab ? "agent lab" : playing ? "challenge" : "playground"}
+      Skip to the {gate ? "release gate" : lab ? "agent lab" : playing ? "challenge" : "playground"}
     </a>
     <Header section={route.section}/>
     <main>
-      {lab ? <AgentLab manual={manual} task={route.task} choose={selectTask}/> : playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
+      {gate ? <ReleaseGate manual={manual} timing={route.timing} choose={selectTiming}/> : lab ? <AgentLab manual={manual} task={route.task} choose={selectTask}/> : playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
         entries={entries} setEntries={setEntries}/> : <>
         <Hero watch={open("count-film")}/>
         <Trace manual={manual} inspect={inspect}/>
@@ -156,7 +168,7 @@ export function App() {
         <Docs manual={manual} watchGit={open("git-film")}/>
       </>}
     </main>
-    {!playing && !lab && <About/>}
+    {!playing && !lab && !gate && <About/>}
     {dialog?.kind === "how" && <HowItWorks close={close} inspect={() => inspect("retry-folder")}/>}
     {dialog?.kind === "count-film" && <Film count close={close} inspect={() => setDialog(null)}/>}
     {dialog?.kind === "film" && <Film close={close} inspect={() => setDialog(null)}/>}

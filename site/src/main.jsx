@@ -8,6 +8,7 @@ import "./backup.css";
 import "./right-count.css";
 import "./comparison.css";
 import "./lab.css";
+import "./release-gate.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

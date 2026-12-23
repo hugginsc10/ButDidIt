@@ -1,0 +1,108 @@
+.site-head .brand {min-height:44px}
+@media(min-width:701px) and (max-width:759px) {
+  .site-head nav .source-link {font-size:0;width:44px;gap:0;justify-content:center}
+}
+.demo-path,.gate-jump,.gate thead span,.gate-reads,.gate-choice,.gate-actions,.gate-why {
+  display:flex;align-items:center;gap:.5em
+}
+.demo-path {justify-content:center;flex-wrap:wrap;column-gap:clamp(14px,2vw,32px);row-gap:0;margin-top:12px}
+.demo-path .count-jump {margin:0}
+.gate-jump {min-height:44px;font-size:clamp(15px,1.22vw,20px);font-weight:610;color:var(--lime);letter-spacing:-.02em}
+.gate-jump span {font-size:1.2em}
+.gate.section {margin-top:0;border:0;padding-top:clamp(20px,2.4vw,40px);max-width:1110px}
+.gate h1 {margin:.18em 0 .24em;font-size:clamp(42px,5.45vw,82px);line-height:1.04;letter-spacing:-.057em;text-wrap:balance}
+.gate .intro {max-width:43em;font-size:clamp(17px,1.55vw,23px)}
+.gate-console {
+  --pad:clamp(20px,2.75vw,42px);
+  margin-top:clamp(22px,2.4vw,38px);background:var(--panel);border:1px solid var(--border);border-radius:18px;
+  padding:clamp(18px,1.8vw,28px) var(--pad) 0;overflow-wrap:anywhere
+}
+.gate-picker {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(7px,.72vw,12px)}
+.gate-picker button {
+  min-height:46px;padding:4px;border:1px solid var(--border);border-radius:9px;color:var(--gray);
+  font-size:clamp(14px,1.16vw,17px);letter-spacing:-.02em;font-weight:580
+}
+.gate-picker [aria-pressed=true] {background:#c2fd5614;color:var(--lime);border-color:var(--lime)}
+.gate table {width:100%;border-spacing:0;table-layout:fixed;margin-top:clamp(14px,1.6vw,23px);text-align:left}
+.gate th,.gate td {padding:10px 0;line-height:1.25;font-weight:520;letter-spacing:-.017em}
+.gate th {width:30%;color:var(--gray);font-size:clamp(15px,1.28vw,19px)}
+.gate td {font:510 clamp(15px,1.3vw,20px)/1.25 var(--mono);text-align:center}
+.gate thead th {padding:10px 0 16px}
+.gate thead th:first-child {width:27%;color:var(--muted);font:500 clamp(13px,1.1vw,16px) var(--mono)}
+.gate thead th:not(:first-child) {width:36.5%;color:var(--white);font-size:clamp(18px,1.58vw,24px);font-weight:690;letter-spacing:-.036em}
+.gate thead th:not(:first-child) span,.gate-choice,.gate-reads {justify-content:center}
+.gate thead svg {color:var(--purple)}
+.gate tbody :is(td,th) {border-top:1px solid var(--line)}
+.gate-reads span:not(.sr-only) {
+  width:1.94em;border:1px solid #455059;color:var(--white);background:#192129;
+  font-size:.94em;font-weight:600;line-height:1.65;border-radius:6px
+}
+.gate-reads span.extra:not(.sr-only) {color:var(--coral);border-color:#ff948288;background:#ff948208}
+.gate-choice {gap:.35em}
+.gate tbody strong {font-size:1.18em;font-weight:660;letter-spacing:-.025em}
+.gate-why {align-items:baseline;gap:12px;background:#bc92ff0e;border-left:3px solid var(--purple);
+  padding:13px 18px;margin:10px 0 3px;border-radius:0 10px 10px 0}
+.gate-why svg {color:var(--purple);align-self:flex-start;margin-top:.12em}
+.gate-why p,.gate-raw p,.gate-run p {font-size:clamp(16px,1.27vw,19px);line-height:1.5}
+.gate-why p {color:#eae7f5;min-height:3em}
+.gate-actions {justify-content:space-between;position:relative;align-items:flex-start;gap:0}
+.gate-actions details {width:100%;border:0}
+.gate-actions summary {width:fit-content;font-size:clamp(15px,1.25vw,18px);min-height:60px;padding:9px 0}
+.gate-actions .copy-action {position:absolute;right:0;top:8px;min-height:44px;color:var(--gray)}
+.gate-raw pre {max-height:365px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px;
+  margin:14px 0 24px;color:var(--gray);background:var(--ink);border:1px solid var(--line);border-radius:10px;font-size:14px}
+.gate-run {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(25px,5vw,74px);margin:clamp(36px,4vw,64px) 0}
+.gate-run h2 {font-size:clamp(29px,2.7vw,40px);margin:0 0 .44em;letter-spacing:-.043em}
+.gate-run .text-link {width:fit-content}
+.gate-tools {display:grid;gap:16px;align-content:start}
+.gate-tools summary {font-size:clamp(16px,1.3vw,19px)}
+.gate-tools .command+p,.gate-tools details .command {margin:15px 0}
+@media(hover:hover) {
+  .gate-picker button:hover {border-color:var(--white)}
+  .demo-path a:hover {text-decoration:underline;text-underline-offset:5px}
+}
+@media(min-width:701px) and (max-width:1030px) {
+  .site-head nav {gap:clamp(11px,1.65vw,19px);font-size:clamp(14px,1.65vw,17px)}
+  .site-head .brand {font-size:clamp(23px,2.6vw,27px)}
+}
+@media(max-width:885px) {
+  .gate-picker {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .gate-run {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:700px) {
+  .gate .intro {font-size:17px}
+  .gate-console {--pad:14px;border-radius:14px;padding-top:15px}
+  .gate h1 {font-size:clamp(37px,7.25vw,49px)}
+  .gate thead th:not(:first-child) {font-size:16px}
+  .gate thead th:first-child {font:540 13px Inter,sans-serif}
+  .gate thead svg,.gate-why svg {display:none}
+  .gate th {font-size:14px}
+  .gate td {font-size:14px}
+  .gate .gate-why {padding:10px 13px}
+  .gate-why p {min-height:auto;font-size:15px}
+  .gate .gate-reads {gap:4px}
+  .gate-reads span:not(.sr-only) {width:1.65em}
+  .gate .gate-choice {gap:.18em}
+  .gate .gate-choice svg {width:16px}
+  .gate-actions .copy-action {border:0;padding:0;gap:6px}
+}
+@media(max-width:410px) {
+  .demo-path .count-jump,.demo-path .gate-jump {font-size:13px;gap:.28em}
+  .gate-console {--pad:10px}
+  .gate-picker {gap:6px}
+  .gate-picker button,.gate th,.gate td {font-size:13px}
+  .gate thead th:not(:first-child) {font-size:15px}
+  .gate .gate-choice svg {display:none}
+  .gate-reads span:not(.sr-only) {width:1.55em}
+  .gate .gate-actions summary {font-size:14px;gap:3px}
+  .gate-actions .copy-action {font-size:13px}
+}
+@media(max-width:355px) {
+  .demo-path {column-gap:9px}
+  .demo-path .count-jump,.demo-path .gate-jump {font-size:12px}
+  .gate thead th:first-child {font-size:12px}
+  .gate-picker button,.gate td,.gate th {font-size:12px}
+  .gate-picker button {padding:3px 1px}
+  .gate-actions .copy-action svg {display:none}
+  .gate .gate-actions summary {font-size:13px}
+}

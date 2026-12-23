@@ -45,7 +45,7 @@ def verify_files(root, offline):
         require((root / name).is_file() and name not in seen, name)
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
-    require(len(seen) == 55, "Unreviewed changes to the download set")
+    require(len(seen) == 57, "Unreviewed changes to the download set")
     for folder in ("files", "packets"):
         actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
         require(actual == {n for n in seen if n.startswith(folder + "/")},
@@ -143,8 +143,8 @@ def compare_launcher(archive, checkout):
         require(archive.read(name) == data, f"Stale CLI member: {name}")
 
 
-def compare_count_demo(archive, checkout):
-    expected = {"__main__.py": "examples/right_count.py", "LICENSE": "LICENSE",
+def compare_sqlite_demo(archive, checkout, example):
+    expected = {"__main__.py": f"examples/{example}.py", "LICENSE": "LICENSE",
                 "examples/__init__.py": "examples/__init__.py", "examples/receipts.py": "examples/receipts.py"}
     for path in (checkout / "butdidit").glob("*.py"):
         expected["butdidit/" + path.name] = "butdidit/" + path.name
@@ -175,12 +175,31 @@ def verify_count_demo(src, base, demo):
         require(stage["issues"] == [item["code"] for item in verdict["issues"]], "Wrong SQLite issues")
 
 
+def verify_gate_demo(src, base, demo):
+    output, _ = run(base, ["-I", str(demo.resolve()), "--json", "--export", "gate-packets"])
+    module, _ = run(src, ["-m", "examples.release_gate", "--json"])
+    recording = json.loads(output)
+    require(recording == json.loads(module) == json.loads((SITE / ".generated/release-gate.json").read_bytes()),
+            "Release gate differs between website, download and source")
+    require(recording["synthetic"] is True and len(recording["runs"]) == 12, "Release gate matrix")
+    for r in recording["runs"]:
+        name = r["timing"] + "-" + r["policy"]
+        folder = base / "gate-packets" / name
+        status = int(r["permission"] != "PERMIT")
+        result, _ = run(base, ["butdidit.pyz", "check", str(folder), "--json"], status)
+        score = json.loads(result)
+        for field in ("permission", "claim", "inventory", "evidence"):
+            require(r[field] == score[field], "Gate recording mismatch " + name + "/" + field)
+        require(r["answer"] == json.loads((folder / "answer.txt").read_bytes()), name)
+        require(r["authorized"] == (r["fresh"] == 1 and status == 0), "Wrong release outcome " + name)
+
+
 def verify_source(base, root, records):
     with ZipFile(root / "files/ButDidIt-source.zip") as archive:
         compare_source(archive, SITE.parent, SOURCES)
         archive.extractall(base)
     src = base / "butdidit-source"
-    for local, public in (("FORMAT.md", "FORMAT.md"), ("LICENSE", "LICENSE.txt")):
+    for local, public in (("FORMAT.md", "FORMAT.md"), ("GATE.md", "GATE.md"), ("LICENSE", "LICENSE.txt")):
         require((src / local).read_bytes() == (root / "files" / public).read_bytes(), public)
     for name in ("ButDidIt.mp4", "ButDidIt.vtt", "preview.jpg",
                  "hidden-backup.mp4", "hidden-backup.vtt", "hidden-backup.jpg",
@@ -194,8 +213,12 @@ def verify_source(base, root, records):
         compare_launcher(archive, SITE.parent)
     demo = root / "files/right-count.pyz"
     with ZipFile(demo) as archive:
-        compare_count_demo(archive, SITE.parent)
+        compare_sqlite_demo(archive, SITE.parent, "right_count")
     verify_count_demo(src, base, demo)
+    gate = root / "files/release-gate.pyz"
+    with ZipFile(gate) as archive:
+        compare_sqlite_demo(archive, SITE.parent, "release_gate")
+    verify_gate_demo(src, base, gate)
     info = json.loads((SITE / ".generated/toolkit.json").read_bytes())
     version, _ = run(base, ["butdidit.pyz", "--version"])
     listing, _ = run(base, ["butdidit.pyz", "agent", "list"])
@@ -205,12 +228,13 @@ def verify_source(base, root, records):
             "CLI metadata mismatch")
     docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
-                 src / "demo/right-count.md",
+                 src / "demo/right-count.md", src / "GATE.md",
                  src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4",
+                          SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           "https://github.com/hugginsc10"):
@@ -227,6 +251,12 @@ def verify_source(base, root, records):
     for block in re.findall(r"\x60{3}python\n(.+?)\n\x60{3}", docs, re.S):
         # Only run reviewed source. The standalone CLI never evaluates user answers.
         run(src, ["-c", block])
+    guide = (src / "GATE.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"\x60{3}python\n(.+?)\n\x60{3}", guide, re.S)
+    require(len(blocks) == 1, "Missing gate example")
+    result, _ = run(src, ["-c", blocks[0]])
+    require(result.splitlines() == ["legacy INSERTED PERMIT 2 WITHHELD", "unique REPLAYED PERMIT 1 RECORDED"],
+            "The gate guide disagrees with the checkout")
     for command in ("demo", "suite"):
         for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
             out, _ = run(cwd, [*launcher, command])
@@ -334,7 +364,8 @@ def main():
     print(json.dumps(dict(python=sys.version.split()[0], downloads=checked, sources=len(SOURCES),
                           offline=bool(args.offline), exact_replays_by_exit=counts,
                           tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24",
-                          sqlite_replays=4, right_count_replays=5, lab_tasks=len(json.loads((SITE / ".generated/lab.json").read_bytes())))))
+                          sqlite_replays=4, right_count_replays=5, gate_branches=12,
+                          lab_tasks=len(json.loads((SITE / ".generated/lab.json").read_bytes())))))
 
 
 if __name__ == "__main__":

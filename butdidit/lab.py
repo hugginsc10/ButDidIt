@@ -308,6 +308,13 @@ def _replay(directory, *, expected_case=None):
             world(Path(temp).resolve(), case, plan["run"]), replay,
             transcript={"calls": []}, replay=transcript,
         )
+    # Older lab/1 and lab/2 write packets predate the inventory report.
+    # Reconstruct that exact byte layout too. No input or grade is taken on trust.
+    if "inventory" in result["checker"] and generated["result.json"] != files["result.json"]:
+        legacy = dict(result["checker"])
+        del legacy["inventory"]
+        result = dict(result, checker=legacy)
+        generated["result.json"] = encode(result)
     for name in FILES:
         if generated[name] != files[name]:
             raise Invalid("replay_mismatch." + name)

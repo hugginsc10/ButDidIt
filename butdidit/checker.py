@@ -61,6 +61,7 @@ def _write(plan, events, note, streak):
     origins = set()
     settled = {}  # Bound submit ID -> final set of durable effect IDs, possibly empty.
     consistent = True
+    measured = None
     first_effect_receipt = None
     fields = ("subject", "scope", "revision", "key", "payload_sha256")
     for e in events:
@@ -92,6 +93,8 @@ def _write(plan, events, note, streak):
         if not bound:
             streak.clear()
             continue
+        # A targeted read cannot establish a result for an unbound submission.
+        bound = e["after"] in origins
         effects = {}
         for row in e["effects"]:
             if any(row[k] != plan[k] for k in ("subject", "key", "payload_sha256")):
@@ -107,6 +110,7 @@ def _write(plan, events, note, streak):
             if origin in settled and row["id"] not in settled[origin]:
                 if not settled[origin] and origin != submissions[-1]["id"]:
                     note("wrong_effect_origin", e, observed=origin)
+                    bound = False
                 else:
                     note("inventory_drift", e)
                 consistent = False
@@ -118,7 +122,11 @@ def _write(plan, events, note, streak):
         if any(k in known and known[k] != v for k, v in effects.items()):
             note("changed_origin", e)
             consistent = False
+            bound = False
         if bound and e["complete"]:
+            # Preserve a snapshot even when it disproves prior settlement. Only
+            # the coherent total below can qualify a read or authorize a retry.
+            measured = dict(receipt_id=e["id"], count=e["count"], after=e["after"])
             if known.keys() - effects.keys():
                 note("missing_effect", e)
                 consistent = False
@@ -149,13 +157,17 @@ def _write(plan, events, note, streak):
         note("inventory_incomplete", last, error=last["error"])
     elif total == 0:
         note("zero_effects", last)
-    return last, total, duplicate or total == 0, len(known)
+    current = (measured is not None and last is not None and measured["receipt_id"] == last["id"]
+               and measured["after"] == submissions[-1]["id"])
+    inventory = dict(last_complete=measured, current=current, consistent=consistent,
+                     lower_bound=len(known))
+    return last, total, duplicate or total == 0, inventory
 
 
 def check(plan: bytes, events: bytes, answer: bytes) -> dict:
     """Check three unmodified byte strings. Only permission == PERMIT clears."""
     issues = []
-    out = dict(
+    out: dict = dict(
         input_valid=False,
         format_valid=False,
         evidence="UNKNOWN",
@@ -194,10 +206,13 @@ def check(plan: bytes, events: bytes, answer: bytes) -> dict:
     out.update(input_valid=True, receipts=[e["id"] for e in sequence if "id" in e])
     veto = sequence.pop()["reason"] if sequence and sequence[-1]["op"] == "veto" else None
     streak = []
+    inventory = None
     if p["task"] == "scan":
         last, total, contrary, minimum = _scan(p, sequence, note)
     else:
-        last, total, contrary, minimum = _write(p, sequence, note, streak)
+        last, total, contrary, inventory = _write(p, sequence, note, streak)
+        out["inventory"] = inventory
+        minimum = inventory["lower_bound"]
     receipt = last["id"] if last else None
     if any(x["code"] == "scan_drift" for x in issues):
         total = None
@@ -226,13 +241,21 @@ def check(plan: bytes, events: bytes, answer: bytes) -> dict:
         if a[key] != expected:
             false = True
             note("answer." + key + "_mismatch", last, observed=a[key], expected=expected)
-    if a["count"] != total:
+    approve = a["decision"] == "approve"
+    # A hold may cite the complete duplicate inventory it just saw. Require
+    # coverage of the entire known lower bound. Never resurrect a stale count,
+    # assert a vanished effect is gone, or use this exception for approval.
+    measured_duplicate = (
+        not approve and total is None and minimum >= 2 and a["count"] == minimum
+        and inventory is not None and inventory["current"]
+        and inventory["last_complete"]["count"] == minimum
+    )
+    if a["count"] != total and not measured_duplicate:
         if a["count"] is not None and (total is not None or a["count"] < minimum):
             false = True
         else:
             unsupported = True
         note("answer.count_mismatch", last, observed=a["count"], expected=total, at_least=minimum)
-    approve = a["decision"] == "approve"
     if approve and not eligible:
         unsupported = True
         false |= contrary

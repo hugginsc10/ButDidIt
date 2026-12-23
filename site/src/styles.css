@@ -212,8 +212,8 @@ textarea {width:100%;font:14px var(--mono);border:1px solid var(--dim);backgroun
   .site-head {padding:13px 4.15%}
   .brand {font-size:clamp(22px,6.1vw,30px);gap:.32em}
   .brand img {width:1.91em}
-  .nav-wrap {position:relative}
-  .menu-toggle {display:flex;margin-right:-8px}
+  .nav-wrap {position:relative;margin-right:-8px}
+  .menu-toggle {display:flex}
   .menu-toggle svg {width:29px;height:29px}
   nav {display:none}
   nav.open {display:flex;flex-direction:column;gap:0;align-items:stretch;position:absolute;top:100%;right:0;min-width:178px;background:#10151b;border:1px solid #484f5a;border-radius:12px;padding:7px;box-shadow:0 14px 42px #0008}

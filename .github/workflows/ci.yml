@@ -84,6 +84,7 @@ jobs:
         run: |
           cmp ../dist/butdidit.pyz dist/client/files/butdidit.pyz
           cmp ../dist/right-count.pyz dist/client/files/right-count.pyz
+          cmp ../dist/release-gate.pyz dist/client/files/release-gate.pyz
           cmp ../dist/ButDidIt-source.zip dist/client/files/ButDidIt-source.zip
           python -IBS scripts/verify.py --offline ButDidIt.html
           cmp dist/client/social.png dist/indexable/social.png

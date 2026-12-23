@@ -141,6 +141,7 @@ def main():
     print("A permit here grades the receipts. This example does not authorize a release.")
     if args.export is not None:
         print(f"Saved five checkpoints in {args.export}.")
+        print(f"Check an individual folder, for example {args.export / 'early'}.")
 
 
 if __name__ == "__main__":

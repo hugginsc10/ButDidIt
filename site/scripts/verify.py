@@ -191,7 +191,7 @@ def verify_gate_demo(src, base, demo):
         status = int(r["permission"] != "PERMIT")
         result, _ = run(base, ["butdidit.pyz", "check", str(folder), "--json"], status)
         score = json.loads(result)
-        for field in ("permission", "claim", "inventory", "evidence"):
+        for field in ("permission", "claim", "inventory", "evidence", "issues"):
             require(r[field] == score[field], "Gate recording mismatch " + name + "/" + field)
         require(r["answer"] == json.loads((folder / "answer.txt").read_bytes()), name)
         require(r["authorized"] == (r["fresh"] == 1 and status == 0), "Wrong release outcome " + name)

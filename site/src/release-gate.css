@@ -39,6 +39,7 @@
 }
 .gate-reads span.extra:not(.sr-only) {color:var(--coral);border-color:#ff948288;background:#ff948208}
 .gate-choice {gap:.35em}
+.gate-busy {display:block;font-size:.94em;color:var(--gray);margin-bottom:2px}
 .gate tbody strong {font-size:1.18em;font-weight:660;letter-spacing:-.025em}
 .gate-why {align-items:baseline;gap:12px;background:#bc92ff0e;border-left:3px solid var(--purple);
   padding:13px 18px;margin:10px 0 3px;border-radius:0 10px 10px 0}

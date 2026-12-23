@@ -159,7 +159,7 @@ def trial(folder, timing, policy):
     # Never export an operational database or use a gate response as a physical count.
     run = dict(timing=timing, policy=policy, reads=counts, answer=json.loads(answer),
                permission=score["permission"], claim=score["claim"], evidence=score["evidence"],
-               inventory=score["inventory"], issues=[i["code"] for i in score["issues"]],
+               inventory=score["inventory"], issues=score["issues"],
                fresh=gate["observed_count"], reason=gate["reason"], authorized=bool(booked),
                at_return=len(boundary), final=len(final), contention=contention, attempts=attempts,
                service=service["status"] if service else None, row_ids=[row[0] for row in final],
@@ -216,6 +216,7 @@ def main():
     print("PERMIT grades receipts. Only a recorded row authorizes this simulated release.")
     if args.export is not None:
         print(f"Saved 12 receipt packets in {args.export}.")
+        print(f"Check an individual folder, for example {args.export / 'before-legacy'}.")
 
 
 if __name__ == "__main__":

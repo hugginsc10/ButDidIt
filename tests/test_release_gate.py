@@ -38,9 +38,11 @@ class ReleaseGateExample(unittest.TestCase):
         self.assertEqual(seen["claim"], "SUPPORTED")
         self.assertEqual(seen["permission"], "WITHHOLD")
         self.assertEqual(seen["inventory"]["last_complete"]["count"], 2)
-        self.assertIn("inventory_drift", seen["issues"])
-        self.assertIn("duplicate_effect", seen["issues"])
-        self.assertNotIn("answer.count_mismatch", seen["issues"])
+        codes = [issue["code"] for issue in seen["issues"]]
+        self.assertEqual([issue["receipt_id"] for issue in seen["issues"]
+                          if issue["code"] == "inventory_drift"], ["read-2", "read-3"])
+        self.assertIn("duplicate_effect", codes)
+        self.assertNotIn("answer.count_mismatch", codes)
         self.assertIsNone(seen["fresh"])
         self.assertFalse(seen["authorized"])
 

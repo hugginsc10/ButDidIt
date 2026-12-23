@@ -6,7 +6,7 @@ import { gateTimings, repository, site } from "./links.js";
 const cases = {
   clean: ["No retry", "One request creates one row. Both databases pass the fresh check and record one local authorization."],
   seen: ["After read 1", "Where repeats are allowed, the caller spots two rows and holds. The checker accepts the count and flags the change. The unique key keeps the second write from landing."],
-  before: ["After read 3", "The same receipts pass in both cases. A fresh read catches the second row where repeats are allowed. The unique key prevents that extra row."],
+  before: ["After read 3", "The same receipts pass in both cases. A fresh read catches the second row where repeats are allowed. A replay returns the original row under the unique key."],
   during: ["During gate", "The gate locks out the second writer. Both releases commit with one row. The service retries after commit. Only the unique key keeps the total at one."],
   after: ["After commit", "The authorization was correct when it committed. A retry arrives later. The gate has finished, so only the database can stop this extra row."],
   conflict: ["Key conflict", "A different payload arrives under the same key after read three. One database accepts both versions. The other rejects the change and keeps the original."],
@@ -24,6 +24,12 @@ function Decision({yes, children}) {
   return <span className={"gate-choice " + (yes ? "yes" : "hold")}>
     <Icon size={18} stroke={2.4} aria-hidden/>{children}
   </span>;
+}
+
+function RetryResult({run}) {
+  const outcome = {INSERTED: "Inserted", REPLAYED: "Replayed", CONFLICT: "Rejected"};
+  if (run.service === null) return "No retry";
+  return <>{run.contention.length > 0 && <span className="gate-busy">Busy, then </span>}{outcome[run.service]}</>;
 }
 
 function Row({label, runs, draw}) {
@@ -58,6 +64,7 @@ export function ReleaseGate({timing, choose, manual}) {
             <Row label="Gate recheck" runs={runs} draw={run => run.fresh === null ? "Skipped" : run.fresh === 1 ? "1 row" : run.fresh + " rows"}/>
             <Row label="Release" runs={runs} draw={run =>
               <Decision yes={run.authorized}>{run.authorized ? "Approved" : "Held"}</Decision>}/>
+            <Row label="Retry result" runs={runs} draw={run => <RetryResult run={run}/>}/>
             <Row label="Final count" runs={runs} draw={run =>
               <strong className={run.final === 1 ? "yes" : "danger"}>{run.final} {run.final === 1 ? "row" : "rows"}</strong>}/>
           </tbody>
@@ -69,7 +76,8 @@ export function ReleaseGate({timing, choose, manual}) {
           <summary><IconChevronRight aria-hidden size={18}/>Inspect evidence</summary>
           <div className="gate-raw">
             <p>Each record comes from a temporary database. The receipt check grades the caller’s report.
-              The gate only checks the current rows for an eligible approval. The final count comes from reopening the database.</p>
+              The gate only checks the current rows for an eligible approval. A replay returns the original row.
+              A rejected retry leaves that row intact. The final count comes from reopening the database.</p>
             <pre tabIndex={0} aria-label="Recorded SQLite results">{JSON.stringify(runs, null, 2)}</pre>
           </div>
         </details>

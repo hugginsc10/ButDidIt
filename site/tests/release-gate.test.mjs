@@ -27,6 +27,10 @@ test("each timing compares a real pair in the displayed column order", () => {
     assert.equal(left.packet_sha256 === right.packet_sha256, !seen);
     assert.deepEqual(left.reads, seen ? [1, 2, 2] : [1, 1, 1]);
     assert.deepEqual(right.reads, [1, 1, 1]);
+    assert.equal(left.service, timing === "clean" ? null : "INSERTED");
+    assert.equal(right.service, timing === "clean" ? null : timing === "conflict" ? "CONFLICT" : "REPLAYED");
+    assert.deepEqual(left.issues.filter(i => i.code === "inventory_drift").map(i => i.receipt_id),
+      seen ? ["read-2", "read-3"] : []);
     assert.equal(left.permission, seen ? "WITHHOLD" : "PERMIT");
     assert.equal(left.fresh, seen ? null : stale ? 2 : 1);
     assert.equal(right.fresh, 1);
@@ -34,7 +38,6 @@ test("each timing compares a real pair in the displayed column order", () => {
     assert.equal(right.authorized, true);
     assert.equal(left.final, timing === "clean" ? 1 : 2);
     assert.equal(right.final, 1);
-    assert.equal(right.service, timing === "clean" ? null : timing === "conflict" ? "CONFLICT" : "REPLAYED");
     for (const run of pair) {
       assert.equal(run.claim, "SUPPORTED");
       assert.deepEqual(run.contention, busy ? ["attempted", "busy"] : []);

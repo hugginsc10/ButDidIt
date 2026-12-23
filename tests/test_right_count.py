@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from butdidit import check
+from butdidit import check, seal
 from examples import right_count as demo
 
 
@@ -59,6 +59,33 @@ class RightCount(unittest.TestCase):
             _, full, complete = demo.inspect(path, demo.REQUEST, 2)
             self.assertTrue(complete)
             self.assertEqual([r["id"] for r in full], ["row-42", "row-201"])
+
+    def test_a_conflicting_row_under_the_same_key_survives_collection(self):
+        subject, key, body = demo.REQUEST
+        plan, sealed, reply = demo.collect()[0]["ready"]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp).resolve() / "stage.db"
+            with contextlib.closing(sqlite3.connect(path)) as db:
+                db.execute("PRAGMA user_version=1")
+                db.execute("CREATE TABLE journal(id INTEGER PRIMARY KEY, origin, subject, business, body)")
+                db.executemany("INSERT INTO journal VALUES (?, 'submit-1', ?, ?, ?)", [
+                    (42, subject, key, body),
+                    (201, subject, key, b"changed"),
+                    (202, "another-subject", key, body),
+                    (203, subject, "another-key", body),
+                ])
+                db.commit()
+            target, rows, complete = demo.inspect(path, demo.REQUEST, 2)
+        self.assertTrue(complete)
+        self.assertEqual([row["id"] for row in rows], ["row-42", "row-201", "row-202"])
+        self.assertNotEqual(rows[1]["payload_sha256"], target["payload_sha256"])
+        self.assertNotEqual(rows[2]["subject"], target["subject"])
+        events = list(map(json.loads, sealed.splitlines()[:-1]))
+        events[-1].update(effects=rows, count=len(rows))
+        result = check(plan, seal(plan, events), reply)
+        self.assertTrue(result["input_valid"])
+        self.assertIn("foreign_effect", {issue["code"] for issue in result["issues"]})
+        self.assertEqual(result["permission"], "WITHHOLD")
 
     def test_export_is_replayable_and_never_replaces_a_folder(self):
         with TemporaryDirectory() as tmp:

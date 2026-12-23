@@ -70,6 +70,7 @@
 .count-run {margin-top:36px;display:grid;grid-template-columns:.93fr 1.07fr;gap:clamp(24px,5.5vw,100px)}
 .count-run>div {min-width:0}
 .count-run p,.count-run .text-link {margin-top:12px}
+.count-run>div:last-child>p {margin:0 0 12px}
 .count-run details {margin-top:18px}
 .count-run details p {margin:0 0 14px}
 .count-run details .command {margin-bottom:12px}

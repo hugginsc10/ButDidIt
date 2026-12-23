@@ -37,10 +37,11 @@ def inspect(path, request, page_limit):
         for page, condition in enumerate(("id <= 100", "id > 100"), 1):
             if page > page_limit:
                 return target, effects, False
+            # Inspect the whole business key so a conflicting subject or body stays visible.
             rows = reader.execute(
                 "SELECT id, origin, subject, business, body FROM journal "
-                "WHERE subject=? AND business=? AND body=? AND " + condition + " ORDER BY id",
-                request,
+                "WHERE business=? AND " + condition + " ORDER BY id",
+                (target["key"],),
             )
             effects.extend(dict(id=f"row-{row}", submit=origin, **identity(subject, key, body))
                            for row, origin, subject, key, body in rows)

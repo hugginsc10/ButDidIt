@@ -9,8 +9,8 @@ This project requires three consecutive checks.
 Each must confirm the same single row.
 
 00:00:09.700 --> 00:00:14.700
-Read one confirms one row. The caller approves.
-ButDidIt withholds. Only one check is complete.
+One row. The caller asks to approve.
+ButDidIt withholds after just one check.
 
 00:00:14.700 --> 00:00:19.600
 Read two stops early. The count is unknown.

@@ -13,8 +13,8 @@ A silent, scripted example with one write to a disposable SQLite journal. The pr
 | 20–27 | Reads 3, 4 and 5 each confirm the same single row. The third consecutive confirmation earns permission. Nothing was written again. |
 | 27–30 | ButDidIt? Replay the demo offline with `python3 right-count.pyz` or [open the interactive version](https://hugginsc10.github.io/ButDidIt/#right-count). |
 
-Download [right-count.pyz](https://hugginsc10.github.io/ButDidIt/files/right-count.pyz) or run `python3 -m examples.right_count` from the project root. The [source](../examples/right_count.py) uses Python 3.10+ and the standard library. No network, credentials or agent are needed.
+Download [right-count.pyz](https://hugginsc10.github.io/ButDidIt/files/right-count.pyz) and run `python3 right-count.pyz` in its folder, or run `python3 -m examples.right_count` from the project root. The [source](../examples/right_count.py) uses Python 3.10+ and the standard library. No network, credentials or agent are needed.
 
-To save the five checkpoints, pass `--export my-checks` with a new folder name. Run `python3 -m butdidit check my-checks/early --json` and repeat with `ready`. A withheld approval exits with status 1. A permitted approval exits with status 0.
+To save the five checkpoints, pass `--export my-checks` with a new folder name. Download the [full CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) to the same folder. Run `python3 butdidit.pyz check my-checks/early --json` and repeat with `ready`. From a checkout, use `python3 -m butdidit` in place of `python3 butdidit.pyz`. A withheld approval exits with status 1. A permitted approval exits with status 0.
 
 These deterministic identifiers are for a self-contained teaching example. Use unique identities and a trusted collector in real integrations. The checker receives the assigned rule explicitly. It cannot discover a project policy or a row omitted from every receipt.

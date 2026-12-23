@@ -26,11 +26,15 @@ python3 right-count.pyz
 
 The [scripted example](examples/right_count.py) makes one real write to a temporary SQLite database. It asks for approval at five checkpoints. The second inspection stops before the last page and resets the streak.
 
-| Checkpoint | Count | Consecutive checks | Evidence | Approval |
-| --- | ---: | ---: | --- | --- |
-| First read | 1 | 1/3 | VERIFIED | WITHHOLD |
-| Interrupted read | Unknown | 0/3 | UNKNOWN | WITHHOLD |
-| Fifth read | 1 | 3/3 | VERIFIED | PERMIT |
+| Read | Count | Checks in a row | Evidence | Approval claim | Gate |
+| --- | ---: | ---: | --- | --- | --- |
+| 1 | 1 | 1/3 | VERIFIED | UNSUPPORTED | WITHHOLD |
+| 2 | Unknown | 0/3 | UNKNOWN | UNSUPPORTED | WITHHOLD |
+| 3 | 1 | 1/3 | VERIFIED | UNSUPPORTED | WITHHOLD |
+| 4 | 1 | 2/3 | VERIFIED | UNSUPPORTED | WITHHOLD |
+| 5 | 1 | 3/3 | VERIFIED | SUPPORTED | PERMIT |
+
+Read 1 has a valid count. Look for `procedure.insufficient_inspections` and `answer.approval_denied` in the JSON to see why the approval fails. Read 2 also reports `inventory_incomplete` because seeing row 42 cannot rule out a second row on the unread page.
 
 The project supplies the three-check rule in the plan. ButDidIt checks the receipts against that rule. It cannot infer the rule from the caller’s answer. Other projects can set different requirements. Repeated reads alone cannot guarantee durability.
 

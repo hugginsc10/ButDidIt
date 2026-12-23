@@ -74,7 +74,7 @@ export function RightCount({manual, watch}) {
           <summary><IconChevronRight size={18} aria-hidden/><span><span className="count-more">Inspect </span>evidence</span></summary>
           <div className="count-evidence">
             <p>At <code>{stage.read}</code>, the reader saw <code>{stage.visible.join(", ")}</code>.
-              {" "}{receipts.length ? <>The current streak includes <code>{receipts.join(", ")}</code>.</> : "No receipt counts toward the streak yet."}</p>
+              {" "}{receipts.length ? <>The current streak includes <code>{receipts.join(", ")}</code>.</> : "No receipt counts toward the current streak."}</p>
             <pre tabIndex={0} aria-label="Recorded caller answer and checker decision">{JSON.stringify(stage, null, 2)}</pre>
           </div>
         </details>
@@ -83,8 +83,11 @@ export function RightCount({manual, watch}) {
     <div className="count-run">
       <div><h3>Replay one real write</h3>
         <p>The browser shows a recording. The download creates a temporary database, writes one row,
-          and cuts the second read short. Python 3.10+ with SQLite. No agent or network required.</p></div>
+          and cuts the second read short. No agent or network required.</p>
+        <p>Your plan supplies the rule. ButDidIt relies on a trusted tool to record each read.
+          Three reads can’t reveal a row the tool leaves out every time.</p></div>
       <div>
+        <p>Run this from the download folder with Python 3.10+ and SQLite.</p>
         <Command manual={manual}>python3 right-count.pyz</Command>
         <Download path="files/right-count.pyz">Get right-count.pyz</Download>
         <details><summary><IconChevronRight size={18} aria-hidden/>Save all five checkpoints</summary>

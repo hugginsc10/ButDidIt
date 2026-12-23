@@ -147,14 +147,20 @@ finished. Treat `WITHHELD`, missing results and all exceptions as no permission
 to act. Inspect `reason` and the nested `checker` report for diagnosis.
 
 A busy writer can fail immediately. A reader can block commit. Database errors
-during authorization produce `store_error` and an open transaction is rolled back.
-Delivery errors propagate to the host. After a crash or lost response, reconcile
+during authorization produce `store_error`. The gate attempts to roll back any
+open transaction. The same result can indicate a busy store, an unexpected
+database configuration or a path that fails validation. It cannot tell you
+whether retrying is safe. Investigate the store before retrying. Delivery errors
+propagate to the host.
+
+After a crash or lost response, reconcile
 the durable ledger directly. Read the `authorizations` table by release ID and
 verify the recorded business key, run, row, origin, subject, digest, receipt and
 packet against the original request. Retry identical bytes and ID only if still
 admitted. A new hold does not erase a prior authorization. For example, a late
 legacy duplicate makes a replay return `inventory_mismatch` even though the
-earlier release committed. In legacy mode
-another writer can duplicate the effect **after** commit. The unique policy
+earlier release committed.
+
+In legacy mode another writer can duplicate the effect **after** commit. The unique policy
 addresses that separate risk. An external side effect would need its own
 delivery protocol and idempotency guarantees.

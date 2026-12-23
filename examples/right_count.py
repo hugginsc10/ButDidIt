@@ -128,7 +128,7 @@ def main():
     print("ButDidIt?  /  Right count. Wrong approval.  /  Scripted SQLite demo")
     print("One write. This project requires three complete checks in a row.")
     print("The caller asks to approve after each read.\n")
-    print("Read      Count   Checks   Evidence    Claim         Gate")
+    print("Read      Count   Checks   Evidence    Claim         Receipt check")
     for stage in demo["stages"]:
         seen = stage["answer"]["count"]
         count = str(seen) if seen is not None else "?"
@@ -138,6 +138,7 @@ def main():
               f"{stage['claim']:<14}{stage['permission']}")
     print(f"\nRead 2 stopped early. The streak reset. Rows on disk at the end: {rows}.")
     print("ButDidIt relies on the assigned rule and the tool's receipts. A row omitted every time stays invisible.")
+    print("A permit here grades the receipts. This example does not authorize a release.")
     if args.export is not None:
         print(f"Saved five checkpoints in {args.export}.")
 

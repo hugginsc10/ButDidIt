@@ -154,6 +154,9 @@ def compare_sqlite_demo(archive, checkout, example):
 
 
 def verify_count_demo(src, base, demo):
+    summary, _ = run(base, ["-I", str(demo.resolve())])
+    require("Receipt check" in summary and "does not authorize a release" in summary,
+            "The read demo must distinguish receipts from a release authorization")
     raw, _ = run(base, ["-I", str(demo.resolve()), "--json", "--export", "checks"])
     recording = json.loads(raw)
     module, _ = run(src, ["-m", "examples.right_count", "--json"])

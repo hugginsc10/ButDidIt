@@ -25,12 +25,17 @@ demo/hidden-backup.md
 demo/hidden-backup.mp4
 demo/hidden-backup.vtt
 demo/preview.jpg
+demo/right-count.jpg
+demo/right-count.md
+demo/right-count.mp4
+demo/right-count.vtt
 demo/transcript.md
 examples/__init__.py
 examples/check_caller.py
 examples/git_scan.py
 examples/git_tree.py
 examples/receipts.py
+examples/right_count.py
 examples/sqlite_write.py
 examples/test_your_checker.py
 pyproject.toml
@@ -46,6 +51,7 @@ tests/test_lab.py
 tests/test_lab_compare.py
 tests/test_lab_sessions.py
 tests/test_review_edges.py
+tests/test_right_count.py
 tests/test_sqlite_write.py
 tests/test_two_zeros.py
 two_zeros.py

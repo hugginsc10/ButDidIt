@@ -48,4 +48,4 @@ if (/(?:src|href)=["']\/|url\(["']?(?:[./]|https?:)/.test(shell) ||
     !style.includes("data:font/") || !script.includes("data:image/webp") ||
     !shell.includes("window.__BDI_FILES__=")) throw Error("Missing or external resource in the offline build");
 await writeFile(resolve(root,"ButDidIt.html"),shell);
-console.log("Standalone HTML contains the site, embedded fonts, both demos and all",Object.keys(files).length,"files.");
+console.log("Standalone HTML contains the site, embedded fonts, all three demos and all",Object.keys(files).length,"files.");

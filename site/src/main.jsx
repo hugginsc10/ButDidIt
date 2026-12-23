@@ -5,6 +5,7 @@ import "./styles.css";
 import "./launch.css";
 import "./challenge.css";
 import "./backup.css";
+import "./right-count.css";
 import "./comparison.css";
 import "./lab.css";
 

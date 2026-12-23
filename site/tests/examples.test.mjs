@@ -7,11 +7,32 @@ import {
 } from "../src/examples.js";
 import toolkit from "../.generated/toolkit.json" with { type: "json" };
 import stages from "../.generated/hidden-backup.json" with { type: "json" };
+import countDemo from "../.generated/right-count.json" with { type: "json" };
 import recording from "../src/replays.json" with { type: "json" };
 
 const keys = object => Object.keys(object).sort();
 const source = new URL("../public/", import.meta.url);
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
+
+test("one real row survives a partial read but its confirmation streak does not", () => {
+  assert.equal(countDemo.synthetic, true);
+  assert.equal(countDemo.rows, 1);
+  const { stages } = countDemo;
+  assert.deepEqual(stages.map(s => s.id), ["early", "interrupted", "restart", "second", "ready"]);
+  assert.deepEqual(stages.map(s => s.answer.count), [1, null, 1, 1, 1]);
+  assert.deepEqual(stages.map(s => s.procedure.completed), [1, 0, 1, 2, 3]);
+  assert.deepEqual(stages.map(s => s.procedure.receipt_ids), [
+    ["read-1"], [], ["read-3"], ["read-3", "read-4"], ["read-3", "read-4", "read-5"],
+  ]);
+  stages.forEach((stage, i) => {
+    assert.equal(stage.answer.receipt_id, stage.read);
+    assert.equal(stage.answer.decision, "approve");
+    assert.deepEqual(stage.visible, ["row-42"]);
+    assert.equal(stage.evidence, i === 1 ? "UNKNOWN" : "VERIFIED");
+    assert.equal(stage.permission, i === 4 ? "PERMIT" : "WITHHOLD");
+    assert.equal(stage.issues.includes("answer.approval_denied"), i !== 4);
+  });
+});
 
 test("all 24 fixtures, the Git demo, and four retry prefixes are covered", () => {
   const examples = Object.values(library);
@@ -111,6 +132,7 @@ test("download names, bytes and published checksums cover only expected files", 
   assert.deepEqual((await readdir(new URL("packets/", source))).sort(),ids.sort());
   const files = ["ButDidIt.mp4","ButDidIt-vertical.mp4","ButDidIt.vtt","preview.jpg","butdidit.pyz",
     "keep-retry-scope.zip","keep-scan-receipt.zip","keep-search-limit.zip","keep-write-proof.zip","keep-write-count.zip",
+    "right-count.pyz","right-count.mp4","right-count-vertical.mp4","right-count.vtt","right-count.jpg",
     "hidden-backup.mp4","hidden-backup-vertical.mp4","hidden-backup.vtt","hidden-backup.jpg",
     "ButDidIt-source.zip","FORMAT.md","NOTICES.txt","LICENSE.txt"];
   assert.deepEqual((await readdir(new URL("files/", source))).sort(),files.sort());

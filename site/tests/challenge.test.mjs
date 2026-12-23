@@ -28,7 +28,7 @@ test("invalid or ambiguous links do not display a different receipt", () => {
   assert.equal(readPage("file:///demo/index.html?case=lost-reply#playground").id, "lost-reply");
   const file = "file:///demo/index.html?case=missing#";
   assert.equal(readPage(file + "playground").id, null);
-  for (const section of ["home", "challenge", "lab", "playground", "hidden-backup", "docs", "about"]) {
+  for (const section of ["home", "challenge", "lab", "playground", "hidden-backup", "right-count", "docs", "about"]) {
     assert.deepEqual(readPage(file + section, "git-A"), {id: "git-A", section});
   }
   assert.equal(readPage(file + "case=git-B", "git-A").id, "git-B");

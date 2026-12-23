@@ -18,8 +18,9 @@ LICENSES = (
     "@fontsource-variable/inter", "@fontsource-variable/geist-mono",
 )
 FILM_FILES = ("preview.jpg", "ButDidIt.mp4", "ButDidIt.vtt",
-              "hidden-backup.jpg", "hidden-backup.mp4", "hidden-backup.vtt")
-PORTRAITS = ("ButDidIt-vertical.mp4", "hidden-backup-vertical.mp4")
+              "hidden-backup.jpg", "hidden-backup.mp4", "hidden-backup.vtt",
+              "right-count.jpg", "right-count.mp4", "right-count.vtt")
+PORTRAITS = ("ButDidIt-vertical.mp4", "hidden-backup-vertical.mp4", "right-count-vertical.mp4")
 INPUTS = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
 ENTRY = b"from butdidit.__main__ import main\nraise SystemExit(main())\n"
 
@@ -47,6 +48,11 @@ def toolkit(destination):
     app.update({"LICENSE": source["LICENSE"], "__main__.py": ENTRY})
     destination.mkdir(parents=True, exist_ok=True)
     write_zip(destination / "butdidit.pyz", app)
+    # The standalone teaching example shares the exact toolkit modules. Keep the primary CLI unchanged.
+    demo = {**app, "__main__.py": source["examples/right_count.py"]}
+    for member in ("examples/__init__.py", "examples/receipts.py"):
+        demo[member] = source[member]
+    write_zip(destination / "right-count.pyz", demo)
     write_zip(destination / "ButDidIt-source.zip", source, "butdidit-source/")
     return source
 
@@ -132,6 +138,10 @@ def website(public):
         for s in example["stages"]
     ]
     (metadata / "hidden-backup.json").write_text(json.dumps(stages) + "\n", encoding="utf-8")
+    recording = subprocess.check_output([
+        sys.executable, "-IBS", files / "right-count.pyz", "--json",
+    ], timeout=30)
+    (metadata / "right-count.json").write_bytes(recording)
     lab = subprocess.check_output([
         sys.executable, "-IBS", SITE / "scripts/lab_preview.py", launcher,
     ], timeout=90)
@@ -162,7 +172,7 @@ def website(public):
         payload = {dest: record[field].encode() for dest, field in INPUTS.items()}
         write_zip(packets / (key + ".zip"), payload, key + "/")
     allowed = {"files/" + key for key in (*FILM_FILES, *PORTRAITS,
-               "ButDidIt-source.zip", "butdidit.pyz", "LICENSE.txt", "FORMAT.md", "NOTICES.txt")}
+               "ButDidIt-source.zip", "butdidit.pyz", "right-count.pyz", "LICENSE.txt", "FORMAT.md", "NOTICES.txt")}
     allowed.update("packets/" + key + ".zip" for key in records)
     kits = []
     for name, members, kit in test_kits(records, launcher.read_bytes(), source["LICENSE"]):
@@ -184,8 +194,8 @@ def main():
     if parser.parse_args().toolkit:
         out = ROOT / "dist"
         toolkit(out)
-        checksums(out, ["butdidit.pyz", "ButDidIt-source.zip"])
-        print("Built dist/butdidit.pyz, dist/ButDidIt-source.zip and dist/SHA256SUMS.txt")
+        checksums(out, ["butdidit.pyz", "right-count.pyz", "ButDidIt-source.zip"])
+        print("Built dist/butdidit.pyz, dist/right-count.pyz, dist/ButDidIt-source.zip and dist/SHA256SUMS.txt")
     else:
         website(SITE / "public")
 

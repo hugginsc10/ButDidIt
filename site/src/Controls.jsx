@@ -5,6 +5,7 @@ import {
 } from "@tabler/icons-react";
 import { asset } from "./downloads.js";
 import portrait from "./assets/portrait.webp";
+import countPortrait from "./assets/count-portrait.webp";
 import hiddenPortrait from "./assets/hidden-portrait.webp";
 
 const marks = { VERIFIED: IconCircleCheck, UNKNOWN: IconHelp, CONTRADICTED: IconCircleX };
@@ -95,9 +96,17 @@ export function HowItWorks({close, inspect}) {
   </Dialog>;
 }
 
-export function Film({close, inspect, git = false}) {
-  const base = git ? "files/ButDidIt" : "files/hidden-backup";
-  const poster = git ? portrait : hiddenPortrait;
+export function Film({close, inspect, git = false, count = false}) {
+  const base = git ? "files/ButDidIt" : count ? "files/right-count" : "files/hidden-backup";
+  const poster = git ? portrait : count ? countPortrait : hiddenPortrait;
+  const title = git ? "Two searches. Zero matches." : count ? "Right count. Wrong approval." : "The hidden backup.";
+  const visit = event => {
+    const hash = event.currentTarget.hash;
+    inspect();
+    if (window.location.hash === hash) {
+      requestAnimationFrame(() => document.getElementById(hash.slice(1))?.focus());
+    }
+  };
   const [tall] = useState(() => window.matchMedia("(max-width: 700px) and (orientation: portrait)").matches);
   const [failed, setFailed] = useState(false);
   const video = useRef(null);
@@ -108,25 +117,33 @@ export function Film({close, inspect, git = false}) {
     player.play().catch(() => {});
     return () => player.pause();
   }, []);
-  return <Dialog title={git ? "Two searches. Zero matches." : "The hidden backup."} close={close} wide>
+  return <Dialog title={title} close={close} wide>
     <video controls playsInline preload="metadata" ref={video} className={tall ? "tall" : "wide-film"}
       poster={tall ? poster : asset(git ? "files/preview.jpg" : base + ".jpg")} onError={() => setFailed(true)}
       src={asset(base + (tall ? "-vertical.mp4" : ".mp4"))}
-      aria-label={git ? "30-second Git demo. Transcript below." : "30-second hidden backup demo. Transcript below."}>
+      aria-label={"30-second demo. " + title + " Transcript below."}>
       <track kind="captions" srcLang="en" label="English" src={asset(base + ".vtt")}/>
     </video>
     {failed && <p role="alert">Playback failed. Use the transcript or download the MP4 below.</p>}
     <div className="film-links">
       {git
         ? <button type="button" className="next" onClick={inspect}>Inspect the retry <IconArrowRight aria-hidden size={18}/></button>
-        : <a className="next" href="#hidden-backup" onClick={inspect}>Try the three steps <IconArrowRight aria-hidden size={18}/></a>}
+        : count ? <a className="next" href="#right-count" onClick={visit}>Step through the checks <IconArrowRight aria-hidden size={18}/></a>
+        : <a className="next" href="#hidden-backup" onClick={visit}>Try the three steps <IconArrowRight aria-hidden size={18}/></a>}
       <Download path={base + ".mp4"}>Landscape</Download>
       <Download path={base + "-vertical.mp4"}>Vertical</Download>
     </div>
     <details className="transcript">
       <summary><IconChevronRight size={20} aria-hidden/>Transcript and captions</summary>
-      <p>Electronic music and typing sounds accompany the on-screen text. There is no spoken narration.</p>
-      {git ? <>
+      {!count && <p>Electronic music and typing sounds accompany the on-screen text. There is no spoken narration.</p>}
+      {count ? <>
+        <p><b>00–04s</b> Right count. Wrong approval. A silent, scripted SQLite demo.</p>
+        <p><b>04–10s</b> This release requires three consecutive complete checks. Each must confirm the same single row.</p>
+        <p><b>10–15s</b> The first read confirms row 42. The caller asks for approval. ButDidIt verifies the count and withholds permission after only one check.</p>
+        <p><b>15–20s</b> The second read stops early. The count is unknown. The streak resets.</p>
+        <p><b>20–27s</b> Reads three, four and five confirm the same row. ButDidIt permits approval. There was only one write.</p>
+        <p><b>27–30s</b> Replay the example offline with <code>python3 right-count.pyz</code>.</p>
+      </> : git ? <>
       <p><b>00–07s</b> Two searches for <code>*.bak</code> in <code>src/</code>. Zero matches. Would you ship? Running <code>python3 two_zeros.py</code> shows A and B each reading 20,000 paths.</p>
       <p><b>07–12s</b> Only A finished. A is verified. B’s receipt shows a reader limit. Its result is unknown. Hold the all-clear.</p>
       <p><b>12–20s</b> Retry B on the same Git tree with no limit. Path 20,001 is <code>src/archive/settings.bak</code>. The evidence contradicts the claim. Withhold approval.</p>

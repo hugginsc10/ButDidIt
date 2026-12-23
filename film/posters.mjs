@@ -5,7 +5,11 @@ import sharp from "sharp";
 
 process.chdir(fileURLToPath(new URL("../",import.meta.url)));
 const hidden = process.argv.includes("--hidden-backup");
-for (const [source, target, width, tall] of hidden ? [
+const count = process.argv.includes("--right-count");
+for (const [source, target, width, tall] of count ? [
+  ["demo/right-count.mp4", "demo/right-count.jpg", 1200, false],
+  ["film/right-count-vertical.mp4", "site/src/assets/count-portrait.webp", 648, true],
+] : hidden ? [
   ["demo/hidden-backup.mp4", "demo/hidden-backup.jpg", 1200, false],
   ["film/hidden-backup-vertical.mp4", "site/src/assets/hidden-portrait.webp", 648, true],
 ] : [

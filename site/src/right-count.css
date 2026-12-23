@@ -1,0 +1,124 @@
+.count-jump {
+  display:inline-flex;align-items:center;gap:.55em;min-height:44px;margin-top:12px;
+  font-size:clamp(15px,1.22vw,20px);font-weight:560;letter-spacing:-.02em;color:var(--gray);
+}
+.count-jump span {color:var(--lime);font-size:1.2em}
+.count h2 em {color:var(--coral);display:inline-block}
+.count-console {
+  --pad:clamp(20px,3.1vw,48px);
+  margin:clamp(26px,3.3vw,50px) 0 0;border:1px solid var(--border);
+  border-radius:20px;background:var(--panel);overflow-wrap:anywhere;
+}
+.count-bar,.count-bar>span,.count-bar button,.count-steps button {
+  display:flex;gap:.5em;align-items:center;
+}
+.count-bar {
+  justify-content:space-between;padding:12px var(--pad);flex-wrap:wrap;
+  border-bottom:1px solid var(--line);color:var(--gray);font:500 clamp(14px,1.25vw,19px) var(--mono);
+}
+.count-bar>span>span {color:var(--dim)}
+.count-bar>span svg {color:var(--purple)}
+.count-bar button {
+  min-height:44px;font-family:Inter,sans-serif;font-weight:640;color:var(--white);letter-spacing:-.01em;
+}
+.count-steps {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,1vw,16px);
+  margin:var(--pad) var(--pad) 0;
+}
+.count-steps button {
+  justify-content:space-between;min-height:58px;padding:10px clamp(12px,1.35vw,20px);
+  color:var(--gray);font:530 clamp(15px,1.28vw,20px) var(--mono);
+  border:1px solid var(--border);border-radius:10px;
+}
+.count-steps button svg {color:var(--lime)}
+.count-steps button[aria-pressed=true] {background:#c2fd5614;color:var(--lime);border-color:var(--lime)}
+.count-steps button:has(.count-cut)[aria-pressed=true] {background:#bc92ff16;color:var(--purple);border-color:var(--purple)}
+.count-metrics {
+  display:grid;grid-template-columns:1fr 1.2fr 1.2fr 1.17fr;margin:var(--pad) var(--pad) 0;
+  font-family:var(--mono);
+}
+.count-metrics>div {border-left:1px solid var(--line);padding-left:clamp(16px,2.1vw,36px)}
+.count-metrics>div:first-child {border:0;padding-left:0}
+.count-metrics dt,.count-metrics dd span {
+  display:flex;align-items:center;font:560 clamp(13px,1.05vw,17px)/1.35 var(--mono);
+  letter-spacing:.035em;text-transform:uppercase;color:var(--muted);
+}
+.count-metrics dd {margin-top:.22em;font-size:clamp(27px,3.42vw,54px);letter-spacing:-.045em;font-weight:640;line-height:1.18}
+.count-metrics dd span {margin-top:12px;min-height:22px}
+.count-metrics dd small {color:var(--muted);font-size:.78em}
+.count-metrics dd .count-meter {gap:6px;width:min(72%,165px)}
+.count-meter i {height:7px;flex:1;background:#455260;border-radius:3px}
+.count-meter i[data-done=true] {background:var(--lime)}
+.count-console .count-ok {color:var(--lime)}
+.count-console .count-hold {color:var(--coral)}
+.count-console .count-cut {color:var(--purple)}
+.count-note {margin:0 var(--pad);padding:clamp(20px,2.3vw,34px) 0}
+.count-note p {font-size:clamp(18px,1.54vw,24px);line-height:1.4;letter-spacing:-.02em;color:var(--white);min-height:2.8em}
+.count-actions {position:relative;padding:0 var(--pad);border-top:1px solid var(--line)}
+.count-actions details {border:none}
+.count-actions summary {width:fit-content;max-width:calc(100% - 160px);min-height:72px;padding:12px 0}
+.count-actions .next {
+  position:absolute;right:var(--pad);top:13px;min-height:46px;min-width:138px;justify-content:center;
+  gap:10px;border-radius:8px;padding:8px 14px;background:var(--lime);color:var(--ink);
+  font:720 clamp(16px,1.36vw,20px) Inter,sans-serif;letter-spacing:-.025em;
+}
+.count-evidence {padding-bottom:var(--pad)}
+.count-evidence pre {
+  white-space:pre-wrap;overflow-wrap:anywhere;background:var(--ink);border-radius:12px;margin-top:16px;
+  padding:20px;color:var(--gray);font:500 clamp(14px,1.16vw,18px)/1.55 var(--mono);
+}
+.count-run {margin-top:36px;display:grid;grid-template-columns:.93fr 1.07fr;gap:clamp(24px,5.5vw,100px)}
+.count-run>div {min-width:0}
+.count-run p,.count-run .text-link {margin-top:12px}
+.count-run details {margin-top:18px}
+.count-run details p {margin:0 0 14px}
+.count-run details .command {margin-bottom:12px}
+@media (hover:hover) {
+  .count-jump:hover,.count-bar button:hover {text-decoration:underline;text-underline-offset:.22em}
+  .count-steps button:hover {border-color:var(--white)}
+  .count-actions .next:hover {background:var(--white);color:var(--ink);text-decoration:none}
+}
+@media (max-width:890px) {
+  .count-run {grid-template-columns:minmax(0,1fr);gap:18px}
+  .count-steps button {padding:10px;justify-content:center}
+}
+@media (max-width:740px) {
+  .section.count {padding-top:28px}
+  .count-console {--pad:clamp(14px,4vw,24px);border-radius:14px}
+  .count-bar {padding-block:9px;gap:4px 12px}
+  .count-steps {gap:6px}
+  .count-steps button {font-size:14px;min-height:56px;padding:7px 0;flex-direction:column;gap:4px}
+  .count-steps button svg {width:18px;height:18px}
+  .count-metrics {grid-template-columns:1fr 1fr;row-gap:24px;margin-top:24px}
+  .count-metrics>div:nth-child(odd) {border:0;padding-left:0}
+  .count-metrics>div:nth-child(even) {padding-left:14px}
+  .count-metrics dd {font-size:clamp(22px,5.9vw,36px)}
+  .count-metrics dt,.count-metrics dd span {font-size:clamp(12px,2.4vw,14px);letter-spacing:0}
+  .count-metrics dd span {margin-top:4px}
+  .count-metrics dd .count-meter {width:82%}
+  .count-note p {font-size:16px;line-height:1.45;min-height:4.35em}
+  .count-actions summary {font-size:15px;max-width:calc(100% - 120px)}
+  .count-actions .next {min-width:110px;font-size:15px;gap:6px;padding:8px}
+  .count-evidence pre {font-size:13px;padding:14px}
+}
+@media (max-width:440px) {
+  .count-jump {margin-top:6px}
+  .count-bar {font-size:13px}
+  .count-bar>span {gap:5px}
+  .count-bar button {font-size:14px}
+  .count-steps button {gap:5px;font-size:12px}
+}
+@media (max-width:374px) {
+  .count-bar {padding-block:3px}
+  .count-bar>span {min-height:30px}
+  .count-more {display:none}
+  .count-actions summary>span::first-letter {text-transform:uppercase}
+  .count-actions summary {gap:4px}
+  .count .intro {font-size:16px;line-height:1.4}
+  .count-steps {gap:4px}
+  .count-steps button {font-size:11px}
+  .count-metrics>div:nth-child(even) {padding-left:9px}
+  .count-metrics dd {font-size:20px}
+  .count-metrics dt,.count-metrics dd span {font-size:11px}
+  .count-note p {min-height:5.8em}
+}

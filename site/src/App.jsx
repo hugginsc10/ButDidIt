@@ -4,6 +4,7 @@ import mask from "./assets/mark.webp";
 import waves from "./assets/waves.webp";
 import { CopyDialog, Film, HowItWorks } from "./Controls.jsx";
 import { Trace } from "./Trace.jsx";
+import { RightCount } from "./RightCount.jsx";
 import { HiddenBackup } from "./HiddenBackup.jsx";
 import { Playground } from "./Playground.jsx";
 import { About, Docs } from "./Docs.jsx";
@@ -61,6 +62,7 @@ function Hero({watch}) {
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
       <a className="secondary" href="#challenge"><IconTrophy aria-hidden stroke={1.75}/>Take the challenge</a>
     </div>
+    <a className="count-jump" href="#right-count">Right count. Wrong approval. <span aria-hidden>↘</span></a>
   </section>;
 }
 
@@ -145,8 +147,9 @@ export function App() {
     <main>
       {lab ? <AgentLab manual={manual} task={route.task} choose={selectTask}/> : playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
         entries={entries} setEntries={setEntries}/> : <>
-        <Hero watch={open("film")}/>
+        <Hero watch={open("count-film")}/>
         <Trace manual={manual} inspect={inspect}/>
+        <RightCount manual={manual} watch={open("count-film")}/>
         <HiddenBackup manual={manual} watch={open("film")}/>
         <Playground item={route.id ? library[route.id] : null} pick={pick} manual={manual}
           how={open("how")} resume={game.answers.length > 0}/>
@@ -155,6 +158,7 @@ export function App() {
     </main>
     {!playing && !lab && <About/>}
     {dialog?.kind === "how" && <HowItWorks close={close} inspect={() => inspect("retry-folder")}/>}
+    {dialog?.kind === "count-film" && <Film count close={close} inspect={() => setDialog(null)}/>}
     {dialog?.kind === "film" && <Film close={close} inspect={() => setDialog(null)}/>}
     {dialog?.kind === "git-film" && <Film git close={close} inspect={() => inspect("git-B-retry")}/>}
     {dialog?.kind === "copy" && <CopyDialog dialog={dialog} close={close}/>}

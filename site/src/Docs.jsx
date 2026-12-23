@@ -20,7 +20,7 @@ export function Docs({manual, watchGit}) {
     <div className="quickstart">
       <div>
         <h3>Run the toolkit</h3>
-        <p>Save the single-file CLI. In your downloads folder, try the <a className="inline-link" href="#hidden-backup">hidden backup</a>, run the built-in examples, then check all 24 cases.</p>
+        <p>For the <a className="inline-link" href="#right-count">five SQLite checks</a>, use the separate demo download above. For the full toolkit, save the CLI. Try the <a className="inline-link" href="#hidden-backup">hidden backup</a>, run the built-in examples, then check all 24 cases.</p>
         <Download className="primary compact" path="files/butdidit.pyz">Download CLI (.pyz)</Download>
       </div>
       <div className="commands">

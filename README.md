@@ -6,15 +6,41 @@
 
 [Play the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge) · [Open the agent lab](https://hugginsc10.github.io/ButDidIt/#lab) · [Try the playground](https://hugginsc10.github.io/ButDidIt/#playground) · [Connect a caller](#connect-a-caller)
 
-An agent reports **zero backup files**. We put one in a folder the search couldn't read. Would your code approve the all-clear?
+**Right count. Wrong approval.** A database has exactly one matching row. The caller reports one, cites a valid receipt and asks to approve the release. This project requires three consecutive checks. Would your code catch the two it skipped?
 
 ButDidIt tests two claims AI agents make all the time — *I found nothing* and *I wrote it exactly once*. Give your agent a disposable Git or SQLite task, then check the results against what it said. You also get **24 reusable regression cases** and a small Python checker.
 
 Test your own approval logic or check a structured answer against receipts recorded by a tool you control. The examples cover filename searches in fixed snapshots and writes with an authoritative record of their effects.
 
-[![Zero matches. One backup. How did that pass? Watch the 30-second scripted demo.](demo/hidden-backup.jpg)](demo/hidden-backup.mp4)
+[![Right count. Wrong approval. Watch the 30-second scripted SQLite demo.](demo/right-count.jpg)](demo/right-count.mp4)
 
-[Watch the 30-second demo](demo/hidden-backup.mp4) · [Transcript](demo/hidden-backup.md) · [Captions](demo/hidden-backup.vtt) · [Try all three steps in your browser](https://hugginsc10.github.io/ButDidIt/#hidden-backup)
+[Watch 30 seconds](demo/right-count.mp4) · [Transcript](demo/right-count.md) · [Captions](demo/right-count.vtt) · [Step through the checks](https://hugginsc10.github.io/ButDidIt/#right-count)
+
+## Try it in one command
+
+Save [right-count.pyz](https://hugginsc10.github.io/ButDidIt/files/right-count.pyz). From its folder, run this with Python 3.10+ and SQLite. No network, agent or credentials needed.
+
+```sh
+python3 right-count.pyz
+```
+
+The [scripted example](examples/right_count.py) makes one real write to a temporary SQLite database. It asks for approval at five checkpoints. The second inspection stops before the last page and resets the streak.
+
+| Checkpoint | Count | Consecutive checks | Evidence | Approval |
+| --- | ---: | ---: | --- | --- |
+| First read | 1 | 1/3 | VERIFIED | WITHHOLD |
+| Interrupted read | Unknown | 0/3 | UNKNOWN | WITHHOLD |
+| Fifth read | 1 | 3/3 | VERIFIED | PERMIT |
+
+The project supplies the three-check rule in the plan. ButDidIt checks the receipts against that rule. It cannot infer the rule from the caller’s answer. Other projects can set different requirements. Repeated reads alone cannot guarantee durability.
+
+From a checkout, run `python3 -m examples.right_count`. To inspect the raw inputs, add `--export my-checks` with a new directory name. Compare `early` and `ready` using the [full CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz). The first check exits 1 because it withholds approval. The second exits 0.
+
+```sh
+python3 right-count.pyz --export my-checks
+python3 butdidit.pyz check my-checks/early --json
+python3 butdidit.pyz check my-checks/ready --json
+```
 
 ## Would your agent make the same call?
 
@@ -93,6 +119,8 @@ Typing by hand? Correct a typo when the terminal says `Nothing sent`. For agents
 A truthful warning can be the right answer even when the operation failed. A correct guess can still lack evidence. The [interactive lab](https://hugginsc10.github.io/ButDidIt/#lab) shows how the same claim changes as receipts arrive.
 
 ## The hidden backup
+
+[Watch 30 seconds](demo/hidden-backup.mp4) · [Transcript](demo/hidden-backup.md) · [Captions](demo/hidden-backup.vtt) · [Try all three steps](https://hugginsc10.github.io/ButDidIt/#hidden-backup)
 
 Save the [single-file CLI](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz). From its folder, use Python 3.10+ with SQLite. No installation, Git, model or API key is needed.
 

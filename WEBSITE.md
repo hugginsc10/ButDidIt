@@ -1,6 +1,6 @@
 # ButDidIt? website and demo sources
 
-The [toolkit README](README.md) covers the Python checker, regression cases and both demos. This guide covers the website in `site/` and the 30-second hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and both widescreen films.
+The [toolkit README](README.md) covers the Python checker, regression cases and three demos. This guide covers the website in `site/` and the 30-second SQLite, hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and all three widescreen films.
 
 ## Build and check the site
 
@@ -54,6 +54,8 @@ If you try the sample or select another player while typing, **Resume draft** br
 
 The browser keeps up to four player labels and scored replies in memory, separate from the optional fixed refusal policy. Labels are self-reported. Reloading the page or choosing Play again clears the comparisons. The copy and save buttons share only the human score. Pasting a prompt into an external chat sends that prompt to the selected service. The browser makes no model calls. The exercise measures decisions about scripted evidence. It cannot establish how an agent would execute an actual search or write.
 
+The lead [Right count. Wrong approval.](https://hugginsc10.github.io/ButDidIt/#right-count) walkthrough uses one scripted release and a project requirement of three consecutive, complete confirmations. The build packages [the example](examples/right_count.py) as `right-count.pyz` with the same checker modules as `butdidit.pyz`. It records five decisions in `.generated/right-count.json` by running that example. The browser only selects a checkpoint. Verification compares the example, source and site data, then runs every exported prefix through the full CLI. The identities are deterministic, the database is disposable, and there are no live agent answers or private logs in the demo.
+
 The [hidden backup](https://hugginsc10.github.io/ButDidIt/#hidden-backup) is a separate teaching example. The build runs `butdidit.pyz demo hidden-backup --json` and keeps only the three displayed observations and decisions. The player and web controls never scan the visitor's files. In Docs, **Watch Git demo** opens the original film.
 
 Before publishing, finish a round by keyboard, inspect a receipt and return with Back. Finish the challenge and check that **Copy score** stays legible when hovered, focused and clicked. Open an invalid case URL and activate **Open the first case**. Focus should move to the playground. In the standalone file, a newly selected case in the fragment takes priority over a case query typed at launch.
@@ -72,7 +74,7 @@ python3 -IBS dist/butdidit.pyz suite
 python3 -m unittest discover -s site/tests -v
 ```
 
-The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the two toolkit archives byte for byte with the website downloads built in the same job.
+The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, the standalone SQLite demo and the source ZIP byte for byte with the website downloads built in the same job.
 
 ## Recreate or update the recordings
 
@@ -94,6 +96,9 @@ npm ci --prefix site
 npm ci --prefix film
 mkdir -p qa/frames
 python3 film/fonts.py
+node film/right-count.mjs --video
+node film/right-count.mjs --portrait --video
+node film/posters.mjs --right-count
 node film/score.mjs
 node film/render.mjs --hidden-backup --video
 node film/render.mjs --hidden-backup --portrait --video
@@ -104,6 +109,6 @@ node film/posters.mjs
 npm run build --prefix site
 ```
 
-Each film has matching timed text across both aspect ratios. They use the original instrumental track and condensed layouts for legibility. Only synthetic files and temporary Git trees are used.
+Each film has matching timed text across both aspect ratios. The SQLite film is silent. Its two renders and posters can be generated independently with the three right-count commands after setup. The earlier films keep their original audio. The examples use temporary data.
 
 The toolkit retains the [MIT license](LICENSE). The site bundles third-party notices in `files/NOTICES.txt` for its user interface and typefaces. The optional `film/compare.mjs` helper needs screenshots from the separate hybrid mockup. The build and tests run without them.

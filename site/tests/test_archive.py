@@ -21,6 +21,8 @@ class SourceArchive(unittest.TestCase):
             build["toolkit"](root)
             with ZipFile(root / "butdidit.pyz") as archive:
                 compare_launcher(archive, SCRIPTS.parents[1])
+            with ZipFile(root / "right-count.pyz") as archive:
+                verify["compare_count_demo"](archive, SCRIPTS.parents[1])
             with ZipFile(root / "ButDidIt-source.zip") as archive:
                 compare_source(archive, SCRIPTS.parents[1], verify["SOURCES"])
 
@@ -38,6 +40,17 @@ class SourceArchive(unittest.TestCase):
                         archive.writestr(path, data)
                     with self.assertRaisesRegex(ValueError, "Stale CLI member|Unexpected CLI"):
                         compare_launcher(archive, root)
+
+    def test_rejects_changed_sqlite_demo_before_running(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            build["toolkit"](root)
+            with ZipFile(root / "right-count.pyz") as good, ZipFile(BytesIO(), "w") as bad:
+                for member in good.namelist():
+                    data = good.read(member)
+                    bad.writestr(member, data + b"\n# stale" if member == "__main__.py" else data)
+                with self.assertRaisesRegex(ValueError, "Stale SQLite demo member __main__"):
+                    verify["compare_count_demo"](bad, SCRIPTS.parents[1])
 
     def test_stale_contributor_guide_fails_before_extraction(self):
         with TemporaryDirectory() as tmp, ZipFile(BytesIO(), "w") as archive:

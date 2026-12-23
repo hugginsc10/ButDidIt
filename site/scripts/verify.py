@@ -45,7 +45,7 @@ def verify_files(root, offline):
         require((root / name).is_file() and name not in seen, name)
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
-    require(len(seen) == 50, "Unreviewed changes to the download set")
+    require(len(seen) == 55, "Unreviewed changes to the download set")
     for folder in ("files", "packets"):
         actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
         require(actual == {n for n in seen if n.startswith(folder + "/")},
@@ -143,6 +143,38 @@ def compare_launcher(archive, checkout):
         require(archive.read(name) == data, f"Stale CLI member: {name}")
 
 
+def compare_count_demo(archive, checkout):
+    expected = {"__main__.py": "examples/right_count.py", "LICENSE": "LICENSE",
+                "examples/__init__.py": "examples/__init__.py", "examples/receipts.py": "examples/receipts.py"}
+    for path in (checkout / "butdidit").glob("*.py"):
+        expected["butdidit/" + path.name] = "butdidit/" + path.name
+    require(sorted(archive.namelist()) == sorted(expected), "Unexpected SQLite demo contents")
+    for name, original in expected.items():
+        require(archive.read(name) == (checkout / original).read_bytes(), f"Stale SQLite demo member {name}")
+
+
+def verify_count_demo(src, base, demo):
+    raw, _ = run(base, ["-I", str(demo.resolve()), "--json", "--export", "checks"])
+    recording = json.loads(raw)
+    module, _ = run(src, ["-m", "examples.right_count", "--json"])
+    require(json.loads(module) == recording == json.loads((SITE / ".generated/right-count.json").read_bytes()),
+            "SQLite demo differs between site, download and source")
+    require(recording["rows"] == 1 and recording["synthetic"] is True, "SQLite demo metadata")
+    stages = recording["stages"]
+    require([v["id"] for v in stages] == ["early", "interrupted", "restart", "second", "ready"],
+            "Missing SQLite demo step")
+    for i, stage in enumerate(stages):
+        code = 0 if i == 4 else 1
+        path = base / "checks" / stage["id"]
+        result, _ = run(base, ["butdidit.pyz", "check", str(path), "--json"], code)
+        verdict = json.loads(result)
+        for field in ("evidence", "claim", "permission", "procedure"):
+            require(stage[field] == verdict[field], "Wrong SQLite demo field " + field)
+        require(verdict["procedure"]["completed"] == [1, 0, 1, 2, 3][i], "Wrong SQLite streak")
+        require(stage["answer"] == json.loads((path / "answer.txt").read_bytes()), "Wrong SQLite answer")
+        require(stage["issues"] == [item["code"] for item in verdict["issues"]], "Wrong SQLite issues")
+
+
 def verify_source(base, root, records):
     with ZipFile(root / "files/ButDidIt-source.zip") as archive:
         compare_source(archive, SITE.parent, SOURCES)
@@ -151,14 +183,19 @@ def verify_source(base, root, records):
     for local, public in (("FORMAT.md", "FORMAT.md"), ("LICENSE", "LICENSE.txt")):
         require((src / local).read_bytes() == (root / "files" / public).read_bytes(), public)
     for name in ("ButDidIt.mp4", "ButDidIt.vtt", "preview.jpg",
-                 "hidden-backup.mp4", "hidden-backup.vtt", "hidden-backup.jpg"):
+                 "hidden-backup.mp4", "hidden-backup.vtt", "hidden-backup.jpg",
+                 "right-count.mp4", "right-count.vtt", "right-count.jpg"):
         require((src / "demo" / name).read_bytes() == (root / "files" / name).read_bytes(), name)
-    for vertical in ("ButDidIt-vertical.mp4", "hidden-backup-vertical.mp4"):
+    for vertical in ("ButDidIt-vertical.mp4", "hidden-backup-vertical.mp4", "right-count-vertical.mp4"):
         require((SITE.parent / "film" / vertical).read_bytes()
                 == (root / "files" / vertical).read_bytes(), vertical)
     cli = base / "butdidit.pyz"
     with ZipFile(cli) as archive:
         compare_launcher(archive, SITE.parent)
+    demo = root / "files/right-count.pyz"
+    with ZipFile(demo) as archive:
+        compare_count_demo(archive, SITE.parent)
+    verify_count_demo(src, base, demo)
     info = json.loads((SITE / ".generated/toolkit.json").read_bytes())
     version, _ = run(base, ["butdidit.pyz", "--version"])
     listing, _ = run(base, ["butdidit.pyz", "agent", "list"])
@@ -168,11 +205,13 @@ def verify_source(base, root, records):
             "CLI metadata mismatch")
     docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
+                 src / "demo/right-count.md",
                  src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4",
+                          SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           "https://github.com/hugginsc10"):
                 continue
@@ -295,7 +334,7 @@ def main():
     print(json.dumps(dict(python=sys.version.split()[0], downloads=checked, sources=len(SOURCES),
                           offline=bool(args.offline), exact_replays_by_exit=counts,
                           tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24",
-                          sqlite_replays=4, lab_tasks=len(json.loads((SITE / ".generated/lab.json").read_bytes())))))
+                          sqlite_replays=4, right_count_replays=5, lab_tasks=len(json.loads((SITE / ".generated/lab.json").read_bytes())))))
 
 
 if __name__ == "__main__":

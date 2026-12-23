@@ -153,8 +153,15 @@ database configuration or a path that fails validation. It cannot tell you
 whether retrying is safe. Investigate the store before retrying. Delivery errors
 propagate to the host.
 
-After a crash or lost response, reconcile
-the durable ledger directly. Read the `authorizations` table by release ID and
+After a crash, SQLite may need to roll back an interrupted transaction.
+A read-only lookup, including `inspect()`, can fail while a hot rollback
+journal exists. Keep the release on hold. Have the trusted host open the
+existing database in read-write mode and let SQLite complete recovery.
+Keep the journal in place. If recovery or verification fails, investigate
+before taking any further action.
+
+After recovery or a lost response, reconcile the durable ledger directly.
+Read the `authorizations` table by release ID and
 verify the recorded business key, run, row, origin, subject, digest, receipt and
 packet against the original request. Retry identical bytes and ID only if still
 admitted. A new hold does not erase a prior authorization. For example, a late

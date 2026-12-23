@@ -98,7 +98,7 @@ export function ReleaseGate({timing, choose, manual}) {
         <Command manual={manual}>python3 release-gate.pyz</Command>
         <details><summary><IconChevronRight aria-hidden size={18}/>Check the receipts separately</summary>
           <p>Save every packet to a new folder. Download the <Download path="files/butdidit.pyz" className="inline-link" icon={false}>full CLI</Download> too.
-            This check permits the caller’s answer. The extra row arrived after its last read.</p>
+            The second command checks a fixed example, <code>before-legacy</code>. The receipts show one row. The gate found a second row that arrived after the last read.</p>
           <Command manual={manual}>python3 release-gate.pyz --export release-checks</Command>
           <Command manual={manual}>python3 butdidit.pyz check release-checks/before-legacy --json</Command>
           <Download path="files/GATE.md">Save the guide</Download>

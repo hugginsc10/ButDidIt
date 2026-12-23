@@ -106,6 +106,8 @@ The input schemas stay the same. A valid write history adds an `inventory` objec
 
 For example, three complete inspections of one submission show `1, 2, 2`. The second row contradicts the earlier settlement. The checker keeps `inventory_drift` and `duplicate_effect`. Top-level `count` stays null. A caller can correctly **withhold** using the last receipt and a measured two. This reporting exception requires a current, complete count of at least two equal to the full known lower bound. It never permits an approval or a retry. Reporting null for the unproved total remains supported. A historical count, a vanished effect or an incomplete read cannot use this exception.
 
+The latest submission must also match the plan. If the caller submits under key `B` and then inspects the planned key `A`, an empty result for `A` cannot settle the write to `B`. For this packet RC13 returns `count: null` where RC12 returned zero. Withhold and report an unknown count. An empty read of a different key cannot justify resubmission.
+
 The optional [SQLite gate](GATE.md) consumes the same bytes. Its fresh read and local authorization happen separately from this evidence grade. Only a trusted host can bind the packet to a destination and require that authorization.
 
 ## Minimal wire example

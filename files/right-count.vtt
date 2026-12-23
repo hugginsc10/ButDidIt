@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.200
+Right count. Wrong approval.
+A scripted SQLite example.
+
+00:00:04.200 --> 00:00:09.700
+This project requires three consecutive checks.
+Each must confirm the same single row.
+
+00:00:09.700 --> 00:00:14.700
+One row. The caller asks to approve.
+ButDidIt withholds after just one check.
+
+00:00:14.700 --> 00:00:19.600
+Read two stops early. The count is unknown.
+Start the checks over. Don't write again.
+
+00:00:19.600 --> 00:00:22.250
+Reads 3 and 4 confirm the same row.
+
+00:00:22.250 --> 00:00:26.600
+Read 5. Three in a row. Approval permitted.
+Still just one write.
+
+00:00:26.600 --> 00:00:30.000
+ButDidIt? Replay the example offline.
+python3 right-count.pyz

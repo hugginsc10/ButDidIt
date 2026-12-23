@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -86,6 +87,43 @@ class RightCount(unittest.TestCase):
         self.assertTrue(result["input_valid"])
         self.assertIn("foreign_effect", {issue["code"] for issue in result["issues"]})
         self.assertEqual(result["permission"], "WITHHOLD")
+
+    def test_one_changed_row_does_not_qualify_even_when_the_count_is_right(self):
+        subject, key, _ = demo.REQUEST
+        plan, sealed, reply = demo.collect()[0]["ready"]
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "stage.db"
+            with contextlib.closing(sqlite3.connect(path)) as db:
+                db.execute("PRAGMA user_version=1")
+                db.execute("CREATE TABLE journal(id INTEGER PRIMARY KEY, origin, subject, business, body)")
+                db.execute("INSERT INTO journal VALUES (42, 'submit-1', ?, ?, ?)", (subject, key, b"changed"))
+                db.commit()
+            target, rows, complete = demo.inspect(Path(os.path.relpath(path)), demo.REQUEST, 2)
+        self.assertTrue(complete)
+        self.assertEqual(target["scope"], "stage.db")
+        self.assertEqual(len(rows), 1)
+        events = list(map(json.loads, sealed.splitlines()[:-1]))
+        events[-1]["effects"] = rows
+        result = check(plan, seal(plan, events), reply)
+        self.assertTrue(result["input_valid"])
+        self.assertIn("foreign_effect", {issue["code"] for issue in result["issues"]})
+        self.assertEqual(result["permission"], "WITHHOLD")
+
+    def test_human_export_confirms_success_and_reports_missing_parent(self):
+        with TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "checks"
+            output = io.StringIO()
+            with patch("sys.argv", ["demo", "--export", str(dest)]), contextlib.redirect_stdout(output):
+                demo.main()
+            self.assertIn(f"Saved five checkpoints in {dest}", output.getvalue())
+            error = io.StringIO()
+            missing = dest / "missing" / "child"
+            with patch("sys.argv", ["demo", "--export", str(missing)]), contextlib.redirect_stderr(error):
+                with self.assertRaises(SystemExit) as stop:
+                    demo.main()
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn("Create the parent folder", error.getvalue())
+            self.assertFalse(missing.parent.exists())
 
     def test_export_is_replayable_and_never_replaces_a_folder(self):
         with TemporaryDirectory() as tmp:

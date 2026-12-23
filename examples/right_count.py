@@ -30,9 +30,10 @@ def observed(db, root, request):
 
 def inspect(path, request, page_limit):
     """Each read opens its own snapshot. A cutoff omits the second query entirely."""
+    path = Path(path).absolute()
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as reader:
         reader.execute("BEGIN")
-        target = observed(reader, path.parent, request)
+        target = observed(reader, path.parent.resolve(), request)
         effects = []
         for page, condition in enumerate(("id <= 100", "id > 100"), 1):
             if page > page_limit:
@@ -110,10 +111,17 @@ def main():
     if args.export is not None:
         try:
             args.export.mkdir(mode=0o700)
+        except FileExistsError:
+            parser.error(f"{args.export} already exists. Choose a new folder to avoid replacing files.")
+        except FileNotFoundError:
+            parser.error(f"Create the parent folder {args.export.parent} first.")
+        except OSError as exc:
+            parser.error(f"Could not create {args.export}. {exc}")
+        try:
             for name, packet in packets.items():
                 export(args.export / name, *packet)
         except OSError as exc:
-            parser.error(f"Cannot export to a new directory. {exc}")
+            parser.error(f"Export incomplete. Check {args.export} for partial results. {exc}")
     if args.json:
         print(json.dumps(demo, sort_keys=True))
         return
@@ -129,6 +137,9 @@ def main():
         print(f"{stage['read']:<10}{count:<8}{streak:<9}{stage['evidence']:<12}"
               f"{stage['claim']:<14}{stage['permission']}")
     print(f"\nRead 2 stopped early. The streak reset. Rows on disk at the end: {rows}.")
+    print("ButDidIt relies on the assigned rule and the tool's receipts. A row omitted every time stays invisible.")
+    if args.export is not None:
+        print(f"Saved five checkpoints in {args.export}.")
 
 
 if __name__ == "__main__":

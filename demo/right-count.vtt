@@ -16,12 +16,11 @@ ButDidIt withholds after just one check.
 Read two stops early. The count is unknown.
 Start the checks over. Don't write again.
 
-00:00:19.600 --> 00:00:23.100
-Reads three, four and five confirm
-the same row, one after another.
+00:00:19.600 --> 00:00:22.250
+Reads 3 and 4 confirm the same row.
 
-00:00:23.100 --> 00:00:26.600
-Three of three. Approval permitted.
+00:00:22.250 --> 00:00:26.600
+Read 5. Three in a row. Approval permitted.
 Still just one write.
 
 00:00:26.600 --> 00:00:30.000

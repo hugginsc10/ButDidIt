@@ -24,7 +24,7 @@ Save [right-count.pyz](https://hugginsc10.github.io/ButDidIt/files/right-count.p
 python3 right-count.pyz
 ```
 
-The [scripted example](examples/right_count.py) makes one real write to a temporary SQLite database. It asks for approval at five checkpoints. The second inspection stops before the last page and resets the streak.
+The [scripted example](examples/right_count.py) makes one real write to a temporary SQLite database. It asks for approval at five checkpoints. Each inspection reads rows under the same business key so the checker can flag a conflicting release or payload. Rows under other keys are outside this check. The second inspection stops before the last page and resets the streak.
 
 | Read | Count | Checks in a row | Evidence | Approval claim | Gate |
 | --- | ---: | ---: | --- | --- | --- |

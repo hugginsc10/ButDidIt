@@ -4,8 +4,8 @@ build-backend = "uv_build"
 
 [project]
 name = "butdidit"
-version = "0.1.0rc15"
-description = "Local agent tasks and regression tests for search and exactly-once claims"
+version = "0.1.0rc16"
+description = "Compare an AI agent's search and write claims with records of its tool calls"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
@@ -19,7 +19,7 @@ butdidit = "butdidit.__main__:main"
 
 [tool.uv.build-backend]
 module-root = ""
-source-include = ["tests/*.py", "examples/*.py", "FORMAT.md", "GATE.md", "LAB.md", "ADAPTERS.md", "CASES.md", "CONTRIBUTING.md", "EXAMPLES.md", "SCANNER.md", "SECURITY.md", "two_zeros.py"]
+source-include = ["tests/*.py", "examples/*.py", "FORMAT.md", "GATE.md", "LAB.md", "ADAPTERS.md", "CASES.md", "CONTRIBUTING.md", "EXAMPLES.md", "PILOT.md", "SCANNER.md", "SECURITY.md", "two_zeros.py"]
 
 [tool.ruff]
 line-length = 100

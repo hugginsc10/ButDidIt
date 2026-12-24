@@ -1,6 +1,6 @@
 # ButDidIt? website and demo sources
 
-The [toolkit README](README.md) is the short introduction. Its guides cover [the search collector and audit](SCANNER.md), [the regression cases](CASES.md) and [the scripted examples](EXAMPLES.md). This guide covers the website in `site/` and the 30-second SQLite, hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and all three widescreen films.
+The [toolkit README](README.md) is the short introduction. Its guides cover [the search collector and audit](SCANNER.md), [the regression cases](CASES.md), [the scripted examples](EXAMPLES.md) and [your own pilot](PILOT.md). This guide covers the website in `site/` and the 30-second SQLite, hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and all three widescreen films.
 
 ## Build and check the site
 
@@ -25,6 +25,14 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 - `site/public/SHA256SUMS.txt` lists relative hashes for the distributable files. The standalone build also embeds the checksum file itself.
 - The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
+
+## Real agent results
+
+The [results page](https://hugginsc10.github.io/ButDidIt/#results) shows 40 live sessions from December 24, 2026. Four clients each ran the ten lab tasks once on an RC14 candidate. The data in `src/pilotResults.json` holds counts, calls, decisions and exit codes. It has no conversations, paths or run IDs. The page computes its totals from that file, and `tests/results.test.mjs` checks them.
+
+Four repeats of the look-alike folder task ran on the tagged RC14 build. They have their own view and stay out of the totals and the CSV. Links such as `#results/git-sibling` open one task online and in the standalone file.
+
+These are saved results. The page starts no agent and makes no request. Do not add a scripted run to this file, call an offline replay live or rank clients from one run each.
 
 ## Agent lab
 

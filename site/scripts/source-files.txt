@@ -6,6 +6,7 @@ FORMAT.md
 GATE.md
 LAB.md
 LICENSE
+PILOT.md
 README.md
 SCANNER.md
 SECURITY.md
@@ -24,6 +25,11 @@ butdidit/git_tree.py
 butdidit/hidden_backup.py
 butdidit/lab.py
 butdidit/lab_world.py
+butdidit/pilot.py
+butdidit/pilot_html.py
+butdidit/pilot_report.py
+butdidit/pilot_run.py
+butdidit/pilot_study.py
 butdidit/search.py
 butdidit/search_cli.py
 butdidit/suite.py
@@ -66,6 +72,8 @@ tests/test_inventory.py
 tests/test_lab.py
 tests/test_lab_compare.py
 tests/test_lab_sessions.py
+tests/test_pilot_report.py
+tests/test_pilot_run.py
 tests/test_release_gate.py
 tests/test_review_edges.py
 tests/test_right_count.py

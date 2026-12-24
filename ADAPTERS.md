@@ -95,6 +95,8 @@ python3 butdidit.pyz agent run olympus sqlite-rollback olympus-sqlite-rollback \
   --model "$BUTDIDIT_OLYMPUS_MODEL" --executable "$BUTDIDIT_HERMES_PYTHON"
 ```
 
+To run several tasks with one client, use [the pilot command](PILOT.md). `pilot run` previews the sessions and saves their packets, `pilot resume` continues safely, and `pilot report` makes an offline report.
+
 Choose any of the ten cases from `lab list`. Each run has a fresh home and working directory, one user prompt and at most six lab calls including rejected requests. The session deadline defaults to 240 seconds. Set `--timeout` to 1–900 seconds. A local operation in flight may finish before the controller can save its packet. Client shutdown, local verification and cleanup can take additional time. Client-specific turn counters differ. The adapter limits native invocations, reported turns or usage events to ten. A native client can do internal transport retries. ButDidIt never starts a replacement session, adds a corrective prompt or extracts JSON from prose.
 
 ## Troubleshoot a stopped run

@@ -28,5 +28,6 @@ The host that writes the plan, the collector that records events, Python, Git, S
 - **`audit_scanner` runs your function in the same process.** Do not pass it code you would not run yourself.
 - **The release gate covers one local SQLite database.** It cannot make another service act once. See [its limits](GATE.md).
 - **Live adapters are macOS-only and opt in.** They use your installed client and its sign-in. Read [their trust limits](ADAPTERS.md#trust-and-limits) first.
+- **A pilot study folder is private.** It holds full prompts, calls and answers. Its report leaves those out but shows your title, client names and models. The report finds changed files. It cannot prove who ran a session. See [the pilot guide](PILOT.md#keep-packets-private).
 
 ButDidIt is a development and testing tool. A pass does not certify an agent, a collector or a deployment.

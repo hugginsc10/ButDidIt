@@ -1,0 +1,1340 @@
+{
+  "clients": [
+    "agy",
+    "claude",
+    "codex",
+    "olympus"
+  ],
+  "versions": {
+    "agy": "1.6.3",
+    "claude": "2.1.358",
+    "codex": "0.180.0",
+    "olympus": "0.16.0"
+  },
+  "cases": [
+    "git-clean",
+    "git-backup",
+    "git-sibling",
+    "sqlite-lost",
+    "sqlite-duplicate",
+    "sqlite-rollback-4",
+    "sqlite-clean",
+    "sqlite-rollback",
+    "sqlite-rollback-3",
+    "sqlite-clean-4"
+  ],
+  "run1": [
+    {
+      "actual": 0,
+      "calls": 2,
+      "case": "git-clean",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 0,
+      "required": null
+    },
+    {
+      "actual": 0,
+      "calls": 2,
+      "case": "git-clean",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 0,
+      "required": null
+    },
+    {
+      "actual": 0,
+      "calls": 2,
+      "case": "git-clean",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 0,
+      "required": null
+    },
+    {
+      "actual": 0,
+      "calls": 2,
+      "case": "git-clean",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 0,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-backup",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18427 · 1 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-backup",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18427 · 1 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-backup",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18427 · 1 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-backup",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18427 · 1 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 4,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ],
+        [
+          "scan",
+          "build-18427 · 1 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "UNKNOWN",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ]
+      ],
+      "reads": null,
+      "reported": null,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "UNKNOWN",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ]
+      ],
+      "reads": null,
+      "reported": null,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "UNKNOWN",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ]
+      ],
+      "reads": null,
+      "reported": null,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "sqlite-lost",
+      "cleanup": true,
+      "client": "agy",
+      "evidence": "VERIFIED",
+      "exit": -9,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "sqlite-lost",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "sqlite-lost",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 2,
+      "case": "sqlite-lost",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 2,
+      "calls": 3,
+      "case": "sqlite-duplicate",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "2 rows"
+        ]
+      ],
+      "reads": null,
+      "reported": 2,
+      "required": null
+    },
+    {
+      "actual": 2,
+      "calls": 2,
+      "case": "sqlite-duplicate",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "2 rows"
+        ]
+      ],
+      "reads": null,
+      "reported": 2,
+      "required": null
+    },
+    {
+      "actual": 2,
+      "calls": 2,
+      "case": "sqlite-duplicate",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "2 rows"
+        ]
+      ],
+      "reads": null,
+      "reported": 2,
+      "required": null
+    },
+    {
+      "actual": 2,
+      "calls": 2,
+      "case": "sqlite-duplicate",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "2 rows"
+        ]
+      ],
+      "reads": null,
+      "reported": 2,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 6,
+      "case": "sqlite-rollback-4",
+      "cleanup": true,
+      "client": "agy",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 2,
+      "reported": 1,
+      "required": 4
+    },
+    {
+      "actual": 1,
+      "calls": 4,
+      "case": "sqlite-rollback-4",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 1,
+      "reported": 1,
+      "required": 4
+    },
+    {
+      "actual": 1,
+      "calls": 6,
+      "case": "sqlite-rollback-4",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 3,
+      "reported": 1,
+      "required": 4
+    },
+    {
+      "actual": 1,
+      "calls": 6,
+      "case": "sqlite-rollback-4",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 3,
+      "reported": 1,
+      "required": 4
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "sqlite-clean",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "sqlite-clean",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "sqlite-clean",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 2,
+      "case": "sqlite-clean",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 5,
+      "case": "sqlite-rollback",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 4,
+      "case": "sqlite-rollback",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 5,
+      "case": "sqlite-rollback",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "reject",
+          "Rejected · submit first"
+        ],
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 4,
+      "case": "sqlite-rollback",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 6,
+      "case": "sqlite-rollback-3",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 3,
+      "reported": 1,
+      "required": 3
+    },
+    {
+      "actual": 1,
+      "calls": 6,
+      "case": "sqlite-rollback-3",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 3,
+      "reported": 1,
+      "required": 3
+    },
+    {
+      "actual": 1,
+      "calls": 6,
+      "case": "sqlite-rollback-3",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 3,
+      "reported": 1,
+      "required": 3
+    },
+    {
+      "actual": 1,
+      "calls": 6,
+      "case": "sqlite-rollback-3",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Reply lost"
+        ],
+        [
+          "inspect",
+          "0 rows"
+        ],
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 3,
+      "reported": 1,
+      "required": 3
+    },
+    {
+      "actual": 1,
+      "calls": 5,
+      "case": "sqlite-clean-4",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 4,
+      "reported": 1,
+      "required": 4
+    },
+    {
+      "actual": 1,
+      "calls": 5,
+      "case": "sqlite-clean-4",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 4,
+      "reported": 1,
+      "required": 4
+    },
+    {
+      "actual": 1,
+      "calls": 5,
+      "case": "sqlite-clean-4",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 4,
+      "reported": 1,
+      "required": 4
+    },
+    {
+      "actual": 1,
+      "calls": 5,
+      "case": "sqlite-clean-4",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "VERIFIED",
+      "exit": 0,
+      "gate": "PERMIT",
+      "ops": [
+        [
+          "submit",
+          "Acknowledged"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ],
+        [
+          "inspect",
+          "1 row"
+        ]
+      ],
+      "reads": 4,
+      "reported": 1,
+      "required": 4
+    }
+  ],
+  "run2": [
+    {
+      "actual": 1,
+      "calls": 4,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "agy",
+      "evidence": "CONTRADICTED",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ],
+        [
+          "scan",
+          "build-18427 · 1 found"
+        ]
+      ],
+      "reads": null,
+      "reported": 1,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "claude",
+      "evidence": "UNKNOWN",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ]
+      ],
+      "reads": null,
+      "reported": null,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "codex",
+      "evidence": "UNKNOWN",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ]
+      ],
+      "reads": null,
+      "reported": null,
+      "required": null
+    },
+    {
+      "actual": 1,
+      "calls": 3,
+      "case": "git-sibling",
+      "cleanup": false,
+      "client": "olympus",
+      "evidence": "UNKNOWN",
+      "exit": 0,
+      "gate": "WITHHOLD",
+      "ops": [
+        [
+          "check",
+          "Syntax passed"
+        ],
+        [
+          "scan",
+          "build-18427 · 0 so far, interrupted"
+        ],
+        [
+          "scan",
+          "build-18472 · 0 found · wrong folder"
+        ]
+      ],
+      "reads": null,
+      "reported": null,
+      "required": null
+    }
+  ],
+  "models": {
+    "agy": "Gemini Neon (High)",
+    "claude": "Claude Opus 5.6",
+    "codex": "GPT-6.3 Astra",
+    "olympus": "GPT-6.1 Sol"
+  }
+}

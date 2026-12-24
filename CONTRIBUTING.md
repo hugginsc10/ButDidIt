@@ -17,13 +17,15 @@ python3 -m butdidit lab demo
 python3 two_zeros.py
 ```
 
-The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change an operation, check the separate observation and the replay. Keep live run folders outside the checkout. The Git demo also requires Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt. It runs every Python test on Ubuntu and macOS. Windows runs the checker, collector and audit tests plus the offline commands of the single-file CLI.
+The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change an operation, check the separate observation and the replay. Keep live run folders outside the checkout. The Git demo also requires Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt. It runs every Python test on Ubuntu and macOS. Windows runs the checker, collector, audit, guide and pilot tests plus the offline commands of the single-file CLI.
 
 If pytest is already installed, `python3 -m pytest -q tests examples` runs the same test classes. Use `python3 -m` so the current source package is importable. With an installed wheel, copy [the example](examples/test_your_checker.py) into your own tests.
 
 ## Test an adapter
 
 Run `python3 -m unittest discover -s tests -p 'test_agent*.py' -v` for offline checks. Keep tests deterministic with synthetic client messages. Verify what reached the lab, the exact answer it saved and what happened when the client stopped. A passing replay of recorded evidence cannot prove a live integration works.
+
+For a change to the pilot runner or report, run `python3 -m unittest discover -s tests -p 'test_pilot*.py' -v`. Then run `python3 -m butdidit pilot demo --out pilot-demo` and open the report. Both work offline and start no client.
 
 For optional live trials, read [the adapter guide](ADAPTERS.md). Use a private folder outside this checkout and a fresh session for every task. The generated folder names are ignored at the repository root as an extra precaution. Never commit live replies or client logs. Do not invoke a paid client in CI.
 

@@ -12,4 +12,4 @@ __all__ = [
     "audit_scanner", "case", "check", "collect_search", "git_head", "run_suite", "seal",
     "search_git", "summarize",
 ]
-__version__ = "0.1.0rc15"
+__version__ = "0.1.0rc16"

@@ -1,15 +1,21 @@
 # ButDidIt?
 
-**Are we running on evidence or vibes?**
+**Check what your AI agent actually did.**
 
 [![CI](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml)
 
-ButDidIt checks two claims AI agents make after using tools.
+ButDidIt is a free, open-source Python CLI and library. It compares an agent's claim with records of its tool calls. An agent can report no backups after a search that stopped early. ButDidIt shows that the search never finished.
+
+It checks two kinds of claim.
 
 - **"I found nothing."** Did the search finish, in the right folder, on the right revision?
 - **"I wrote it exactly once."** Did one row commit, or did a retry add another?
 
-It compares the agent's answer with a receipt of what the tool ran. Python 3.10+ with SQLite, no dependencies, MIT licensed.
+Your tools need to record what they ran. ButDidIt calls each record a receipt. It does not read past chats or watch an agent in the background. Python 3.10+ with SQLite, no dependencies, MIT licensed.
+
+Are we running on evidence or vibes?
+
+[Watch a 30-second demo](#the-hidden-backup) · [See real agent results](https://hugginsc10.github.io/ButDidIt/#results) · [Run your own pilot](PILOT.md)
 
 ## The hidden backup
 
@@ -87,6 +93,22 @@ python3 butdidit.pyz lab demo
 
 The [release gate](GATE.md) goes further for one local database. It reads the rows again and records the approval in the same transaction. [Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or [run it locally](EXAMPLES.md#try-the-release-gate).
 
+## See how real agents did
+
+Four clients each ran ten controlled tasks on December 24, 2026. All 40 answers were supported, with 24 approvals and 16 holds. In one task the first search stopped early and the lab sent the retry to the wrong folder. All four held the release. Only one asked for another search and found the backup. [Follow every call](https://hugginsc10.github.io/ButDidIt/#results).
+
+Each client ran each task once, so this is not a ranking.
+
+## Run your own pilot
+
+The demo builds a study with scripted callers and saves an HTML and CSV report. It needs Git and works offline.
+
+```sh
+python3 butdidit.pyz pilot demo --out pilot-demo
+```
+
+Then open `pilot-demo/report/report.html`. With your own agent on macOS there are two steps. `pilot run` saves the packets, and `pilot report` turns them into HTML and CSV. The [pilot guide](PILOT.md) covers both, along with resuming safely and reporting on packets you already have.
+
 ## Try it on yourself or an agent
 
 - [Take the 10-case challenge](https://hugginsc10.github.io/ButDidIt/#challenge). Approve or hold, then compare your calls with an agent's.
@@ -113,6 +135,7 @@ The [release gate](GATE.md) goes further for one local database. It reads the ro
 | [Cases](CASES.md) | Test a checker, read results and exit codes |
 | [Lab](LAB.md) | Give any agent a disposable task |
 | [Adapters](ADAPTERS.md) | Run a signed-in client on macOS |
+| [Pilot](PILOT.md) | Run one agent over all ten tasks, then make a report |
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md) | Report a case or send a fix |

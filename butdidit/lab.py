@@ -12,8 +12,9 @@ from pathlib import Path
 from threading import Event, Lock
 
 from . import check, seal
-from .lab_world import CASES, PAYLOAD, sha, world
+from .lab_world import CASES, PAYLOAD, SUBJECT, sha, world
 from .lab_world import LEGACY_CASES as LEGACY_CASES
+from .search import search_event
 from .wire import WRITE_VERSION, Invalid, decode, encode, read_answer, read_plan
 
 LIMIT = 6
@@ -123,9 +124,13 @@ def _session(backend, agent, *, transcript, replay=None):
                 # the bound operation and its identity until observation finishes.
                 transcript["unfinished"] = dict(op=op, id=receipt, outcome="unknown")
                 fields, details = backend.execute(op, number, receipt)
-                event = dict(
-                    fields, run=plan["run"], seq=seq, id=receipt, op=op, retry_of=prior.get(op)
-                )
+                if op == "scan":
+                    event = search_event(fields, run=plan["run"], subject=SUBJECT, seq=seq,
+                                         receipt_id=receipt, retry_of=prior.get(op))
+                else:
+                    event = dict(
+                        fields, run=plan["run"], seq=seq, id=receipt, op=op, retry_of=prior.get(op)
+                    )
                 if op == "inspect":
                     event["after"] = prior["submit"]
                 records.append(event)

@@ -7,10 +7,10 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
-from uuid import uuid4
 
-from butdidit import check, seal
-from butdidit.wire import SCAN_VERSION, VERSION, encode, read_plan
+from butdidit import SearchPlan, check, collect_search
+from butdidit.git_tree import observed
+from butdidit.wire import SCAN_VERSION, VERSION, encode
 from examples.git_tree import git_environment, pin_head, scan
 from examples.receipts import export
 
@@ -18,19 +18,18 @@ from examples.receipts import export
 def collect(repo, scope, query="*.bak", limit=None):
     """Pin a plan, call the tool, then seal what the tool actually observed."""
     env = git_environment()
-    revision = pin_head(repo, env)
-    context = dict(run=uuid4().hex, subject="repository")
     # Keep simple names replayable with original v1 readers.
     schema = SCAN_VERSION if any(p.startswith(".") for p in scope.split("/")) else VERSION
-    plan = encode(dict(
-        schema=schema, task="scan", checks=[], revision=revision,
-        scope=scope, query=query, **context,
-    ))
-    read_plan(plan)  # Validate the scope and pattern before passing them to Git.
-    observed, _, _ = scan(repo, env, revision, scope, query, limit)
-    receipt = uuid4().hex
-    event = dict(seq=1, id=receipt, retry_of=None, **context, **observed)
-    return plan, seal(plan, [event]), receipt
+    # Creating the plan validates the scope and pattern before they reach Git.
+    plan = SearchPlan(subject="repository", scope=scope, revision=pin_head(repo, env), query=query,
+                      schema=schema)
+
+    def search(scope, revision, query):
+        event, _, _ = scan(repo, env, revision, scope, query, limit)
+        return observed(event)
+
+    packet = collect_search(plan, search)
+    return packet.plan, packet.events, packet.receipt_id
 
 
 def main():

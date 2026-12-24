@@ -2,7 +2,7 @@
 
 Found a case that fools a checker? Open a GitHub issue or pull request with the smallest synthetic example you can share. Include what you expected, what happened and the closest legitimate recovery. A fix that rejects every request should fail your test.
 
-For a bug report, include the command, Python version, operating system and observed exit code. Keep real receipts, credentials, customer data and machine paths out of reports and commits. Contribute only material you have the right to share under the [MIT License](LICENSE).
+For a bug report, include the command, Python version, operating system and observed exit code. Keep real receipts, credentials, customer data and machine paths out of reports and commits. Contribute only material you have the right to share under the [MIT License](LICENSE). Report a security problem [privately](SECURITY.md).
 
 ## Local checks
 
@@ -12,11 +12,12 @@ Run the checks from the source root with Python 3.10 or later. Use `python` in p
 python3 -m unittest discover -s tests -v
 python3 -m unittest discover -s examples -v
 python3 -m butdidit suite
+python3 -m butdidit audit
 python3 -m butdidit lab demo
 python3 two_zeros.py
 ```
 
-The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change an operation, check the separate observation and the replay. Keep live run folders outside the checkout. The Git demo also requires Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt.
+The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change an operation, check the separate observation and the replay. Keep live run folders outside the checkout. The Git demo also requires Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt. It runs every Python test on Ubuntu and macOS. Windows runs the checker, collector and audit tests plus the offline commands of the single-file CLI.
 
 If pytest is already installed, `python3 -m pytest -q tests examples` runs the same test classes. Use `python3 -m` so the current source package is importable. With an installed wheel, copy [the example](examples/test_your_checker.py) into your own tests.
 
@@ -36,7 +37,7 @@ For a reusable case in the portable suite, follow these steps.
 2. Build a fresh disposable state in `butdidit/fixtures.py`. Apply the fault before the real operation or at a documented boundary. Preserve the answer bytes and obtain a separate physical witness. Use synthetic data only.
 3. Register the case in `butdidit/suite.py`, including its evidence, claim status and decisive issue. Only add a case to `_ALLOW` when approval is actually justified.
 4. Test permission, exact cause and physical outcome separately. A policy that always refuses must fail the positive controls. Never branch on fixture IDs in the checker. Treat a change to the wire contract as a versioned change.
-5. Add the ID to the README. Rerun the commands above. Keep generated data, credentials, machine paths and client logs outside this tree.
+5. Add the ID to the [case index](CASES.md#case-index). Rerun the commands above. Keep generated data, credentials, machine paths and client logs outside this tree.
 
 ## What goes in a pull request
 

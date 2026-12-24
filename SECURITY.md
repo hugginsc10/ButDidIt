@@ -1,0 +1,32 @@
+# Security and scope
+
+## Report a problem privately
+
+Use [GitHub private vulnerability reporting](https://github.com/hugginsc10/ButDidIt/security/advisories/new). Include the version, your operating system, the smallest synthetic example and what you expected.
+
+If that page is unavailable, [open an issue](https://github.com/hugginsc10/ButDidIt/issues/new) that only asks for a private contact. Leave out the details, the affected file and any proof. A maintainer will reply with a private channel.
+
+Never send real receipts, credentials, customer data or client logs. An ordinary bug that exposes nobody can go in a public issue.
+
+Fixes go into the latest version. Older release candidates do not get separate patches.
+
+## What to report
+
+- A packet that gets `PERMIT` when its recorded events do not support the answer
+- A `scan` that writes to the repository, reads outside it or contacts a network
+- A lab run whose record differs from what the tool did
+- A live adapter that exposes a credential or lets a client use a tool it was not given
+
+## What is trusted
+
+The host that writes the plan, the collector that records events, Python, Git, SQLite and the operating system are all trusted. The agent and its answer are not.
+
+- **Receipts are not signed.** The digest catches accidental edits. Someone who can replace a packet can write a new one.
+- **The checker reads only what it is given.** It cannot notice an operation nobody recorded or a write that commits later.
+- **Never copy the plan into a receipt.** Record the folder, revision and pattern that ran. [Audit your recorder](SCANNER.md#audit-your-recorder) on the eight fixed cases, then test your real tool.
+- **`scan` expects a repository you trust.** It ignores your Git settings and never checks out files, but it still runs your installed Git on that repository's data.
+- **`audit_scanner` runs your function in the same process.** Do not pass it code you would not run yourself.
+- **The release gate covers one local SQLite database.** It cannot make another service act once. See [its limits](GATE.md).
+- **Live adapters are macOS-only and opt in.** They use your installed client and its sign-in. Read [their trust limits](ADAPTERS.md#trust-and-limits) first.
+
+ButDidIt is a development and testing tool. A pass does not certify an agent, a collector or a deployment.

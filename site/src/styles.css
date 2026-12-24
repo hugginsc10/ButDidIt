@@ -93,7 +93,9 @@ h1 strong,h1 em {font-weight:inherit}
 h1 strong {color:var(--lime)}
 h1 em {color:var(--purple)}
 .subhead {font-size:clamp(18px,2.2vw,35px);line-height:1.36;font-weight:430;color:var(--gray);letter-spacing:.001em}
-.actions {justify-content:center;gap:calc(1.8 * var(--unit));margin:calc(3 * var(--unit)) auto 0}
+.hero-claims {display:block;color:var(--white);font-weight:610}
+.hero-claims q {display:inline-block}
+.actions {justify-content:center;gap:calc(1.8 * var(--unit));margin:calc(3* var(--unit)) auto 0}
 .primary,.secondary {
   font-weight:690;
   line-height:1.1;

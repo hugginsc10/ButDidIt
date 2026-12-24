@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -611,7 +612,7 @@ class Isolation(unittest.TestCase):
         with socket_home() as tmp:
             h = Path(tmp).resolve()
             archive = h / "client with spaces.pyz"
-            with ZipFile(archive, "w") as z:
+            with ZipFile(archive, "w", strict_timestamps=False) as z:
                 z.writestr("__main__.py",
                            "from butdidit.agent_host import files\n"
                            "import sys\nsys.stdout.buffer.write(files('butdidit')"
@@ -631,6 +632,188 @@ class Isolation(unittest.TestCase):
                     out = subprocess.check_output([sys.executable, "-IBS", h / "helper.py", "hook"],
                                                   cwd=h, input=encode(bad), timeout=10)
                     self.assertEqual(json.loads(out)["decision"], "deny")
+
+
+class Versions(unittest.TestCase):
+    def doctor(self, answers, *args):
+        """Replace the version process. Return the exit code, output and probe setups."""
+        setups = []
+
+        def probe(setup, args, deadline):
+            setups.append((setup, args))
+            answer = answers[len(setups) - 1]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        roots = (Path("/runtime"), Path("/site"))
+        out = io.StringIO()
+        with patch.object(agent, "dependencies",
+                          side_effect=lambda n, *_: (Path("/tool"), roots if n == "olympus" else ())), \
+                patch.object(agent, "locate", return_value=Path("/codex")), \
+                patch.object(host, "probe", side_effect=probe), \
+                patch.object(host.tempfile, "TemporaryDirectory", private_temp), \
+                patch.object(lab, "run", side_effect=AssertionError), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = agent.main(["doctor", *args, "--versions"])
+        return code, out.getvalue(), setups
+
+    def test_only_exact_builds_match(self):
+        for name, good, bad in (
+            ("agy", (b"1.6.2", b"1.6.3"), (b"1.6.4", b"1.6.30", b"agy 1.6.3")),
+            ("claude", (b"2.1.311 (Claude Code)", b"2.1.358 (Claude Code)"),
+             (b"2.1.358", b"2.1.312 (Claude Code)")),
+            ("codex", (b"codex-cli 0.177.4", b"codex-cli 0.180.0"),
+             (b"0.180.0", b"codex-cli 0.180.0-alpha.1", b"codex-cli 0.180.1")),
+            ("olympus", (b"0.16.0",), (b"0.16.1", b"")),
+        ):
+            for raw in good:
+                self.assertIn(host.supported(name, raw).encode(), raw)
+            for raw in bad:
+                with self.subTest(name=name, raw=raw):
+                    self.assertIsNone(host.supported(name, raw))
+
+    def test_sessions_refuse_other_builds_before_sign_in(self):
+        setup = (Path("/unused"), {}, [])
+        for adapter, name, reason in ((mcp, "agy", "unsupported_version"),
+                                      (mcp, "claude", "unsupported_version"),
+                                      (rpc, "codex", "unsupported_codex"),
+                                      (rpc, "olympus", "unsupported_codex")):
+            s = session(name, lambda _: self.fail("dispatched"))
+            with self.subTest(name=name), \
+                    patch.object(adapter, "workspace", lambda *_: contextlib.nullcontext(setup)), \
+                    patch.object(rpc, "locate", return_value=Path("/codex")), \
+                    patch.object(adapter, "probe", return_value=b"9.9.9") as probe, \
+                    patch.object(adapter, "Pipe", side_effect=AssertionError):
+                with self.assertRaisesRegex(host.Stop, reason):
+                    adapter.run(s, Path("/tool"), ())
+                self.assertEqual(probe.call_args.args[1], ["--version"])
+                self.assertFalse(s.meta["submitted"])
+
+    def test_doctor_shows_installed_tested_and_candidate_builds(self):
+        code, text, _ = self.doctor([b"2.1.311 (Claude Code)"], "claude")
+        self.assertEqual(code, 0)
+        self.assertIn("installed=2.1.311 tested", text)
+        self.assertIn("No packet created", text)
+        self.assertNotIn("lab demo", text)
+        code, text, _ = self.doctor([b"codex-cli 0.180.0"], "codex")
+        self.assertEqual(code, 0)
+        self.assertIn("installed=0.180.0 candidate. Tested 0.177.4. Candidate 0.180.0.", text)
+        for answer, message in ((b"1.7.0", "installed=1.7.0 unsupported"),
+                                (b"invalid private-value", "unreadable_version"),
+                                (host.Stop("native_eof"), "version_check_failed"),
+                                (TimeoutError(), "version_check_timeout")):
+            with self.subTest(answer=answer):
+                code, text, _ = self.doctor([answer], "agy")
+                self.assertEqual(code, 2)
+                self.assertIn(message, text)
+                self.assertIn("lab demo", text)
+                self.assertNotIn("private-value", text)
+
+    def live(self, folder, *args, answer=None):
+        """Run the live command with a fake version check. Record the order of each step."""
+        steps = []
+
+        def check(*_):
+            steps.append("version")
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        def start(*_, **__):
+            steps.append("run")
+            return dict(result=dict(runner="returned", capture_issues=[], permission="PERMIT"))
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(agent, "dependencies", return_value=(Path("/tool"), ())), \
+                patch.object(agent, "installed", side_effect=check), \
+                patch.object(agent, "run", side_effect=start), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = agent.main(["run", "claude", "git-clean", str(folder), *args])
+        return code, out.getvalue(), err.getvalue(), steps
+
+    def test_live_command_checks_the_build_before_using_the_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "packet"
+            for answer, shown in ((("2.1.312", None), "installed=2.1.312 unsupported"),
+                                  (host.Stop("unreadable_version"), "unknown unreadable_version"),
+                                  (host.Stop("version_check_timeout"), "version_check_timeout")):
+                with self.subTest(shown=shown):
+                    code, out, err, steps = self.live(folder, answer=answer)
+                    self.assertEqual((code, out, steps), (2, "", ["version"]))
+                    for text in (shown, "Tested 2.1.311. Candidate 2.1.358.", "lab demo", "No task"):
+                        self.assertIn(text, err)
+                    self.assertFalse(folder.exists())
+            for build in ("2.1.311", "2.1.358"):
+                code, out, err, steps = self.live(folder, answer=(build, build))
+                self.assertEqual((code, steps), (0, ["version", "run"]))
+                self.assertEqual(json.loads(out)["result"]["permission"], "PERMIT")
+                self.assertIn(f"installed={build}", err)
+
+    def test_local_mistakes_stop_before_the_version_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            new, used = root / "packet", root / "used"
+            used.mkdir()
+            for folder, args, reason in (
+                (new, ["--timeout", "0"], "timeout_range"),
+                (new, ["--model", "gpt-example"], "invalid_model"),
+                (new, ["--executable", "claude"], "use_absolute_executable"),
+                (used, [], "new directory"),
+                (root / "absent/packet", [], "need_existing_parent_folder"),
+            ):
+                with self.subTest(reason=reason):
+                    code, _, err, steps = self.live(folder, *args, answer=AssertionError())
+                    self.assertEqual((code, steps), (2, []))
+                    self.assertIn(reason, err)
+            self.assertEqual([p.name for p in root.iterdir()], ["used"])
+            self.assertEqual(list(used.iterdir()), [])
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("git"), "macOS sandbox required")
+    def test_real_unsupported_executable_leaves_no_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "packet"
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(agent.main(["run", "claude", "git-clean", str(folder),
+                                             "--executable", "/usr/bin/true"]), 2)
+            self.assertIn("installed=unknown unreadable_version", err.getvalue())
+            self.assertFalse(folder.exists())
+
+    def test_olympus_checks_both_hermes_and_codex(self):
+        for codex, expected in ((b"codex-cli 0.177.4", 0), (b"codex-cli 0.178.0", 2)):
+            code, text, setups = self.doctor([b"0.16.0", codex], "olympus")
+            self.assertEqual(code, expected)
+            self.assertIn("olympus Hermes installed=0.16.0 tested", text)
+            self.assertIn("olympus Codex installed=", text)
+            self.assertEqual(setups[0][1][-2:], ["/runtime", "/site"])
+            self.assertEqual(setups[1][1], ["--version"])
+
+    @unittest.skipUnless(os.name == "posix", "POSIX paths")
+    def test_version_check_has_no_network_or_sign_in_files(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "fixture", "ANTHROPIC_API_KEY": "fixture"}):
+            _, _, setups = self.doctor([b"2.1.311 (Claude Code)"], "claude")
+        (_, env, argv), args = setups[0]
+        self.assertEqual(args, ["--version"])
+        self.assertIn("(deny network*)", argv[-2])
+        self.assertNotIn("fixture", str(env))
+        self.assertNotIn("Keychains", str(argv))
+        self.assertNotIn("auth.json", str(argv))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS sandbox required")
+    def test_real_sandbox_runs_the_version_command(self):
+        # echo prints the flag itself, which is a completed probe but not a version.
+        with self.assertRaisesRegex(host.Stop, "unreadable_version"):
+            host.installed("agy", Path("/bin/echo"))
+
+
+@contextlib.contextmanager
+def private_temp(**_):
+    folder = tempfile.mkdtemp()
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder)
 
 
 if __name__ == "__main__":

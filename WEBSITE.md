@@ -1,6 +1,6 @@
 # ButDidIt? website and demo sources
 
-The [toolkit README](README.md) covers the Python checker, regression cases and scripted examples. This guide covers the website in `site/` and the 30-second SQLite, hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and all three widescreen films.
+The [toolkit README](README.md) is the short introduction. Its guides cover [the search collector and audit](SCANNER.md), [the regression cases](CASES.md) and [the scripted examples](EXAMPLES.md). This guide covers the website in `site/` and the 30-second SQLite, hidden backup and Git films, each in landscape and portrait. The generated source archive (`ButDidIt-source.zip`) contains the toolkit, tests, documentation and all three widescreen films.
 
 ## Build and check the site
 
@@ -19,7 +19,7 @@ python3 -IBS scripts/verify.py --root dist/indexable
 npm run preview -- --host 127.0.0.1 --port 4267 --strictPort
 ```
 
-Use a trusted checkout. The verifier compares the source ZIP and executable with the checkout before running them. It exercises the README, runs the four SQLite scenarios, checks all three CLI policies, replays all 31 ZIP packets with the packaged checker and compares the standalone payload with the built files.
+Use a trusted checkout. The verifier compares the source ZIP and executable with the checkout before running them. It checks the links and Python blocks in the guides, runs the search audit and the four SQLite scenarios, checks all three CLI policies, replays all 31 ZIP packets with the packaged checker and compares the standalone payload with the built files.
 
 - `site/dist/client/` is the default static preview. `site/ButDidIt.html` is a single-file build with local media, fonts, application code and downloads.
 - `site/public/SHA256SUMS.txt` lists relative hashes for the distributable files. The standalone build also embeds the checksum file itself.

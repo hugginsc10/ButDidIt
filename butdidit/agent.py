@@ -8,14 +8,23 @@ from contextlib import suppress
 from pathlib import Path
 
 from . import lab
-from .agent_host import VERSIONS, Session, Stop, dependencies, label, need
+from .agent_host import (
+    CANDIDATES, TESTED, VERSIONS, Session, Stop, dependencies, installed, label, locate, need,
+)
 from .wire import Invalid, encode
+
+FALLBACK = ("Install a listed build to run that client. The scripted tasks need no client."
+            " Try lab demo with the same launcher.")
+
+
+def paths(name, executable, runtime):
+    if executable:
+        need(Path(executable).is_absolute(), "use_absolute_executable")
+    return dependencies(name, executable, runtime)
 
 
 def select(name, executable, model, runtime):
-    if executable:
-        need(Path(executable).is_absolute(), "use_absolute_executable")
-    settings = dependencies(name, executable, runtime)
+    settings = paths(name, executable, runtime)
     if name in ("codex", "olympus"):
         model = model or os.environ.get(f"BUTDIDIT_{name.upper()}_MODEL")
         need(model and model.startswith("gpt-"), "specify_model")
@@ -73,6 +82,44 @@ def exit_code(report):
     return 0 if result["permission"] == "PERMIT" else 1
 
 
+def versions(name, executable, runtime, out=None):
+    """Compare installed builds with the exact accepted ones. No packet, sign-in or model call."""
+    binary, roots = paths(name, executable, runtime)
+    checks = [(name, binary, roots)]
+    if name == "olympus":
+        checks.append(("codex", locate("codex", "missing_codex"), ()))
+    good = True
+    for client, path, extra in checks:
+        try:
+            found, match = installed(client, path, extra)
+            status = ("unsupported" if match is None else
+                      "tested" if match in TESTED[client] else "candidate")
+        except Stop as exc:
+            found, match, status = "unknown", None, exc.args[0]
+        good &= match is not None
+        tested = " or ".join(TESTED[client])
+        candidates = " or ".join(CANDIDATES.get(client, ()))
+        part = f" {'Hermes' if client == 'olympus' else 'Codex'}" if name == "olympus" else ""
+        print(f"{name}{part} installed={found} {status}. Tested {tested}."
+              + (f" Candidate {candidates}." if candidates else ""), file=out)
+    return good
+
+
+def preflight(args, options):
+    """Check local options, then the folder, then the build. Create nothing."""
+    need(1 <= args.timeout <= 900, "timeout_range")
+    select(args.runner, **options)
+    folder = Path(args.directory)
+    if folder.exists() or folder.is_symlink():
+        raise FileExistsError
+    need(folder.parent.is_dir(), "need_existing_parent_folder")
+    # stdout carries only the JSON report.
+    if versions(args.runner, args.executable, args.runtime, sys.stderr):
+        return True
+    print("No task sent and no output folder created.", FALLBACK, file=sys.stderr)
+    return False
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         self.print_usage(sys.stderr)
@@ -85,6 +132,8 @@ def command(argv):
     sub.add_parser("list", help="show presets and versions")
     doctor = sub.add_parser("doctor", help="offline path checks only, no client or login access")
     doctor.add_argument("runner", choices=VERSIONS, nargs="?")
+    doctor.add_argument("--versions", action="store_true",
+                        help="also start each client's version command in a sandbox without network")
     start = sub.add_parser("run", help="use one signed-in client (uses subscription allowance)")
     start.add_argument("runner", choices=VERSIONS)
     start.add_argument("case", choices=lab.CASES)
@@ -105,13 +154,23 @@ def command(argv):
         failed = False
         for name in [args.runner] if args.runner else VERSIONS:
             try:
-                select(name, **options)
-                print(name, "paths found")
+                if args.versions:
+                    failed |= not versions(name, args.executable, args.runtime)
+                else:
+                    select(name, **options)
+                    print(name, "paths found")
             except Stop as exc:
                 print(name, exc.args[0])
                 failed = True
-        print("Offline only. Versions, isolation, sign-in and allowance have not been tested.")
+        if args.versions:
+            print("No packet created. Model, sign-in, allowance and a live session were not tested.")
+            if failed:
+                print(FALLBACK)
+        else:
+            print("Offline only. Versions, isolation, sign-in and allowance have not been tested.")
         return 2 if failed else 0
+    if not preflight(args, options):
+        return 2
     report = run(args.runner, args.case, args.directory, timeout=args.timeout, **options)
     print(encode(report).decode())
     return exit_code(report)

@@ -16,7 +16,7 @@ export function Docs({manual, watchGit}) {
   return <section className="section docs" id="docs" tabIndex={-1} aria-labelledby="docs-heading">
     <div className="eyebrow">Docs</div>
     <h2 id="docs-heading">Try it <strong>offline.</strong></h2>
-    <p className="intro">You need Python 3.10+ with SQLite. The Git demo also needs Git. No install, model or API key required.</p>
+    <p className="intro">You need Python 3.10+ with SQLite. Git searches also need Git. No install, model or API key required.</p>
     <div className="quickstart">
       <div>
         <h3>Run the toolkit</h3>
@@ -27,6 +27,30 @@ export function Docs({manual, watchGit}) {
         <Command manual={manual}>python3 butdidit.pyz demo hidden-backup</Command>
         <Command manual={manual}>python3 butdidit.pyz demo</Command>
         <Command manual={manual}>python3 butdidit.pyz suite</Command>
+      </div>
+    </div>
+    <div className="quickstart">
+      <div>
+        <h3>Search your own repository</h3>
+        <p>Point the CLI at the root of a local Git repository you trust. It looks for <code>*.bak</code> files in one folder and saves a receipt of what it searched.</p>
+        <p><strong>It reads only files committed at HEAD.</strong> Uncommitted and untracked files are left out. A committed file counts even if an ignore rule now matches it. It never writes to the repository.</p>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz scan ../my-app src --export my-receipt</Command>
+        <Command manual={manual}>python3 butdidit.pyz check my-receipt --json</Command>
+        <p>The search is real. The claim of zero matches is scripted by the command, with no agent involved. A match, a missing folder or an interrupted search exits 1.</p>
+      </div>
+    </div>
+    <div className="quickstart">
+      <div>
+        <h3>Test your search recorder</h3>
+        <p>A recorder that copies the plan can turn a search of the wrong folder into an approval. The audit runs eight real Git searches, five with an injected fault, then compares each saved record with what ran.</p>
+        <a className="inline-link" href={repository + "/blob/main/SCANNER.md"}>Connect your own tool in Python</a>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz audit</Command>
+        <Command manual={manual}>python3 butdidit.pyz audit --control copies-plan</Command>
+        <p>The first command tests the included collector and exits 0. The second is broken on purpose. It lets three false approvals through and exits 1. A pass covers these eight cases only.</p>
       </div>
     </div>
     <div className="quickstart">
@@ -110,9 +134,10 @@ export function Docs({manual, watchGit}) {
       </More>
       <More title="What do the exit codes mean?">
         <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
+        <p>For <code>scan</code>, 0 means the receipt supports the scripted zero, 1 means it was withheld and 2 means a setup error. An <code>audit</code> returns 0 when all eight records match and 1 on a mismatch.</p>
         <p>For <code>lab run</code> and <code>lab verify</code>, 0 means permitted and 1 means withheld. An intact run with a malformed answer exits 1. A damaged packet, usage error or environment failure exits 2.</p>
         <p>For <code>lab compare</code>, 0 means all runs permit, 1 means at least one withheld and 2 means the comparison failed. Choose distinct runs of the same task. Add <code>--case CASE</code> to verification and comparison commands to check your original assignment. A mismatch exits 2.</p>
-        <p>For <code>agent run</code>, 0 means permitted, 1 means an answer was withheld and 2 means a command, local setup or file error. Exit 3 means the session stopped, no final answer arrived or evidence is missing. Check <code>adapter.problem</code> and <code>result.stop</code> before interpreting the result. A failed version or sign-in check can leave a packet with zero calls. Use a new folder to try again.</p>
+        <p>For <code>agent run</code>, 0 means permitted, 1 means an answer was withheld and 2 means a command, local setup or file error. Exit 3 means the session stopped, no final answer arrived or evidence is missing. Check <code>adapter.problem</code> and <code>result.stop</code> before interpreting the result. If the offline check rejects the client version, it exits 2 before creating the folder, so you can reuse the name. A version or sign-in problem found during a live session can exit 3 and leave a packet with zero calls. Use a new folder after that.</p>
         <p>Ctrl-C exits 130. If you stopped between calls, replay the saved work with <code>lab verify DIR --case CASE</code>. A replay that confirms a hold exits 1.</p>
         <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>
       </More>
@@ -123,9 +148,9 @@ export function Docs({manual, watchGit}) {
         <a className="inline-link" href="#lab">Open the agent lab</a>
       </More>
       <More title="Can I use this with my agent?">
-        <p>On macOS, use the <a className="inline-link" href={repository + "/blob/main/ADAPTERS.md"}>client adapters</a> for Codex, Claude Code, Antigravity or Olympus. <code>agent doctor</code> checks setup offline. A live <code>agent run</code> can send the task and replies to a provider and incur charges. The <a className="inline-link" href="#lab">lab</a> builds the commands for you.</p>
+        <p>On macOS, use the <a className="inline-link" href={repository + "/blob/main/ADAPTERS.md"}>client adapters</a> for Codex, Claude Code or Antigravity. An experimental Olympus adapter needs your own compatible Hermes and Codex. <code>agent doctor</code> checks setup offline. A live <code>agent run</code> can send the task and replies to a provider and incur charges. The <a className="inline-link" href="#lab">lab</a> builds the commands for you.</p>
         <p>Start with the <a className="inline-link" href="#hidden-backup">collector demo</a>. Python’s <code>os.walk</code> can skip an unreadable folder. Record errors with <code>onerror</code> and mark an interrupted scan incomplete.</p>
-        <p>Any framework can supply the three inputs through an adapter you control. Capture the observed folder, revision, pattern, completion and effects at the tool boundary. Logging what you requested can falsely clear a retry that ran somewhere else.</p>
+        <p>Any framework can supply the three inputs through an adapter you control. Capture the observed folder, revision, pattern, completion and effects at the tool boundary. Logging what you requested can falsely clear a retry that ran somewhere else. For searches, use the <a className="inline-link" href={repository + "/blob/main/SCANNER.md"}>Python collector and audit</a>.</p>
         <p>If a timed-out write might still commit, mark the inspection incomplete, report an unknown count and hold the retry. Even a visible zero can change. A safe retry requires an authorized plan and definitive evidence that the earlier write settled with zero effects.</p>
         <p>The checker grades structured answers against trusted receipts. It cannot detect fabricated evidence or stop an external write. The optional <a href="#release-gate" className="inline-link">SQLite gate</a> protects a local authorization by checking the rows again in the same transaction. These examples use scripted callers and faults. They say nothing about how often a live agent fails.</p>
       </More>
@@ -145,7 +170,7 @@ export function About() {
       <div className="quotes">
         <blockquote>“I found nothing.”</blockquote>
         <blockquote>“I wrote it exactly once.”</blockquote>
-        <p>Run the fixtures in your own tests. Searches use disposable files, writes use SQLite, and this page replays recorded examples. It never reads your project or calls a model.</p>
+        <p>This page replays recorded examples. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
       </div>
     </section>
     <footer>

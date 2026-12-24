@@ -28,7 +28,7 @@ class CommandTests(unittest.TestCase):
             main(["export", "--help"])
         self.assertEqual(exit_info.exception.code, 0)
         self.assertIn("--case ID", buf.getvalue())
-        self.assertIn("README", buf.getvalue())
+        self.assertIn("CASES.md", buf.getvalue())
         self.assertNotIn(CASE_IDS[0], buf.getvalue())
 
     def test_demo_is_scripted(self):
@@ -127,7 +127,7 @@ class LauncherTests(unittest.TestCase):
     def test_renamed_zipapp_needs_no_installed_module(self):
         with TemporaryDirectory() as tmp:
             app = Path(tmp) / "Review copy.pyz"
-            with zipfile.ZipFile(app, "w") as archive:
+            with zipfile.ZipFile(app, "w", strict_timestamps=False) as archive:
                 for src in Path(butdidit.__file__).parent.glob("*.py"):
                     archive.write(src, "butdidit/" + src.name)
                 archive.writestr(

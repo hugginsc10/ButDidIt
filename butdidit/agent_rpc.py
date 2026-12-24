@@ -1,7 +1,7 @@
 """Codex app-server and the isolated Hermes bridge. Only two bound tools per run."""
 
 from .agent_host import (
-    SCHEMA, SYSTEM, TURNS, VERSIONS, Pipe, Stop, encode, locate, need, probe, workspace,
+    SCHEMA, SYSTEM, TURNS, VERSIONS, Pipe, Stop, encode, locate, need, probe, supported, workspace,
 )
 
 
@@ -142,9 +142,8 @@ def hermes(pipe, session, roots):
 def run(session, binary, runtime):
     cli = binary if session.name == "codex" else locate("codex", "missing_codex")
     with workspace("codex", cli) as setup:
-        version = VERSIONS["codex"]
-        need(probe(setup, ["--version"], session.deadline) == f"codex-cli {version}".encode(),
-             "unsupported_codex")
+        version = supported("codex", probe(setup, ["--version"], session.deadline))
+        need(version, "unsupported_codex")
         home = setup[0]
         configure(home, session.model)
         with Pipe(session.deadline, setup, ["app-server", "--stdio"],
@@ -153,6 +152,7 @@ def run(session, binary, runtime):
             if session.name == "codex":
                 session.meta["version"] = version
                 return codex(pipe, session, home / "work")
+            session.meta["codex_version"] = version
     with workspace("olympus", binary, runtime) as setup:
         args = ["-IBS", str(setup[0] / "helper.py"), "hermes"]
         with Pipe(session.deadline, setup, args, session.meta) as pipe:

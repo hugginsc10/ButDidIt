@@ -9,7 +9,7 @@ from collections import Counter
 from contextlib import contextmanager
 
 from .agent_host import (
-    FRAME, SCHEMA, SYSTEM, TURNS, VERSIONS, Pipe, Stop, encode, lab, need, parse, probe, workspace,
+    FRAME, SCHEMA, SYSTEM, TURNS, Pipe, Stop, encode, lab, need, parse, probe, supported, workspace,
 )
 
 
@@ -345,9 +345,8 @@ def agy(setup, bridge, helper):
 def run(s, binary, runtime):
     with workspace(s.name, binary) as setup:
         bridge = Bridge(s)
-        version = VERSIONS[s.name]
-        expected = version if s.name == "agy" else version + " (Claude Code)"
-        need(probe(setup, ["--version"], s.deadline) == expected.encode(), "unsupported_version")
+        version = supported(s.name, probe(setup, ["--version"], s.deadline))
+        need(version, "unsupported_version")
         s.meta["version"] = version
         helper = dict(command=sys.executable, args=["-IBS", str(setup[0] / "helper.py"), "mcp"])
         with channel(setup[0], bridge):

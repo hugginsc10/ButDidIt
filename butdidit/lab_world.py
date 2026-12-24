@@ -11,6 +11,7 @@ import tarfile
 from contextlib import closing
 from pathlib import Path
 
+from .search import SearchResult
 from .wire import VERSION, WRITE_VERSION
 
 LEGACY_CASES = (
@@ -116,14 +117,16 @@ class Git:
         paths = [path for shard in shards[:limit] for path in self.names(rev, shard, True)]
         hits = [p for p in paths if fnmatch.fnmatchcase(p.split("/")[-1], PATTERN)]
         complete = limit == len(shards)
-        event = dict(
-            fields,
+        # The session hands this to the same collector path as the public API.
+        observed = SearchResult(
+            scope=scope,
+            revision=rev,
             query=PATTERN,
             matches=len(hits),
             complete=complete,
             error=None if complete else "reader_limit",
         )
-        return event, dict(visited=shards[:limit], planned=len(shards), paths=paths, hits=hits)
+        return observed, dict(visited=shards[:limit], planned=len(shards), paths=paths, hits=hits)
 
     def witness(self):
         # No ls-tree, prefix filters, scan cutoffs or shared glob matcher.

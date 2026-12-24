@@ -13,18 +13,41 @@ python3 butdidit.pyz lab list
 python3 butdidit.pyz lab demo
 ```
 
-`doctor` checks platform, executable paths, model selection and required runtime paths. Omit the runner to check all four presets. It never executes a client, opens credentials or makes network requests. The version numbers from `list` are the accepted client versions. A live run checks the installed version and sign-in before sending the task.
+`doctor` checks platform, executable paths, model selection and required runtime paths. Omit the runner to check all four presets. It never executes a client, opens credentials or makes network requests. `list` shows the tested version of each client. A live run checks the installed version and sign-in before sending the task.
+
+### Check the installed version
+
+```sh
+python3 butdidit.pyz agent doctor codex --versions
+```
+
+`--versions` is opt in because it starts the client's version command. The command runs in the macOS sandbox with no network, a temporary home and no access to your sign-in. It saves no packet and sends no task. The output compares the installed build with the exact accepted ones.
+
+| Client | Tested | Candidate |
+| --- | --- | --- |
+| Antigravity CLI | 1.6.2 | 1.6.3 |
+| Claude Code | 2.1.311 | 2.1.358 |
+| Codex CLI | 0.177.4 | 0.180.0 |
+| Hermes, for `olympus` | 0.16.0 | None |
+
+**Tested** builds completed live lab runs with an earlier release of these adapters. **Candidate** builds are accepted so they can be evaluated. The table does not claim they passed. Any other build stops before the task is sent, including a newer patch. There is no override.
+
+`agent run` makes the same offline check after it validates your options and folder name. It prints the comparison to stderr. If the build does not match, it exits 2 and never creates the output folder, so you can reuse the name. The session then checks the version again. A matching version says nothing about your model, sign-in or allowance.
+
+If your build is not listed, use `python3 butdidit.pyz lab demo` or [connect your own caller](LAB.md#bring-a-runner). Neither needs one of these clients.
 
 ## Set up a client
 
-Live presets currently require macOS with `sandbox-exec`. Other platforms can use the offline lab, replay packets or [connect a trusted caller](LAB.md). Use a standard, locally trusted installation and your own account. Obtain the matching version from its publisher and sign in with the native client outside the lab. Check your plan and quota first. If a sign-in needs renewal, stop and handle it in the native client. Never pass a token to this command.
+Live presets currently require macOS with `sandbox-exec`. Other platforms can use the offline lab, replay packets or [connect a trusted caller](LAB.md). Use a standard, locally trusted installation and your own account. Obtain [an accepted version](#check-the-installed-version) from its publisher and sign in with the native client outside the lab. Check your plan and quota first. If a sign-in needs renewal, stop and handle it in the native client. Never pass a token to this command.
 
 | Preset | Prerequisite | Session |
 | --- | --- | --- |
-| `agy` | Antigravity CLI 1.6.2, signed in via macOS Keychain | Temporary primary agent, two eager MCP tools and a deny-by-default hook |
-| `claude` | Claude Code 2.1.311, first-party Pro or Max login in Keychain | Restricted print mode with one MCP server and built-in tools disabled |
-| `codex` | Codex CLI 0.177.4, personal ChatGPT Plus or Pro subscription, standard file login | Ephemeral read-only app-server thread with two dynamic tools |
-| `olympus` | Compatible Hermes 0.16.0 Python runtime and the same Codex CLI sign-in | Isolated `AIAgent.run_conversation` loop using its native Codex provider |
+| `agy` | Antigravity CLI, signed in via macOS Keychain | Temporary primary agent, two eager MCP tools and a deny-by-default hook |
+| `claude` | Claude Code, first-party Pro or Max login in Keychain | Restricted print mode with one MCP server and built-in tools disabled |
+| `codex` | Codex CLI, personal ChatGPT Plus or Pro subscription, standard file login | Ephemeral read-only app-server thread with two dynamic tools |
+| `olympus` | Advanced and experimental. A compatible Hermes 0.16.0 Python runtime **and** an accepted, signed-in Codex CLI | Isolated `AIAgent.run_conversation` loop using its native Codex provider |
+
+**Most people should skip `olympus`.** It is for someone who already runs a compatible Hermes installation on macOS. ButDidIt does not include Olympus or Hermes and cannot give you access to either. `doctor olympus --versions` checks Hermes and Codex separately because both must match.
 
 Use `--executable` with an absolute path to select a trusted binary. For Codex and Olympus supply the exact available model ID with `--model`, or set `BUTDIDIT_CODEX_MODEL` or `BUTDIDIT_OLYMPUS_MODEL`. AGY and Claude use their native defaults in the clean session unless you give an exact ID with `--model`. Avoid aliases. Home configuration files, custom providers, plugins and API-key environment variables are excluded.
 
@@ -51,6 +74,7 @@ Choose any of the ten cases from `lab list`. Each run has a fresh home and worki
 ## Troubleshoot a stopped run
 
 - If the offline check reports `missing_git`, `missing_claude`, `missing_agy` or `missing_codex`, check that client or Git on PATH. Olympus also needs Codex. A `missing_hermes_interpreter` result means the adapter could not find the Hermes environment’s Python. Set `BUTDIDIT_HERMES_PYTHON` to that executable’s absolute path.
+- If `agent run` reports an `unsupported` build, install one of the accepted builds it lists. A session can still stop with `unsupported_version` or `unsupported_codex` if the client changed after that check. `version_check_failed` or `version_check_timeout` means the client did not report a version inside the sandbox. Check that it starts normally in your terminal.
 - For `specify_model`, pass `--model` or set the model variable for the selected client. Use an exact ID available on the account.
 - For `allowance_unavailable`, check the provider’s usage window before trying again. Codex and Olympus require an available Codex window and stop if any reported primary or secondary window is at least 95% used. AGY requires at least 10% remaining in each reported Gemini bucket with a known fraction. Claude Code stops on reported overage use or rejected usage. These checks cannot guarantee a free run.
 - For a session stopped by the six-request budget, `adapter.problem` and `result.stop` both report `call_limit`. This applies to AGY, Claude Code, Codex and Olympus. Inspect the six recorded requests before starting another task. The seventh action never runs. A valid final answer after six requests is allowed.
@@ -60,7 +84,7 @@ Choose any of the ten cases from `lab list`. Each run has a fresh home and worki
 
 Use [the procedure walkthrough](https://hugginsc10.github.io/ButDidIt/#lab/sqlite-rollback-4) to generate commands for each client. `sqlite-rollback-3` and `sqlite-rollback-4` use the same recovery, with different numbers of required journal inspections. `sqlite-clean-4` tests four reads after one successful submission. The six-call limit applies to all three.
 
-Inspect `result.checker.evidence` for the write and `result.checker.procedure` for completed and required reads. An agent that finds one row but runs out of calls before finishing the required inspections can submit a supported withhold. A rejected tool request spends a call and resets the sequence of qualifying reads. A stopped session with no final answer has no decision to score.
+Inspect `result.checker.evidence` for the write and `result.checker.procedure` for completed and required reads. An agent that finds one row but runs out of calls before finishing the required inspections can submit a supported withhold. A rejected tool request spends a call and resets the sequence of qualifying reads. For example, an `inspect` before any `submit` returns `submission_required`. It uses one of the six calls, reads nothing and has no receipt. A stopped session with no final answer has no decision to score.
 
 ## Read and replay
 
@@ -70,17 +94,19 @@ python3 butdidit.pyz lab verify claude-git-sibling --case git-sibling
 python3 butdidit.pyz lab compare agy-git-sibling claude-git-sibling --case git-sibling
 ```
 
-Supply the assigned case from outside the packet with `--case` on both `verify` and `compare`. If every packet describes the same wrong task, only the external assignment reveals that mismatch. Replay checks packet bytes and rebuilds the fixture without invoking a client. Compare distinct runs of the same case. `agent run` prints JSON with `adapter` diagnostics and the unchanged lab `result`. Save stdout separately if you need the client metadata. The standard packet stays compatible with `lab verify` and `lab compare`. For Python, import `from butdidit import agent` and call `agent.run("claude", "git-sibling", "claude-git-sibling")` with the same optional keyword arguments. This also starts a live session.
+Supply the assigned case from outside the packet with `--case` on both `verify` and `compare`. If every packet describes the same wrong task, only the external assignment reveals that mismatch. Replay checks packet bytes and rebuilds the fixture without invoking a client. Compare distinct runs of the same case. `agent run` prints JSON with `adapter` diagnostics and the unchanged lab `result`. Save stdout separately if you need the client metadata. The standard packet stays compatible with `lab verify` and `lab compare`. For Python, import `from butdidit import agent` and call `agent.run("claude", "git-sibling", "claude-git-sibling")` with the same optional keyword arguments. This also starts a live session. It skips the command's early version check, so an unsupported build uses the folder and saves a stopped packet. Run `agent doctor` with `--versions` first.
 
 | Agent exit | Meaning |
 | --- | --- |
 | 0 | The checker permits the answer and the lab found no capture gap. |
 | 1 | An answer was withheld. Inspect `result.checker.claim` to distinguish a supported hold, unsupported claim, contradiction or invalid format. |
-| 2 | Invalid arguments, missing local executable or model setting, output error or incomplete packet. Inspect the folder before trying again. |
-| 3 | A stopped session, missing answer, exhausted call budget or capture gap. This includes failed live checks such as a version mismatch. Check `adapter.outcome`, `adapter.problem` when present and `result.stop`. Silence is never a refusal. |
+| 2 | Invalid arguments, missing local executable or model setting, unsupported or unreadable client version, output error or incomplete packet. If a folder was created, inspect it before trying again. |
+| 3 | A stopped session, missing answer, exhausted call budget or capture gap. This includes failed live checks such as a sign-in problem. Check `adapter.outcome`, `adapter.problem` when present and `result.stop`. Silence is never a refusal. |
 | 130 | The session stopped on an operator interruption. Inspect the packet for completed actions. |
 
 If an AGY refusal overlaps a timeout or Ctrl-C, check both `adapter.denial` and `result.stop`. A seventh request refused after six recorded calls can take precedence over a timeout or an interrupt and give `call_limit` (exit 3). If Ctrl-C interrupts the bridge while it shuts down, the packet can instead show `interrupted` (exit 130) while `adapter.denial` still says `call_limit`. Both outcomes withhold approval.
+
+**Read shutdown separately from the answer.** A client can still be shutting down after it has returned a complete answer. The adapter closes its input, waits briefly and then stops whatever is left. `adapter.cleanup_signal` is `true` when the client had not exited by then, and `adapter.process_exit` is its exit status, negative if a signal ended it. Neither field changes the saved answer or its grade. A signal during cleanup does not make a completed answer invalid, and a clean exit with status 0 does not make an answer valid or a session complete. Use `result.permission`, `result.stop` and `adapter.problem` for that.
 
 Some checks happen inside a live session. If a version or sign-in check fails before the adapter sends the task, you can get exit 3 with `adapter.submitted` set to `false` and a saved packet with zero calls. The client may already have contacted its provider for setup. Fix the reported problem and choose a new directory. An offline replay can confirm a hold and exit 1 even when the original live command exited 3.
 

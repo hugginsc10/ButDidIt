@@ -1,0 +1,86 @@
+"""Check guide links and versions, and run the Python blocks a reader would copy."""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from butdidit import CASE_IDS, __version__
+from butdidit.agent_host import CANDIDATES, TESTED
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDES = ("README", "SCANNER", "EXAMPLES", "CASES", "SECURITY", "LAB", "ADAPTERS", "GATE", "FORMAT",
+          "CONTRIBUTING")
+
+
+def text(path):
+    return path.read_text(encoding="utf-8")
+
+
+def anchors(path):
+    prose = re.sub(r"^```.*?^```$", "", text(path), flags=re.S | re.M)
+    return {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+            for title in re.findall(r"^#+ (.+)$", prose, re.M)}
+
+
+class GuideTests(unittest.TestCase):
+    def test_local_links_and_anchors_resolve(self):
+        guides = [ROOT / (name + ".md") for name in GUIDES] + sorted((ROOT / "demo").glob("*.md"))
+        for guide in guides:
+            for target in re.findall(r"\]\(([^)\s]+)\)", text(guide)):
+                if target.startswith("https://"):
+                    continue
+                name, _, anchor = target.partition("#")
+                path = (guide.parent / name).resolve() if name else guide
+                if path.parent == ROOT / "demo" and not path.parent.is_dir():
+                    continue  # The Python source distribution leaves the films out.
+                with self.subTest(guide=guide.name, target=target):
+                    self.assertTrue(path.is_file())
+                    if anchor:
+                        self.assertIn(anchor, anchors(path))
+
+    def test_case_index_and_versions_match_the_code(self):
+        cases = text(ROOT / "CASES.md")
+        self.assertEqual([i for i in CASE_IDS if f"`{i}`" not in cases], [])
+        self.assertIn(f'version = "{__version__}"', text(ROOT / "pyproject.toml"))
+        rows = text(ROOT / "ADAPTERS.md").splitlines()
+        for client, label in (("agy", "Antigravity CLI"), ("claude", "Claude Code"),
+                              ("codex", "Codex CLI"), ("olympus", "Hermes, for `olympus`")):
+            tested = " or ".join(TESTED[client])
+            candidate = " or ".join(CANDIDATES.get(client, ())) or "None"
+            self.assertIn(f"| {label} | {tested} | {candidate} |", rows)
+
+    @unittest.skipUnless(shutil.which("git"), "Git required")
+    def test_python_blocks_run_in_a_repository(self):
+        env = {k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ}
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                   PYTHONPATH=str(ROOT), PYTHONDONTWRITEBYTECODE="1")
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "src/app.py").write_bytes(b"")
+
+            def run(*args):
+                proc = subprocess.run(args, cwd=tmp, env=env, capture_output=True, text=True,
+                                      timeout=60)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                return proc.stdout
+
+            run("git", "init", "-q", "--template=")
+            run("git", "add", ".")
+            run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "fixture")
+            output = {}
+            for name, count in (("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1)):
+                blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
+                self.assertEqual(len(blocks), count, name)
+                output[name] = [run(sys.executable, "-c", block) for block in blocks]
+            self.assertEqual(output["SCANNER"][0].split(), ["VERIFIED", "PERMIT"])
+            self.assertEqual(output["SCANNER"][1].count("True []"), 8)
+
+
+if __name__ == "__main__":
+    unittest.main()

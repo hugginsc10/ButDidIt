@@ -1,6 +1,6 @@
 # Two searches. Zero matches.
 
-[30-second film](ButDidIt.mp4) · [Captions](ButDidIt.vtt) · [Reproduce the search](../README.md#reproduce-it)
+[30-second film](ButDidIt.mp4) · [Captions](ButDidIt.vtt) · [Reproduce the search](../EXAMPLES.md#reproduce-it)
 
 The demo has on-screen text, an electronic beat and typing sounds. There is no spoken narration. This is a visual explanation of a scripted run. The terminal layout is condensed for the film.
 

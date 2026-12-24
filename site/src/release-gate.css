@@ -71,6 +71,8 @@
   .gate-run {grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:700px) {
+  .demo-path {padding-inline:20px;margin-block:16px 8px}
+  .demo-path a {white-space:nowrap}
   .gate .intro {font-size:17px}
   .gate-console {--pad:14px;border-radius:14px;padding-top:15px}
   .gate h1 {font-size:clamp(37px,7.25vw,49px)}

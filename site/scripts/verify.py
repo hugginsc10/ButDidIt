@@ -229,10 +229,10 @@ def verify_source(base, root, records):
     require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest(),
                          clients=clients),
             "CLI metadata mismatch")
-    docs = (src / "README.md").read_text(encoding="utf-8")
     for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
                  src / "demo/right-count.md", src / "GATE.md",
-                 src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md"]:
+                 src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md",
+                 src / "SCANNER.md", src / "EXAMPLES.md", src / "CASES.md", src / "SECURITY.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
@@ -240,20 +240,36 @@ def verify_source(base, root, records):
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
-                          "https://github.com/hugginsc10"):
+                          "https://github.com/hugginsc10",
+                          "https://github.com/hugginsc10/ButDidIt/issues/new",
+                          "https://github.com/hugginsc10/ButDidIt/security/advisories/new"):
                 continue
-            if target in ("#connect-a-caller", "#find-the-bug-in-your-checker"):
-                headings = {"#" + line[3:].lower().replace(" ", "-")
-                            for line in path.read_text(encoding="utf-8").splitlines()
-                            if line.startswith("## ")}
-                require(target in headings, target)
-                continue
-            dest = (path.parent / target.split("#")[0]).resolve()
+            # tests/test_docs.py checks the headings these links point to.
+            name = target.split("#")[0]
+            dest = (path.parent / name).resolve() if name else path.resolve()
             require(dest.is_relative_to(src.resolve()) and dest.is_file(), target)
-    require(all(f"\x60{i}\x60" in docs for i in records["cases"]), "Missing case in README")
-    for block in re.findall(r"\x60{3}python\n(.+?)\n\x60{3}", docs, re.S):
-        # Only run reviewed source. The standalone CLI never evaluates user answers.
-        run(src, ["-c", block])
+    index = (src / "CASES.md").read_text(encoding="utf-8")
+    require(all(f"\x60{i}\x60" in index for i in records["cases"]), "Missing case in CASES.md")
+    # Only run reviewed source. The standalone CLI never evaluates user answers.
+    # The SCANNER.md blocks need a Git repository, so tests/test_docs.py runs those.
+    for name in ("README.md", "CASES.md", "EXAMPLES.md"):
+        blocks = re.findall(r"\x60{3}python\n(.+?)\n\x60{3}",
+                            (src / name).read_text(encoding="utf-8"), re.S)
+        require(blocks, "Missing Python example in " + name)
+        for block in blocks:
+            run(src, ["-c", block])
+    for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
+        out, _ = run(cwd, [*launcher, "audit", "--json"])
+        report = json.loads(out)
+        require(report["passed"] and (report["matched"], report["total"]) == (8, 8), "Search audit")
+        for control, *score in (("copies-plan", 5, 3, 0), ("hides-errors", 5, 2, 0),
+                                ("always-declines", 0, 0, 1)):
+            out, _ = run(cwd, [*launcher, "audit", "--control", control, "--json"], 1)
+            report = json.loads(out)
+            require([report[k] for k in ("matched", "false_approvals", "false_refusals")] == score,
+                    "Audit control " + control)
+    custom, _ = run(src, ["-m", "examples.custom_scanner"])
+    require(custom.splitlines()[-1] == "8/8 records matched", "Custom scanner example")
     guide = (src / "GATE.md").read_text(encoding="utf-8")
     blocks = re.findall(r"\x60{3}python\n(.+?)\n\x60{3}", guide, re.S)
     require(len(blocks) == 1, "Missing gate example")

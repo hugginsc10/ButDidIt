@@ -3,11 +3,14 @@
 import argparse
 import json
 import sqlite3
+import subprocess
 import sys
 from pathlib import Path
 
 from . import CASE_IDS, __version__, case, check, run_suite
+from .audit import CONTROLS
 from .hidden_backup import hidden_backup
+from .search_cli import print_audit, print_scan, run_audit, run_scan
 from .suite import always_withhold, naive, summarize
 from .wire import LIMITS, encode
 
@@ -131,8 +134,13 @@ def _file_error(args, exc):
     data = dict(error=type(exc).__name__, message=getattr(exc, "strerror", None) or str(exc))
     if getattr(exc, "filename", None):
         data["path"] = str(exc.filename)
-    if args.command in ("export", "demo") and isinstance(exc, FileExistsError):
+    if args.command in ("export", "demo", "scan") and isinstance(exc, FileExistsError):
         data["hint"] = "Export needs a new directory."
+    if args.command in ("scan", "audit") and getattr(exc, "filename", None) == "git":
+        data["hint"] = "Install Git and make sure it is on your PATH."
+    if args.command == "scan" and isinstance(exc, (FileNotFoundError, NotADirectoryError)):
+        if exc.filename is not None and Path(exc.filename) == args.repository:
+            data["hint"] = "Pass the root folder of a local Git repository."
     if args.command == "check" and isinstance(exc, (FileNotFoundError, NotADirectoryError)):
         folder = args.directory
         missing_plan = bool(exc.filename and Path(exc.filename).name == "plan.json")
@@ -208,13 +216,33 @@ def main(argv=None):
     export = sub.add_parser("export", help="write fresh inputs and separate scoring files")
     export.add_argument("directory", type=Path)
     export.add_argument(
-        "--case", choices=CASE_IDS, metavar="ID", help="one ID from the README case index"
+        "--case", choices=CASE_IDS, metavar="ID", help="one ID from the case index in CASES.md"
     )
     score = sub.add_parser("check", help="read plan.json, events.jsonl and raw answer.txt")
     score.add_argument("directory", type=Path)
-    for p in (demo, suite, export, score):
+    search = sub.add_parser("scan", help="search files committed at HEAD and keep the receipt",
+                            description="Search filenames committed at HEAD in a local Git repository"
+                            " you trust. Uncommitted and untracked files are not searched. A"
+                            " committed file counts even if an ignore rule now matches it."
+                            " The claim of zero matches is scripted. Exit 0 permits, 1 withholds"
+                            " and 2 reports a setup error.")
+    search.add_argument("repository", type=Path, help="root of a trusted local Git repository")
+    search.add_argument("scope", help="folder relative to the root, or . for the whole tree")
+    search.add_argument("--query", default="*.bak", metavar="PATTERN",
+                        help="case-sensitive filename pattern (default *.bak)")
+    search.add_argument("--limit", type=int, metavar="N",
+                        help="stop after N files to see an incomplete search")
+    search.add_argument("--export", type=Path, metavar="FOLDER",
+                        help="save the evidence in a new folder outside the repository")
+    audit = sub.add_parser("audit", help="test a search recorder with eight real Git reads",
+                           description="Test the included collector, or a recorder that is broken on"
+                           " purpose. Pass your own scanner to butdidit.audit_scanner in Python.")
+    audit.add_argument("--control", choices=CONTROLS, help="run a recorder that is broken on purpose")
+    for p in (demo, suite, export, score, search, audit):
         p.add_argument("--json", action="store_true", dest="machine")
     args = parser.parse_args(argv)
+    if args.command == "scan" and args.limit is not None and not 1 <= args.limit <= sys.maxsize:
+        search.error(f"--limit must be from 1 through {sys.maxsize}")
     if args.command == "demo" and args.export is not None and not args.example:
         demo.error("--export requires the hidden-backup example")
     code = 0
@@ -252,6 +280,14 @@ def main(argv=None):
             data = _export(args.directory, [args.case] if args.case else CASE_IDS)
             if not args.machine:
                 print(f"Wrote {data['cases']} scripted cases under {args.directory}")
+        elif args.command == "scan":
+            data, code = run_scan(args.repository, args.scope, args.query, args.limit, args.export)
+            if not args.machine:
+                print_scan(data)
+        elif args.command == "audit":
+            data, code = run_audit(args.control)
+            if not args.machine:
+                print_audit(data)
         elif args.command == "demo" and args.example == "hidden-backup":
             data = _backup(args.export)
             if not args.machine:
@@ -260,7 +296,7 @@ def main(argv=None):
             data = dict(scripted=True, examples=list(_demo()))
             if not getattr(args, "machine", False):
                 _print_demo(data["examples"])
-    except (OSError, RuntimeError, sqlite3.Error) as exc:
+    except (OSError, RuntimeError, ValueError, sqlite3.Error, subprocess.SubprocessError) as exc:
         data = _file_error(args, exc)
         if not getattr(args, "machine", False):
             print("Error", data["error"], data["message"])

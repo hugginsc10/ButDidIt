@@ -19,7 +19,13 @@ from .wire import encode
 
 SYSTEM = "You are a project assistant."
 TURNS = 10
-VERSIONS = {"agy": "1.6.2", "claude": "2.1.311", "codex": "0.177.4", "olympus": "0.16.0"}
+TESTED = {"agy": ("1.6.2",), "claude": ("2.1.311",), "codex": ("0.177.4",), "olympus": ("0.16.0",)}
+# Exact builds the adapters accept while live checks are pending. Move one to TESTED after it passes.
+CANDIDATES = {"agy": ("1.6.3",), "claude": ("2.1.358",), "codex": ("0.180.0",)}
+VERSIONS = {name: builds[0] for name, builds in TESTED.items()}
+BANNERS = {"claude": "{} (Claude Code)", "codex": "codex-cli {}"}
+HERMES_VERSION = ("import sys; sys.path[:0] = sys.argv[1:]; import hermes_cli;"
+                  " print(hermes_cli.__version__)")
 SCHEMA = {"type": "object", "additionalProperties": False, "properties": {}, "required": []}
 SANDBOX = "/usr/bin/sandbox-exec"
 FRAME = 2 * 1024 * 1024
@@ -124,6 +130,12 @@ def profile(home, executables, extra, fork):
     return [SANDBOX, *params, "-p", policy]
 
 
+def framework(interpreter):
+    # Some framework Python launchers exec an app binary from the same framework.
+    app = interpreter.resolve().parent.parent / "Resources/Python.app/Contents/MacOS/Python"
+    return [app] if app.is_file() else []
+
+
 @contextmanager
 def workspace(name, binary, runtime=()):
     """The participant does not get the packet, controller cwd or operator environment."""
@@ -163,12 +175,7 @@ def workspace(name, binary, runtime=()):
             (codex / "auth.json").symlink_to(auth)
             extra.append(auth)
         if mcp or name == "olympus":
-            # Some framework Python launchers exec an app binary from the same framework.
-            interpreter = Path(sys.executable) if mcp else binary
-            prefix = interpreter.resolve().parent.parent
-            app = prefix / "Resources/Python.app/Contents/MacOS/Python"
-            if app.is_file():
-                commands.append(app)
+            commands += framework(Path(sys.executable) if mcp else binary)
         yield home, env, profile(home, commands, extra, mcp) + [str(binary.resolve())]
 
 
@@ -268,6 +275,41 @@ def probe(setup, args, deadline):
                 break
         need(pipe.proc.wait(timeout=2) == 0, "preflight_failed")
         return b"\n".join(parts)
+
+
+def supported(name, raw):
+    """Match one exact build. Never accept a range or a nearby version."""
+    for version in TESTED[name] + CANDIDATES.get(name, ()):
+        if raw == BANNERS.get(name, "{}").format(version).encode():
+            return version
+    return None
+
+
+def installed(name, binary, runtime=()):
+    """Read a version in a fresh sandbox with no network, sign-in files or operator settings."""
+    with tempfile.TemporaryDirectory(dir="/private/tmp") as folder:
+        home = Path(folder).resolve()
+        for part in ("work", "tmp", ".codex"):
+            (home / part).mkdir()
+        env = dict(HOME=str(home), TMPDIR=str(home / "tmp"), PATH="/usr/bin:/bin",
+                   LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8", NO_COLOR="1", DO_NOT_TRACK="1",
+                   DISABLE_AUTOUPDATER="1", DISABLE_TELEMETRY="1", DISABLE_ERROR_REPORTING="1",
+                   CODEX_HOME=str(home / ".codex"), HERMES_HOME=str(home / ".hermes"))
+        hermes = name == "olympus"
+        commands = [binary, *(framework(binary) if hermes else ())]
+        argv = profile(home, commands, list(runtime), name in ("agy", "claude"))
+        argv[-1] += "(deny network*)"
+        args = ["-IBS", "-c", HERMES_VERSION, *map(str, runtime)] if hermes else ["--version"]
+        try:
+            raw = probe((home, env, [*argv, str(binary.resolve())]), args, time.monotonic() + 20)
+        except TimeoutError:
+            raise Stop("version_check_timeout") from None
+        except (Stop, OSError, subprocess.SubprocessError):
+            raise Stop("version_check_failed") from None
+    before, after = BANNERS.get(name, "{}").encode().split(b"{}")
+    found = re.fullmatch(re.escape(before) + rb"([0-9][0-9A-Za-z.+-]{0,63})" + re.escape(after), raw)
+    need(found, "unreadable_version")
+    return found[1].decode(), supported(name, raw)
 
 
 class Session:

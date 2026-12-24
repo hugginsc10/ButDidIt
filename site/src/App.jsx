@@ -57,14 +57,15 @@ function Header({section}) {
 function Hero({watch}) {
   return <section className="hero" aria-labelledby="question">
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
-    <div className="statement"><IconCircleCheck aria-hidden stroke={1.7}/>Your agent says it’s done. Your CI is green.</div>
+    <div className="statement"><IconCircleCheck aria-hidden stroke={1.7}/>Your agent says it’s done.</div>
     <h1 id="question">Are we running <br className="phone"/>on <br className="wide"/><strong>evidence</strong> <br className="phone"/>or <em>vibes?</em></h1>
-    <p className="subhead">Check AI agent claims against <br className="phone"/>your tool receipts.</p>
+    <p className="subhead"><span className="hero-claims"><q>I found nothing.</q> <q>I wrote it exactly once.</q></span> Check both claims against <br className="phone"/>your tool receipts.</p>
     <div className="actions">
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
       <a className="secondary" href="#challenge"><IconTrophy aria-hidden stroke={1.75}/>Take the challenge</a>
     </div>
     <div className="demo-path">
+      <a className="count-jump" href="#hidden-backup">Find the backup <span aria-hidden>↘</span></a>
       <a className="count-jump" href="#right-count">Count the reads <span aria-hidden>↘</span></a>
       <a className="gate-jump" href="#release-gate">Try the release gate <span aria-hidden>→</span></a>
     </div>
@@ -159,10 +160,10 @@ export function App() {
     <main>
       {gate ? <ReleaseGate manual={manual} timing={route.timing} choose={selectTiming}/> : lab ? <AgentLab manual={manual} task={route.task} choose={selectTask}/> : playing ? <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
         entries={entries} setEntries={setEntries}/> : <>
-        <Hero watch={open("count-film")}/>
+        <Hero watch={open("film")}/>
         <Trace manual={manual} inspect={inspect}/>
-        <RightCount manual={manual} watch={open("count-film")}/>
         <HiddenBackup manual={manual} watch={open("film")}/>
+        <RightCount manual={manual} watch={open("count-film")}/>
         <Playground item={route.id ? library[route.id] : null} pick={pick} manual={manual}
           how={open("how")} resume={game.answers.length > 0}/>
         <Docs manual={manual} watchGit={open("git-film")}/>

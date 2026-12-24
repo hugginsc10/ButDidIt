@@ -43,12 +43,60 @@ jobs:
           python -m butdidit check "$RUNNER_TEMP/receipt" --json
           python -m examples.git_scan . .
           python -m examples.git_scan . .github
+          python -m butdidit scan . butdidit --export "$RUNNER_TEMP/scan-receipt"
+          python -m butdidit check "$RUNNER_TEMP/scan-receipt" --json
+      - name: Audit the included collector and the custom example
+        run: |
+          python -m butdidit audit
+          python -m examples.custom_scanner
       - name: Record and replay a write with a lost reply
         run: |
           python -m examples.sqlite_write lost-reply --export "$RUNNER_TEMP/write-receipt"
           python -m butdidit check "$RUNNER_TEMP/write-receipt" --json
           python -m examples.sqlite_write retry
           python -m examples.check_caller
+
+  offline:
+    name: Offline CLI / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Run every toolkit test
+        if: runner.os == 'macOS'
+        run: |
+          python -m unittest discover -s tests -v
+          python -m unittest discover -s examples -v
+      - name: Test the checker, collector and audit
+        if: runner.os == 'Windows'
+        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs
+      - name: Build the single-file CLI and run it offline
+        run: |
+          python -IBS site/scripts/package.py --toolkit
+          python dist/butdidit.pyz demo hidden-backup
+          python dist/butdidit.pyz suite
+          python dist/butdidit.pyz lab demo
+          python dist/butdidit.pyz audit
+          python dist/butdidit.pyz scan . butdidit --export "$RUNNER_TEMP/scan-receipt"
+          python dist/butdidit.pyz check "$RUNNER_TEMP/scan-receipt" --json
+      - name: Expect a hold for a broken recorder and a missing folder
+        run: |
+          code=0; python dist/butdidit.pyz audit --control copies-plan || code=$?
+          test "$code" -eq 1
+          code=0; python dist/butdidit.pyz scan . missing-folder || code=$?
+          test "$code" -eq 1
 
   site:
     name: Website and downloadable source

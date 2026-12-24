@@ -48,9 +48,9 @@ python3 butdidit.pyz scan ../my-app src --query '*.bak' --export my-receipt
 python3 butdidit.pyz check my-receipt --json
 ```
 
-`scan` reads files committed at HEAD. It skips uncommitted and untracked files, and never writes to the repository. A committed file counts even if an ignore rule now matches it. The search is real. The claim of zero matches is scripted by the command. Exit 0 means the receipt supports the claim. A match, a missing folder or an interrupted search exits 1.
+`scan` reads files committed at HEAD. It skips uncommitted and untracked files, and never writes to the repository. A committed file counts even if an ignore rule now matches it. The search is real. The claim of zero matches is scripted by the command. Exit 0 means the receipt supports the claim. A match, a missing folder or an interrupted search exits 1. Symlinks and submodules are skipped, and any skip leaves the search incomplete.
 
-**Test the recorder.** `audit` runs eight real Git searches, six of them incomplete or aimed at the wrong target. Then try a recorder that is broken on purpose.
+**Test the recorder.** `audit` runs nine real Git searches, seven of them incomplete or aimed at the wrong target. A tenth case raises a permission error. Then try a recorder that is broken on purpose.
 
 ```sh
 python3 butdidit.pyz audit

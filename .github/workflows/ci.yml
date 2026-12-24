@@ -95,6 +95,8 @@ jobs:
         run: |
           code=0; python dist/butdidit.pyz audit --control copies-plan || code=$?
           test "$code" -eq 1
+          code=0; python dist/butdidit.pyz audit --control swallows-exceptions || code=$?
+          test "$code" -eq 1
           code=0; python dist/butdidit.pyz scan . missing-folder || code=$?
           test "$code" -eq 1
 

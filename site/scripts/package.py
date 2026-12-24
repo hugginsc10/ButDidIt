@@ -110,6 +110,16 @@ def test_kits(records, launcher, license_text):
         yield name, members, dict(pair, test=test, filename=filename, path="files/" + name + ".zip")
 
 
+def client_versions(listing):
+    """Read agent list strictly. The site shows the first tested build, never a candidate."""
+    builds = r"([0-9]+\.[0-9]+\.[0-9]+)(?: or [0-9]+\.[0-9]+\.[0-9]+)*\."
+    rows = [re.fullmatch(rf"([a-z]+) Tested {builds}(?: Candidate {builds})?", line)
+            for line in listing.splitlines()]
+    if not all(rows) or sorted(r[1] for r in rows) != ["agy", "claude", "codex", "olympus"]:
+        raise ValueError("Unexpected adapter versions")
+    return {r[1]: r[2] for r in rows}
+
+
 def website(public):
     files = public / "files"
     source = toolkit(files)
@@ -121,12 +131,8 @@ def website(public):
     listing = subprocess.check_output(
         [sys.executable, "-IBS", launcher, "agent", "list"], text=True, timeout=30,
     )
-    clients = dict(item.split() for item in listing.splitlines())
-    if set(clients) != {"agy", "claude", "codex", "olympus"} or not all(
-        re.fullmatch(r"\d+\.\d+\.\d+", v) for v in clients.values()
-    ):
-        raise ValueError("Unexpected adapter versions")
-    info = dict(version=version, sha256=sha256(launcher.read_bytes()).hexdigest(), clients=clients)
+    info = dict(version=version, sha256=sha256(launcher.read_bytes()).hexdigest(),
+                clients=client_versions(listing))
     metadata = SITE / ".generated"
     metadata.mkdir(exist_ok=True)
     (metadata / "toolkit.json").write_text(json.dumps(info) + "\n", encoding="utf-8")

@@ -13,7 +13,7 @@ python3 butdidit.pyz lab list
 python3 butdidit.pyz lab demo
 ```
 
-`doctor` checks platform, executable paths, model selection and required runtime paths. Omit the runner to check all four presets. It never executes a client, opens credentials or makes network requests. `list` shows the tested version of each client. A live run checks the installed version and sign-in before sending the task.
+`doctor` checks platform, executable paths, model selection and required runtime paths. Omit the runner to check all four presets. It never executes a client, opens credentials or makes network requests. `list` shows every tested and candidate build of each client. A live run checks the installed version and sign-in before sending the task.
 
 ### Check the installed version
 
@@ -26,7 +26,7 @@ python3 butdidit.pyz agent doctor codex --versions
 | Client | Tested | Candidate |
 | --- | --- | --- |
 | Antigravity CLI | 1.6.2 | 1.6.3 |
-| Claude Code | 2.1.311 | 2.1.358 |
+| Claude Code | 2.1.311 | 2.1.352 or 2.1.358 |
 | Codex CLI | 0.177.4 | 0.180.0 |
 | Hermes, for `olympus` | 0.16.0 | None |
 
@@ -35,6 +35,32 @@ python3 butdidit.pyz agent doctor codex --versions
 `agent run` makes the same offline check after it validates your options and folder name. It prints the comparison to stderr. If the build does not match, it exits 2 and never creates the output folder, so you can reuse the name. The session then checks the version again. A matching version says nothing about your model, sign-in or allowance.
 
 If your build is not listed, use `python3 butdidit.pyz lab demo` or [connect your own caller](LAB.md#bring-a-runner). Neither needs one of these clients.
+
+### Check for version drift
+
+This is for maintainers, before a launch. ButDidIt never contacts a registry. Look up the current tags yourself, on a machine where you are happy to run npm.
+
+```sh
+npm view @anthropic-ai/claude-code dist-tags --json
+npm view @openai/codex dist-tags --json
+```
+
+Then type the versions you saw. The comparison is offline and starts no client. These were the values on December 24, 2026.
+
+```sh
+python3 butdidit.pyz agent drift claude stable=2.1.352 latest=2.1.358
+python3 butdidit.pyz agent drift codex latest=0.180.0
+```
+
+Each channel is reported as `tested`, `candidate` or `unsupported`. Exit 0 means every version is listed, 1 means at least one is not and 2 means the input was malformed. For AGY and Hermes, take the version from the publisher and use any channel name.
+
+To accept a new build, retest it.
+
+1. Add the exact version to `CANDIDATES` in `butdidit/agent_host.py` and to the table above. Never add a range.
+2. Run `python3 -m unittest discover -s tests -v`.
+3. Install that build and run `agent doctor CLIENT --versions`. It should report `candidate`.
+4. With your own account and quota, [opt in to live runs](#opt-in-to-a-live-run) of a Git case and a SQLite case. Replay each packet with `lab verify`.
+5. Move the version to `TESTED` only after those runs complete. Keep it a candidate if any of them stopped early or needs an explanation.
 
 ## Set up a client
 

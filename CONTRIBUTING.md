@@ -27,6 +27,8 @@ Run `python3 -m unittest discover -s tests -p 'test_agent*.py' -v` for offline c
 
 For optional live trials, read [the adapter guide](ADAPTERS.md). Use a private folder outside this checkout and a fresh session for every task. The generated folder names are ignored at the repository root as an extra precaution. Never commit live replies or client logs. Do not invoke a paid client in CI.
 
+Before a launch, [compare the current client releases](ADAPTERS.md#check-for-version-drift) with the accepted builds.
+
 ## Add a regression
 
 A tool-specific regression can live in `tests/` without changing the portable case library. For example, [the Git integration tests](tests/test_git_scan.py) require an empty folder to pass and a missing folder to withhold on the same revision.

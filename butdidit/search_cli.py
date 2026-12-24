@@ -35,12 +35,16 @@ def run_scan(repo, scope, query, limit, folder):
     plan = SearchPlan(subject="repository", scope=scope, revision=git_head(repo), query=query)
     collector = SearchCollector(plan)
     event, read, paths, interrupted = None, None, [], False
+    skipped = dict(symlinks=0, submodules=0, other=0)
     try:
-        event, read, paths = scan(repo, git_environment(), plan.revision, scope, query, limit)
+        event, read, paths = scan(
+            repo, git_environment(), plan.revision, scope, query, limit, skipped)
         collector.record(observed(event))
     except (KeyboardInterrupt, subprocess.TimeoutExpired):
-        # No receipt exists, so the packet reports a missing scan. Never guess a subtotal.
-        interrupted = True
+        # The scan or even its receipt may already exist. Drop both and seal a fresh collector,
+        # so the packet reports a missing scan. Never guess a subtotal.
+        collector = SearchCollector(plan)
+        event, read, paths, skipped, interrupted = None, None, [], None, True
     packet = collector.packet()
     claim = dict(subject=plan.subject, receipt_id=packet.receipt_id, decision="approve", count=0)
     answer = encode(claim)
@@ -49,8 +53,8 @@ def run_scan(repo, scope, query, limit, folder):
         packet.save(folder, answer)
     data = dict(
         source="HEAD", assigned=dict(scope=scope, revision=plan.revision, query=query),
-        observed=event, files_read=read, paths=paths, interrupted=interrupted,
-        claim=dict(claim, scripted=True), result=result,
+        observed=event, files_read=read, skipped=skipped, paths=paths,
+        interrupted=interrupted, claim=dict(claim, scripted=True), result=result,
     )
     if folder is not None:
         data["folder"] = str(folder)
@@ -65,8 +69,15 @@ def print_scan(data):
         print("Search    interrupted before it returned a receipt")
     else:
         print(f"Search    {seen['scope']} for {seen['query']}")
-        end = "complete" if seen["complete"] else "stopped early, " + seen["error"]
+        end = "complete"
+        if not seen["complete"]:
+            # A skipped entry does not stop the listing. The rest was still read.
+            stopped = seen["error"] != "unsupported_entry"
+            end = ("stopped early, " if stopped else "incomplete, ") + seen["error"]
         print(f"Observed  {seen['matches']} found in {data['files_read']} files read, {end}")
+        kinds = [f"{kind} {n}" for kind, n in data["skipped"].items() if n]
+        if kinds:
+            print(f"Skipped   {', '.join(kinds)} (never followed or searched)")
         for path in data["paths"][:10]:
             print("         ", ascii(path))
         if len(data["paths"]) > 10:
@@ -86,14 +97,17 @@ def run_audit(name):
 def print_audit(data):
     print("ButDidIt?   Does the receipt match what ran?")
     print("Scanner  ", data["scanner"] + (" (broken on purpose)" if data["control"] else ""))
-    print("Real Git reads, injected faults, scripted claims of zero\n")
+    print("Nine real Git reads, six with an injected fault, and one raised error")
+    print("Every claim of zero is scripted\n")
     for row in data["cases"]:
         print("ok  " if row["passed"] else "FAIL",
-              f"{row['case']:<18} {row['evidence'] or 'no evidence':<13} {row['permission']}")
+              f"{row['case']:<18} {row['evidence'] or 'no evidence':<13} {row['permission']:<9}",
+              row["tool"].replace("_", " "))
         for item in row["mismatches"]:
             print(f"       {item['field']}  expected {item['expected']!a}, got {item['actual']!a}")
     print(f"\n{data['matched']}/{data['total']} records matched. "
           f"{data['false_approvals']} false approvals, {data['false_refusals']} false refusals.")
     if not data["baseline_passed"]:
         print("A case without any injected fault failed. Fix that one first.")
-    print("These eight cases do not prove how a scanner behaves with another tool.")
+    print("After a raised error there is no result to record. The claim must stay UNKNOWN.")
+    print("These ten cases do not prove how a scanner behaves with another tool.")

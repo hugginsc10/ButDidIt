@@ -3,6 +3,8 @@
 from io import BytesIO
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
@@ -74,6 +76,37 @@ class SourceArchive(unittest.TestCase):
             archive.writestr("butdidit-source/unexpected.md", b"")
             with self.assertRaisesRegex(ValueError, "disagree"):
                 compare_source(archive, Path(tmp).resolve(), ["README.md"])
+
+
+class ClientVersions(unittest.TestCase):
+    LINES = ("agy Tested 1.0.1. Candidate 1.0.2.", "claude Tested 2.0.1. Candidate 2.0.2 or 2.0.8.",
+             "codex Tested 3.0.1 or 3.0.2.", "olympus Tested 4.0.1.")
+
+    def test_keeps_the_first_tested_build(self):
+        self.assertEqual(build["client_versions"]("\n".join(self.LINES) + "\n"), dict(
+            agy="1.0.1", claude="2.0.1", codex="3.0.1", olympus="4.0.1"))
+
+    def test_reads_the_listing_we_ship(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            build["toolkit"](root)
+            listing = subprocess.check_output(
+                [sys.executable, "-IBS", root / "butdidit.pyz", "agent", "list"], text=True,
+                timeout=30)
+        self.assertEqual(set(build["client_versions"](listing)),
+                         {"agy", "claude", "codex", "olympus"})
+
+    def test_rejects_anything_but_exact_builds_of_the_four_clients(self):
+        *others, last = self.LINES
+        for lines in (
+            others, (*self.LINES, last), (*others, others[0]), (*others, "other Tested 4.0.1."),
+            (*others, "olympus 4.0.1"), (*others, "olympus Tested 4.0.1"), (*others, ""),
+            (*others, "olympus Tested 4.0.1-beta."), (*others, "olympus Tested 4.0."),
+            (*others, "olympus Tested >=4.0.1."), (*others, "olympus Tested 4.0.1 or later."),
+            (*others, "olympus Candidate 4.0.1."), (*others, "olympus Tested 4.0.1. Candidate 4."),
+        ):
+            with self.subTest(lines=lines), self.assertRaisesRegex(ValueError, "adapter versions"):
+                build["client_versions"]("\n".join(lines))
 
 
 class SuiteOutput(unittest.TestCase):

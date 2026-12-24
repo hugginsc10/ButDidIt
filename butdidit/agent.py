@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 import sys
 import time
 from contextlib import suppress
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from . import lab
 from .agent_host import (
-    CANDIDATES, TESTED, VERSIONS, Session, Stop, dependencies, installed, label, locate, need,
+    VERSIONS, Session, Stop, accepted, dependencies, installed, label, locate, need, standing,
 )
 from .wire import Invalid, encode
 
@@ -92,17 +93,30 @@ def versions(name, executable, runtime, out=None):
     for client, path, extra in checks:
         try:
             found, match = installed(client, path, extra)
-            status = ("unsupported" if match is None else
-                      "tested" if match in TESTED[client] else "candidate")
+            status = standing(client, match)
         except Stop as exc:
             found, match, status = "unknown", None, exc.args[0]
         good &= match is not None
-        tested = " or ".join(TESTED[client])
-        candidates = " or ".join(CANDIDATES.get(client, ()))
         part = f" {'Hermes' if client == 'olympus' else 'Codex'}" if name == "olympus" else ""
-        print(f"{name}{part} installed={found} {status}. Tested {tested}."
-              + (f" Candidate {candidates}." if candidates else ""), file=out)
+        print(f"{name}{part} installed={found} {status}. {accepted(client)}", file=out)
     return good
+
+
+def drift(name, channels):
+    """Compare versions typed by the maintainer with the accepted builds. Look nothing up."""
+    seen = {}
+    for item in channels:
+        match = re.fullmatch(r"([a-z][a-z0-9-]{0,31})=([0-9][0-9A-Za-z.+-]{0,63})", item)
+        need(match and match[1] not in seen, "use_channel=version_once")
+        seen[match[1]] = match[2]
+    found = {channel: standing(name, version) for channel, version in seen.items()}
+    for channel, status in found.items():
+        print(f"{name} {channel}={seen[channel]} {status}")
+    print(name, accepted(name))
+    if "unsupported" not in found.values():
+        return True
+    print("An unsupported build is refused until it is retested. See ADAPTERS.md.")
+    return False
 
 
 def preflight(args, options):
@@ -129,7 +143,13 @@ class Parser(argparse.ArgumentParser):
 def command(argv):
     parser = Parser(prog="butdidit agent", description="Opt-in native clients for the local lab.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list", help="show presets and versions")
+    sub.add_parser("list", help="show every tested and candidate build")
+    tags = sub.add_parser("drift", help="compare registry versions you type with accepted builds",
+                          description="Compare exact versions with the accepted builds. No network,"
+                          " client or sign-in. Exit 0 if all are listed, 1 if any is not.")
+    tags.add_argument("runner", choices=VERSIONS)
+    tags.add_argument("channels", nargs="+", metavar="CHANNEL=VERSION",
+                      help="such as stable=1.2.3, once per channel")
     doctor = sub.add_parser("doctor", help="offline path checks only, no client or login access")
     doctor.add_argument("runner", choices=VERSIONS, nargs="?")
     doctor.add_argument("--versions", action="store_true",
@@ -145,9 +165,11 @@ def command(argv):
         cmd.add_argument("--model", help="exact model ID, required for Codex and Olympus")
     args = parser.parse_args(argv)
     if args.cmd == "list":
-        for name, version in VERSIONS.items():
-            print(name, version)
+        for name in VERSIONS:
+            print(name, accepted(name))
         return 0
+    if args.cmd == "drift":
+        return 0 if drift(args.runner, args.channels) else 1
     options = dict(executable=args.executable, runtime=args.runtime, model=args.model)
     if args.cmd == "doctor":
         need(args.runner or not any(options.values()), "select_one_client_for_options")

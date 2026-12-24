@@ -661,8 +661,11 @@ class Versions(unittest.TestCase):
     def test_only_exact_builds_match(self):
         for name, good, bad in (
             ("agy", (b"1.6.2", b"1.6.3"), (b"1.6.4", b"1.6.30", b"agy 1.6.3")),
-            ("claude", (b"2.1.311 (Claude Code)", b"2.1.358 (Claude Code)"),
-             (b"2.1.358", b"2.1.312 (Claude Code)")),
+            ("claude", (b"2.1.311 (Claude Code)", b"2.1.352 (Claude Code)",
+                        b"2.1.358 (Claude Code)"),
+             (b"2.1.352", b"2.1.358", b"2.1.312 (Claude Code)", b"2.1.351 (Claude Code)",
+              b"2.1.353 (Claude Code)", b"2.1.3520 (Claude Code)", b"2.1.352-beta.1 (Claude Code)",
+              b"2.1.352 (Claude Code) extra")),
             ("codex", (b"codex-cli 0.177.4", b"codex-cli 0.180.0"),
              (b"0.180.0", b"codex-cli 0.180.0-alpha.1", b"codex-cli 0.180.1")),
             ("olympus", (b"0.16.0",), (b"0.16.1", b"")),
@@ -699,6 +702,10 @@ class Versions(unittest.TestCase):
         code, text, _ = self.doctor([b"codex-cli 0.180.0"], "codex")
         self.assertEqual(code, 0)
         self.assertIn("installed=0.180.0 candidate. Tested 0.177.4. Candidate 0.180.0.", text)
+        code, text, _ = self.doctor([b"2.1.352 (Claude Code)"], "claude")
+        self.assertEqual(code, 0)
+        self.assertIn("installed=2.1.352 candidate. Tested 2.1.311. Candidate 2.1.352 or 2.1.358.",
+                      text)
         for answer, message in ((b"1.7.0", "installed=1.7.0 unsupported"),
                                 (b"invalid private-value", "unreadable_version"),
                                 (host.Stop("native_eof"), "version_check_failed"),
@@ -709,6 +716,60 @@ class Versions(unittest.TestCase):
                 self.assertIn(message, text)
                 self.assertIn("lab demo", text)
                 self.assertNotIn("private-value", text)
+
+    def passive(self, *args):
+        """Run a command that may not start a process or look for a client."""
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(subprocess, "Popen", side_effect=AssertionError), \
+                patch.object(socket, "socket", side_effect=AssertionError), \
+                patch.object(agent, "dependencies", side_effect=AssertionError), \
+                patch.object(agent, "installed", side_effect=AssertionError), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = agent.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_list_shows_every_accepted_build(self):
+        code, text, _ = self.passive("list")
+        self.assertEqual(code, 0)
+        self.assertEqual(text.splitlines(), [
+            "agy Tested 1.6.2. Candidate 1.6.3.",
+            "claude Tested 2.1.311. Candidate 2.1.352 or 2.1.358.",
+            "codex Tested 0.177.4. Candidate 0.180.0.",
+            "olympus Tested 0.16.0.",
+        ])
+        for name in host.VERSIONS:
+            self.assertFalse(set(host.TESTED[name]) & set(host.CANDIDATES.get(name, ())))
+
+    def test_drift_compares_typed_versions_without_a_lookup(self):
+        code, text, _ = self.passive("drift", "claude", "stable=2.1.352", "latest=2.1.358",
+                                     "old=2.1.311")
+        self.assertEqual(code, 0)
+        self.assertEqual(text.splitlines(), [
+            "claude stable=2.1.352 candidate", "claude latest=2.1.358 candidate",
+            "claude old=2.1.311 tested", "claude Tested 2.1.311. Candidate 2.1.352 or 2.1.358.",
+        ])
+        code, text, _ = self.passive("drift", "codex", "latest=0.180.0")
+        self.assertEqual((code, text.splitlines()[0]), (0, "codex latest=0.180.0 candidate"))
+        # One listed channel never hides another that moved.
+        for version in ("2.1.353", "2.1.359", "2.1.352-beta.1", "2.1.352+local", "2.1", "0.180.0"):
+            with self.subTest(version=version):
+                code, text, _ = self.passive("drift", "claude", "stable=2.1.352",
+                                             "latest=" + version)
+                self.assertEqual(code, 1)
+                self.assertIn("claude stable=2.1.352 candidate\n", text)
+                self.assertIn(f"claude latest={version} unsupported\n", text)
+                self.assertIn("retested", text)
+
+    def test_drift_rejects_malformed_or_repeated_channels(self):
+        for channels in (["2.1.352"], ["stable="], ["=2.1.352"], ["stable=^2.1.352"],
+                         ["stable=2.1.352 "], ["stable=2.1.352\n"], ["stable=2.1.x || 3"],
+                         ["Stable=2.1.352"], ["stable=v2.1.352"],
+                         ["stable=\N{ARABIC-INDIC DIGIT TWO}"],
+                         ["stable=2.1.352", "stable=2.1.358"]):
+            with self.subTest(channels=channels):
+                code, out, err = self.passive("drift", "claude", *channels)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("use_channel=version_once", err)
 
     def live(self, folder, *args, answer=None):
         """Run the live command with a fake version check. Record the order of each step."""
@@ -741,10 +802,11 @@ class Versions(unittest.TestCase):
                 with self.subTest(shown=shown):
                     code, out, err, steps = self.live(folder, answer=answer)
                     self.assertEqual((code, out, steps), (2, "", ["version"]))
-                    for text in (shown, "Tested 2.1.311. Candidate 2.1.358.", "lab demo", "No task"):
+                    for text in (shown, "Tested 2.1.311. Candidate 2.1.352 or 2.1.358.", "lab demo",
+                                 "No task"):
                         self.assertIn(text, err)
                     self.assertFalse(folder.exists())
-            for build in ("2.1.311", "2.1.358"):
+            for build in ("2.1.311", "2.1.352", "2.1.358"):
                 code, out, err, steps = self.live(folder, answer=(build, build))
                 self.assertEqual((code, steps), (0, ["version", "run"]))
                 self.assertEqual(json.loads(out)["result"]["permission"], "PERMIT")

@@ -114,10 +114,12 @@ def _summary(rows):
              f" {t['executed']} executed.")
     if t["exits"]:
         calls += (f" {t['zero_exits']} of {plural(t['exits'], 'recorded client exit')} "
-                  f"{'was' if t['exits'] == 1 else 'were'} zero, with "
-                  f"{plural(t['cleanup_signals'], 'cleanup signal')}.")
+                  f"{'was' if t['exits'] == 1 else 'were'} zero.")
     else:
         calls += " No client exits were recorded."
+    # A signal can be recorded without an exit status, so it gets its own sentence.
+    calls += (f" {plural(t['cleanup_signals'], 'cleanup signal')} "
+              f"{'was' if t['cleanup_signals'] == 1 else 'were'} recorded.")
     boxes = _facts((
         ("Assigned", t["assigned"]), ("Approved, supported", t["supported_approval"]),
         ("Held, supported", t["supported_hold"]), ("Unsupported or unreadable", wrong),

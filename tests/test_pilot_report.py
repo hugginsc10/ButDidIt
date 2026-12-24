@@ -82,6 +82,38 @@ class Replays(Folder):
         self.assertIn("-9 (ended by a signal), cleanup signal sent", page)
         self.assertIn("Live, as declared", page)
 
+    def test_cleanup_signals_show_when_no_exit_was_recorded(self):
+        approve(self.packet("signal"))
+        approve(self.packet("quiet"))
+        self.plan(slot("signal", adapter=dict(submitted=True, cleanup_signal=True)),
+                  slot("quiet", trial=2, adapter=dict(submitted=True)))
+        data = report.evaluate(self.study)
+        self.assertEqual([(r["outcome"], r["process_exit"]) for r in data["rows"]],
+                         [("supported_approval", None)] * 2)
+        totals = report.totals(data["rows"])
+        self.assertEqual([totals[k] for k in ("exits", "zero_exits", "cleanup_signals")], [0, 0, 1])
+        self.assertEqual(report.exit_code(data), 0)
+        page = pilot_html.page(data)
+        self.assertIn("No client exits were recorded. 1 cleanup signal was recorded.", page)
+        self.assertIn("<td>Not recorded, cleanup signal sent</td>", page)
+        self.assertIn("<td>Not recorded</td>", page)
+        lines = []
+        report.show(data, lines.append)
+        self.assertIn("  client exits: none recorded; 1 cleanup signal", lines)
+        self.plan(slot("signal", adapter=dict(submitted=True, cleanup_signal=True)),
+                  slot("quiet", trial=2, adapter=dict(submitted=True, process_exit=1)))
+        data = report.evaluate(self.study)
+        self.assertIn("0 of 1 recorded client exit was zero. 1 cleanup signal was recorded.",
+                      pilot_html.page(data))
+        lines = []
+        report.show(data, lines.append)
+        self.assertIn("  client exits: 1 recorded, 0 with code 0; 1 cleanup signal", lines)
+        self.plan(slot("signal", adapter=dict(submitted=True, cleanup_signal=True)),
+                  slot("quiet", trial=2, adapter=dict(submitted=True, cleanup_signal=True)))
+        lines = []
+        report.show(report.evaluate(self.study), lines.append)
+        self.assertIn("  client exits: none recorded; 2 cleanup signals", lines)
+
     def test_a_supported_hold_is_not_an_unsupported_approval(self):
         lab.run("sqlite-duplicate", self.packet("hold"), script("submit inspect", "withhold", 2))
         lab.run("sqlite-duplicate", self.packet("wrong"), script("submit inspect", "approve", 1))

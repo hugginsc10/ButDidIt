@@ -42,7 +42,7 @@ export function readPage(href, selected) {
   // Navigating to a section replaces the fragment on standalone files.
   // Keep the open receipt until the reader chooses an explicit #case= link.
   if (url.protocol === "file:" && selected !== undefined &&
-      ["home", "challenge", "lab", "results", "playground", "hidden-backup", "right-count", "docs", "about"].includes(hash)) {
+      ["home", "challenge", "lab", "results", "playground", "hidden-backup", "right-count", "docs", "your-input", "about"].includes(hash)) {
     return {id: Object.hasOwn(library, selected) ? selected : null, section: hash, ...known};
   }
   const offline = hash.startsWith("case=");

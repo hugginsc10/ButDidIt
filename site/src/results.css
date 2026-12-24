@@ -56,6 +56,7 @@
 .run-filters {display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;margin:20px 0 8px}
 .run-filters>span {color:var(--muted);font:500 15px var(--mono)}
 .run-filters .text-link {margin-left:auto}
+.results .model-names {margin:0 0 14px;font-size:16px;color:var(--muted)}
 .run-matrix {width:100%;border-collapse:collapse;table-layout:fixed;text-align:left}
 .run-matrix th {font-weight:620;font-size:clamp(15px,1.25vw,18px);line-height:1.35;padding:10px 12px 10px 0}
 .run-matrix thead th {color:var(--muted);font-size:15px}

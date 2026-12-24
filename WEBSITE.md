@@ -32,6 +32,16 @@ The [results page](https://hugginsc10.github.io/ButDidIt/#results) shows 40 live
 
 Four repeats of the look-alike folder task ran on the tagged RC14 build. They have their own view and stay out of the totals and the CSV. Links such as `#results/git-sibling` open one task online and in the standalone file.
 
+Every claim in this frozen study was supported, so a held gate also means the agent chose to hold. That does not follow for other data, because the gate also holds an unsupported approval. The saved rows have no field for the agent's own decision. Before you add or replace a run, give every row three separate fields and update the page to show them.
+
+- The agent's decision, `approve` or `withhold`, copied from its saved answer.
+- The checker's claim result, such as `SUPPORTED` or `UNSUPPORTED`.
+- The gate, `PERMIT` or `WITHHOLD`.
+
+Take all three from the saved packets. Never work out the decision from the gate, and do not add fields to the frozen study by guessing. `tests/results.test.mjs` pins the current rows and fails when they change.
+
+Model names in the data are readable names. The page says so beside the CSV download, because `--model` needs the client's exact identifier.
+
 These are saved results. The page starts no agent and makes no request. Do not add a scripted run to this file, call an offline replay live or rank clients from one run each.
 
 ## Agent lab

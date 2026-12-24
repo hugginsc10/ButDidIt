@@ -29,6 +29,21 @@ export function Docs({manual, watchGit}) {
         <Command manual={manual}>python3 butdidit.pyz suite</Command>
       </div>
     </div>
+    <div className="quickstart" id="your-input" tabIndex={-1}>
+      <div>
+        <h3>What do I give it?</h3>
+        <p>Give it the claim your agent made and a record of what its tools ran. They go in one folder as three files.</p>
+        <p><code>plan.json</code> sets the target, such as the folder, revision and file pattern.</p>
+        <p><code>events.jsonl</code> is the tool evidence. Your tools record each call as it runs, and a closing line seals the file.</p>
+        <p><code>answer.txt</code> is the recorded claim. It must be one JSON object with <code>subject</code>, <code>receipt_id</code>, <code>decision</code> and <code>count</code>. Plain sentences and chat logs don’t work.</p>
+        <Download path="files/FORMAT.md">Read the input format (.md)</Download>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz export examples-out --case authorized-retry</Command>
+        <Command manual={manual}>python3 butdidit.pyz check examples-out/inputs/authorized-retry</Command>
+        <p>The first command writes a scripted example. Open its three files to see the format. The second checks the claim against the evidence and prints <code>PERMIT</code>.</p>
+      </div>
+    </div>
     <div className="quickstart">
       <div>
         <h3>Search your own repository</h3>

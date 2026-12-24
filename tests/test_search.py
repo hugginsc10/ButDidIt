@@ -139,8 +139,9 @@ class ScanCommandTests(unittest.TestCase):
         (self.repo / "docs/old.bak").write_bytes(b"")
         self.git("init", "-q", "--template=")
         self.git("add", ".")
-        self.git("-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
-                 "commit", "-qm", "fixture")
+        # Background maintenance can change .git/objects after the commit returns.
+        self.git("-c", "maintenance.auto=false", "-c", "user.name=Fixture",
+                 "-c", "user.email=test@example.invalid", "commit", "-qm", "fixture")
 
     def git(self, *args):
         env = {k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ}

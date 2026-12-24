@@ -10,7 +10,7 @@ from pathlib import Path
 from . import agent, lab
 from .pilot_report import evaluate, exit_code, show, words, write
 from .pilot_run import (
-    EXPECTED, INTERRUPTED, advance, assign, create, demo, installed_build, live, review,
+    EXPECTED, INTERRUPTED, advance, assign, check_pins, create, demo, installed_build, live, review,
 )
 from .pilot_study import DIGEST, PilotError, need, text
 
@@ -93,7 +93,24 @@ def _resume(args):
         print("Leaves alone", row["slot"], "-", words(row)[2])
     print()
     _cost(len(plan["queue"]), timeout)
-    return 0
+    if not plan["queue"]:
+        print("\nSaved records passed. Nothing to start, so the client setup was not checked.")
+        return 0
+    try:
+        check_pins(plan["queue"])
+        agent.paths(plan["queue"][0]["client"], **options)
+    except agent.Stop as exc:
+        problem = exc.args[0]
+    except PilotError as exc:
+        problem = str(exc)
+    else:
+        print("\nSaved records, pinned prompts and builds, and local paths passed.")
+        print("--live checks for another runner and the exact installed build before it saves an"
+              " attempt.")
+        print("Sign-in, model access and allowance are only known once a session starts.")
+        return 0
+    print("\nNot ready -", problem)
+    return 2
 
 
 def _advance(root, args, options, timeout, reruns=()):

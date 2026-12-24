@@ -23,8 +23,8 @@ The host that writes the plan, the collector that records events, Python, Git, S
 
 - **Receipts are not signed.** The digest catches accidental edits. Someone who can replace a packet can write a new one.
 - **The checker reads only what it is given.** It cannot notice an operation nobody recorded or a write that commits later.
-- **Never copy the plan into a receipt.** Record the folder, revision and pattern that ran. [Audit your recorder](SCANNER.md#audit-your-recorder) on the eight fixed cases, then test your real tool.
-- **`scan` expects a repository you trust.** It ignores your Git settings and never checks out files, but it still runs your installed Git on that repository's data.
+- **Never copy the plan into a receipt.** Record the folder, revision and pattern that ran. [Audit your recorder](SCANNER.md#audit-your-recorder) on the ten fixed cases, then test your real tool.
+- **`scan` expects a repository you trust.** It ignores your Git settings and never checks out files, but it still runs your installed Git on that repository's data. Symlinks and submodules are never followed or fetched. Skipping one never leads to a `PERMIT`.
 - **`audit_scanner` runs your function in the same process.** Do not pass it code you would not run yourself.
 - **The release gate covers one local SQLite database.** It cannot make another service act once. See [its limits](GATE.md).
 - **Live adapters are macOS-only and opt in.** They use your installed client and its sign-in. Read [their trust limits](ADAPTERS.md#trust-and-limits) first.

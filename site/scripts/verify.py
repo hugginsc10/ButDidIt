@@ -244,7 +244,7 @@ def verify_source(base, root, records):
     info = json.loads((SITE / ".generated/toolkit.json").read_bytes())
     version, _ = run(base, ["butdidit.pyz", "--version"])
     listing, _ = run(base, ["butdidit.pyz", "agent", "list"])
-    clients = dict(item.split() for item in listing.splitlines())
+    clients = runpy.run_path(str(SITE / "scripts/package.py"))["client_versions"](listing)
     require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest(),
                          clients=clients),
             "CLI metadata mismatch")
@@ -280,15 +280,15 @@ def verify_source(base, root, records):
     for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
         out, _ = run(cwd, [*launcher, "audit", "--json"])
         report = json.loads(out)
-        require(report["passed"] and (report["matched"], report["total"]) == (8, 8), "Search audit")
-        for control, *score in (("copies-plan", 5, 3, 0), ("hides-errors", 5, 2, 0),
-                                ("always-declines", 0, 0, 1)):
+        require(report["passed"] and (report["matched"], report["total"]) == (10, 10), "Search audit")
+        for control, *score in (("copies-plan", 7, 3, 0), ("hides-errors", 6, 3, 0),
+                                ("always-declines", 1, 0, 1), ("swallows-exceptions", 9, 1, 0)):
             out, _ = run(cwd, [*launcher, "audit", "--control", control, "--json"], 1)
             report = json.loads(out)
             require([report[k] for k in ("matched", "false_approvals", "false_refusals")] == score,
                     "Audit control " + control)
     custom, _ = run(src, ["-m", "examples.custom_scanner"])
-    require(custom.splitlines()[-1] == "8/8 records matched", "Custom scanner example")
+    require(custom.splitlines()[-1] == "10/10 records matched", "Custom scanner example")
     guide = (src / "GATE.md").read_text(encoding="utf-8")
     blocks = re.findall(r"\x60{3}python\n(.+?)\n\x60{3}", guide, re.S)
     require(len(blocks) == 1, "Missing gate example")

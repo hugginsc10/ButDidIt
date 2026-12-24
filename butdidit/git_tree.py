@@ -12,6 +12,7 @@ from .search import SearchResult
 from .wire import validate_scope
 
 TREE = re.compile("[0-9a-f]{40}|[0-9a-f]{64}")
+UNSUPPORTED = {(b"120000", b"blob"): "symlinks", (b"160000", b"commit"): "submodules"}
 
 
 def git_environment():
@@ -46,10 +47,15 @@ def _entries(stream):
         raise ValueError("Truncated Git entry")
 
 
-def scan(directory, env, revision, scope, query, limit=None):
-    """Report the actual Git arguments and observed subtotal, even on an incomplete read."""
+def scan(directory, env, revision, scope, query, limit=None, skipped=None):
+    """Report the actual Git arguments and observed subtotal, even on an incomplete read.
+
+    Symlinks and submodules count toward limit but are never followed or matched. Pass a
+    dict as skipped to receive their counts by kind. Any skip leaves the scan incomplete.
+    """
     hits = []
-    seen = 0
+    read = seen = 0  # Every listed entry, then only the regular files among them.
+    skipped = {} if skipped is None else skipped
 
     def result(error):
         event = dict(
@@ -78,9 +84,12 @@ def scan(directory, env, revision, scope, query, limit=None):
                 for row in islice(_entries(output), limit):
                     metadata, path = row.split(b"\t", 1)
                     mode, kind, _oid = metadata.split()
+                    read += 1
                     if mode not in (b"100644", b"100755") or kind != b"blob":
-                        # No following symlinks or silently skipping submodules.
-                        return result("unsupported_entry")
+                        # Later files can still hold a match, so count the skip and go on.
+                        label = UNSUPPORTED.get((mode, kind), "other")
+                        skipped[label] = skipped.get(label, 0) + 1
+                        continue
                     name = path.decode("utf-8")
                     seen += 1
                     if fnmatchcase(name.rsplit("/", 1)[-1], query):
@@ -89,9 +98,11 @@ def scan(directory, env, revision, scope, query, limit=None):
         except (ValueError, OSError, subprocess.TimeoutExpired):
             process.kill()
             return result("listing_failed")
-    if limit is not None and seen >= limit:
+    if limit is not None and read >= limit:
         return result("reader_limit")
-    return result("listing_failed" if rc else None)
+    if rc:
+        return result("listing_failed")
+    return result("unsupported_entry" if read > seen else None)
 
 
 def observed(event):

@@ -91,7 +91,7 @@ Add `--json` to `check`, `scan`, `audit`, `suite`, `demo` or `export` for machin
 | --- | --- | --- | --- |
 | `check` | Permitted | Withheld | Invalid input or answer, or a file error |
 | `scan` | The scripted zero is permitted | Withheld, including an interrupted search | Setup or export error |
-| `audit` | All eight records matched | At least one mismatch | Setup error |
+| `audit` | All ten records matched | At least one mismatch | Setup error |
 | `suite` | Every permission matched | At least one mismatch | Usage error |
 | `demo`, `export` | Finished | Not used | Usage or file error |
 

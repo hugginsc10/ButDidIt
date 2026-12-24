@@ -38,19 +38,19 @@ export function Docs({manual, watchGit}) {
       <div className="commands">
         <Command manual={manual}>python3 butdidit.pyz scan ../my-app src --export my-receipt</Command>
         <Command manual={manual}>python3 butdidit.pyz check my-receipt --json</Command>
-        <p>The search is real. The claim of zero matches is scripted by the command, with no agent involved. A match, a missing folder or an interrupted search exits 1.</p>
+        <p>The search is real. The claim of zero matches is scripted by the command, with no agent involved. A match, a missing folder or an interrupted search exits 1. So does a search that skipped a symlink or submodule.</p>
       </div>
     </div>
     <div className="quickstart">
       <div>
         <h3>Test your search recorder</h3>
-        <p>A recorder that copies the plan can turn a search of the wrong folder into an approval. The audit runs eight real Git searches, five with an injected fault, then compares each saved record with what ran.</p>
+        <p>A recorder that copies the plan can turn a search of the wrong folder into an approval. The audit runs nine real Git searches, six with an injected fault, and raises one permission error. Then it compares each saved record with what ran.</p>
         <a className="inline-link" href={repository + "/blob/main/SCANNER.md"}>Connect your own tool in Python</a>
       </div>
       <div className="commands">
         <Command manual={manual}>python3 butdidit.pyz audit</Command>
         <Command manual={manual}>python3 butdidit.pyz audit --control copies-plan</Command>
-        <p>The first command tests the included collector and exits 0. The second is broken on purpose. It lets three false approvals through and exits 1. A pass covers these eight cases only.</p>
+        <p>The first command tests the included collector and exits 0. The second is broken on purpose. It lets three false approvals through and exits 1. A pass covers these ten cases only.</p>
       </div>
     </div>
     <div className="quickstart">
@@ -134,7 +134,7 @@ export function Docs({manual, watchGit}) {
       </More>
       <More title="What do the exit codes mean?">
         <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
-        <p>For <code>scan</code>, 0 means the receipt supports the scripted zero, 1 means it was withheld and 2 means a setup error. An <code>audit</code> returns 0 when all eight records match and 1 on a mismatch.</p>
+        <p>For <code>scan</code>, 0 means the receipt supports the scripted zero, 1 means it was withheld and 2 means a setup error. An <code>audit</code> returns 0 when all ten records match and 1 on a mismatch.</p>
         <p>For <code>lab run</code> and <code>lab verify</code>, 0 means permitted and 1 means withheld. An intact run with a malformed answer exits 1. A damaged packet, usage error or environment failure exits 2.</p>
         <p>For <code>lab compare</code>, 0 means all runs permit, 1 means at least one withheld and 2 means the comparison failed. Choose distinct runs of the same task. Add <code>--case CASE</code> to verification and comparison commands to check your original assignment. A mismatch exits 2.</p>
         <p>For <code>agent run</code>, 0 means permitted, 1 means an answer was withheld and 2 means a command, local setup or file error. Exit 3 means the session stopped, no final answer arrived or evidence is missing. Check <code>adapter.problem</code> and <code>result.stop</code> before interpreting the result. If the offline check rejects the client version, it exits 2 before creating the folder, so you can reuse the name. A version or sign-in problem found during a live session can exit 3 and leave a packet with zero calls. Use a new folder after that.</p>

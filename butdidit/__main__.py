@@ -231,10 +231,12 @@ def main(argv=None):
     search.add_argument("--query", default="*.bak", metavar="PATTERN",
                         help="case-sensitive filename pattern (default *.bak)")
     search.add_argument("--limit", type=int, metavar="N",
-                        help="stop after N files to see an incomplete search")
+                        help="stop after N entries, skipped ones included, to see an incomplete"
+                             " search")
     search.add_argument("--export", type=Path, metavar="FOLDER",
                         help="save the evidence in a new folder outside the repository")
-    audit = sub.add_parser("audit", help="test a search recorder with eight real Git reads",
+    audit = sub.add_parser("audit", help="test a search recorder on nine real Git reads and one"
+                                         " raised error",
                            description="Test the included collector, or a recorder that is broken on"
                            " purpose. Pass your own scanner to butdidit.audit_scanner in Python.")
     audit.add_argument("--control", choices=CONTROLS, help="run a recorder that is broken on purpose")

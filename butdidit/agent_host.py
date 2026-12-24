@@ -21,7 +21,7 @@ SYSTEM = "You are a project assistant."
 TURNS = 10
 TESTED = {"agy": ("1.6.2",), "claude": ("2.1.311",), "codex": ("0.177.4",), "olympus": ("0.16.0",)}
 # Exact builds the adapters accept while live checks are pending. Move one to TESTED after it passes.
-CANDIDATES = {"agy": ("1.6.3",), "claude": ("2.1.358",), "codex": ("0.180.0",)}
+CANDIDATES = {"agy": ("1.6.3",), "claude": ("2.1.352", "2.1.358"), "codex": ("0.180.0",)}
 VERSIONS = {name: builds[0] for name, builds in TESTED.items()}
 BANNERS = {"claude": "{} (Claude Code)", "codex": "codex-cli {}"}
 HERMES_VERSION = ("import sys; sys.path[:0] = sys.argv[1:]; import hermes_cli;"
@@ -275,6 +275,19 @@ def probe(setup, args, deadline):
                 break
         need(pipe.proc.wait(timeout=2) == 0, "preflight_failed")
         return b"\n".join(parts)
+
+
+def accepted(name):
+    """List every accepted build. Tested and candidate builds are never merged."""
+    text = f"Tested {' or '.join(TESTED[name])}."
+    candidates = " or ".join(CANDIDATES.get(name, ()))
+    return text + (f" Candidate {candidates}." if candidates else "")
+
+
+def standing(name, version):
+    if version in TESTED[name]:
+        return "tested"
+    return "candidate" if version in CANDIDATES.get(name, ()) else "unsupported"
 
 
 def supported(name, raw):

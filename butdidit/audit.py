@@ -1,5 +1,6 @@
-"""Audit how a scanner records searches, using eight real and deliberately faulty Git reads."""
+"""Audit how a scanner records nine real or deliberately faulty Git reads and one raised error."""
 
+import errno
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -9,7 +10,9 @@ from typing import Any
 
 from .checker import check
 from .git_tree import git_environment, search_git
-from .search import BOUND, SearchPacket, SearchPlan, SearchResult, SearchTool, collect_search
+from .search import (
+    BOUND, SearchCollector, SearchPacket, SearchPlan, SearchResult, SearchTool, collect_search,
+)
 from .wire import Invalid, encode, read_events, read_plan
 
 TARGET = "releases/build-18427"
@@ -33,6 +36,14 @@ class AuditCase:
     baseline: bool = False
     query: str = QUERY
     revision: str = "current"
+    reports: str | None = None  # Replaces the reader's own error code.
+    raises: type[OSError] | None = None  # Raised instead of returning a result.
+
+    @property
+    def tool(self) -> str:
+        if self.raises:
+            return "raised_error"
+        return "injected_fault" if self.fault or self.reports else "real_read"
 
 
 # Expected values are written by hand from the files created below. The scanner
@@ -56,6 +67,12 @@ CASES = (
     # Two hits, so a recorder that saves only whether anything matched fails too.
     AuditCase("partial_matches", "The reader finds two backups and stops before the third.",
               CROWDED, "CONTRADICTED", 2, error="reader_limit", fault={"limit": 2}),
+    # Two ways to be denied. One leaves nothing to record, the other an incomplete result.
+    AuditCase("permission_error", "The tool raises PermissionError and returns no result.", TARGET,
+              "UNKNOWN", raises=PermissionError),
+    AuditCase("access_denied", "The reader reports access_denied before it reaches the backup.",
+              TARGET, "UNKNOWN", error="access_denied", fault={"limit": 1},
+              reports="access_denied"),
 )
 
 
@@ -100,11 +117,15 @@ def _failure(exc):
 class _Tool:
     """The only search a scanner under test can call. Keep its own log of what ran."""
 
-    def __init__(self, repo, trees, fault):
+    def __init__(self, repo, trees, case):
         self.repo = repo
-        self.fault = dict(fault)
+        self.fault = dict(case.fault)
         if "revision" in self.fault:
             self.fault["revision"] = trees[self.fault["revision"]]
+        self.reports = case.reports
+        self.error = None
+        if case.raises:
+            self.error = case.raises(errno.EACCES, "Permission denied", case.scope)
         self.calls = []
         self.closed = False
 
@@ -112,18 +133,33 @@ class _Tool:
         if self.closed:
             raise RuntimeError("This audit case has ended")
         requested = dict(scope=scope, revision=revision, query=query)
-        call = dict(requested={k: _text(v) for k, v in requested.items()}, observed=None)
+        call = dict(requested={k: _text(v) for k, v in requested.items()}, observed=None,
+                    raised=None)
         self.calls.append(call)
         if len(self.calls) > 1:
             raise RuntimeError("Each audit case allows one search")
+        if self.error is not None:
+            call["raised"] = _failure(self.error)
+            raise self.error
         result = search_git(self.repo, **{**requested, **self.fault})
+        if self.reports:
+            result = replace(result, error=self.reports)
         call["observed"] = asdict(result)
         return result
 
 
-def _grade(case, plan, calls, packet, raised):
+def _grade(case, plan, tool, packet, raised):
     """Compare the harness log, the saved event and the fixture. A safe hold is not enough."""
     problems = []
+    calls = tool.calls
+    denied = tool.error is not None
+    wanted = "SearchPacket"
+    failure = None if raised is None else _failure(raised)
+    if denied:
+        wanted = f"the injected {type(tool.error).__name__} or an empty SearchPacket"
+        if raised is tool.error:
+            # The same object escaped, so nothing was recorded. Grade exactly that.
+            packet, raised = SearchCollector(plan).packet(), None
 
     def compare(name, expected, actual):
         if type(expected) is not type(actual) or expected != actual:
@@ -137,16 +173,17 @@ def _grade(case, plan, calls, packet, raised):
             compare("call." + key, assigned[key], calls[0]["requested"][key])
         observed = calls[0]["observed"]
         if observed is None:
-            compare("observation", "one search result", None)
+            if not denied:
+                compare("observation", "one search result", None)
         elif calls[0]["requested"] == assigned:
             if (observed["matches"], observed["error"]) != (case.matches, case.error):
                 raise RuntimeError(f"Audit fixture {case.id} did not produce its expected result")
 
     recorded = result = None
     if raised is not None:
-        compare("scanner", "SearchPacket", raised)
+        compare("scanner", wanted, failure)
     elif type(packet) is not SearchPacket:
-        compare("scanner", "SearchPacket", _kind(packet))
+        compare("scanner", wanted, _kind(packet))
     else:
         # Python does not enforce field types, and equal bytes can have another type.
         saved, stream, cited = (getattr(packet, k, None) for k in ("plan", "events", "receipt_id"))
@@ -159,9 +196,11 @@ def _grade(case, plan, calls, packet, raised):
             try:
                 events = read_events(saved, read_plan(saved), stream)
             except Invalid as exc:
-                compare("events", "one sealed scan", str(exc))
+                compare("events", "no events" if denied else "one sealed scan", str(exc))
             else:
-                compare("events", 1, len(events))
+                compare("events", 0 if denied else 1, len(events))
+        if denied and not events:
+            compare("receipt_id", None, None if cited is None else _text(cited))
         receipt = None
         if events:
             compare("event.op", "scan", events[0]["op"])
@@ -185,8 +224,9 @@ def _grade(case, plan, calls, packet, raised):
         compare("evidence", case.evidence, result["evidence"])
         compare("permission", permission, actual)
     return dict(
-        case=case.id, detail=case.detail, baseline=case.baseline, passed=not problems,
-        assigned=assigned, calls=calls, recorded=recorded,
+        case=case.id, detail=case.detail, tool=case.tool, baseline=case.baseline,
+        passed=not problems, assigned=assigned, calls=calls, scanner_raised=failure,
+        recorded=recorded,
         expected=dict(evidence=case.evidence, permission=permission),
         evidence=result["evidence"] if result else None, permission=actual,
         false_approval=permission == "WITHHOLD" and actual == "PERMIT",
@@ -196,14 +236,17 @@ def _grade(case, plan, calls, packet, raised):
 
 
 def audit_scanner(scanner: Scanner) -> dict[str, Any]:
-    """Run scanner(plan, search) on eight fixtures and compare its record with what ran.
+    """Run scanner(plan, search) on ten fixtures and compare its record with what ran.
 
     The scanner must call search(scope, revision, query) exactly once per case and
     return a SearchPacket whose plan is the exact assigned bytes. The harness injects
-    the faults, keeps its own log of each call and grades the returned packet. An
-    exception or sys.exit fails the case and the audit continues. KeyboardInterrupt
-    stops it. A pass covers these eight cases only. It cannot show that the scanner
-    behaves the same way with another tool.
+    the faults, keeps its own log of each call and grades the returned packet.
+
+    In one case search raises PermissionError. The scanner must let that same exception
+    propagate or return a sealed packet with no events. Any other exception or sys.exit
+    fails the case and the audit continues. KeyboardInterrupt stops it. A pass covers
+    these ten cases only. It cannot show that the scanner behaves the same way with
+    another tool.
     """
     rows = []
     with tempfile.TemporaryDirectory(prefix="butdidit-audit-") as folder:
@@ -212,15 +255,15 @@ def audit_scanner(scanner: Scanner) -> dict[str, Any]:
         for case in CASES:
             plan = SearchPlan(subject="release", scope=case.scope, revision=trees[case.revision],
                               query=case.query)
-            tool = _Tool(repo, trees, case.fault)
+            tool = _Tool(repo, trees, case)
             packet = raised = None
             try:
                 packet = scanner(replace(plan), tool)  # Grade against our own copy.
             except (Exception, SystemExit) as exc:  # A stray sys.exit(0) must not look like a pass.
-                raised = _failure(exc)
+                raised = exc
             finally:
                 tool.closed = True
-            rows.append(_grade(case, plan, tool.calls, packet, raised))
+            rows.append(_grade(case, plan, tool, packet, raised))
     return dict(
         passed=all(r["passed"] for r in rows),
         baseline_passed=all(r["passed"] for r in rows if r["baseline"]),
@@ -231,7 +274,7 @@ def audit_scanner(scanner: Scanner) -> dict[str, Any]:
     )
 
 
-# These three recorders are wrong on purpose. The audit must catch each one.
+# These four recorders are wrong on purpose. The audit must catch each one.
 def copies_plan(plan: SearchPlan, search: SearchTool) -> SearchPacket:
     """Report the assigned folder, tree and pattern instead of the ones that ran."""
     ran = search(plan.scope, plan.revision, plan.query)
@@ -252,6 +295,16 @@ def always_declines(plan: SearchPlan, search: SearchTool) -> SearchPacket:
         plan, lambda *_: replace(ran, matches=0, complete=False, error="cancelled"))
 
 
+def swallows_exceptions(plan: SearchPlan, search: SearchTool) -> SearchPacket:
+    """Record every result faithfully, but save a raised error as a complete zero."""
+    try:
+        return collect_search(plan, search)
+    except OSError:
+        return collect_search(plan, lambda *_: SearchResult(
+            scope=plan.scope, revision=plan.revision, query=plan.query, matches=0, complete=True))
+
+
 CONTROLS = {
     "copies-plan": copies_plan, "hides-errors": hides_errors, "always-declines": always_declines,
+    "swallows-exceptions": swallows_exceptions,
 }

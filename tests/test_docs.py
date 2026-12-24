@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 
 from butdidit import CASE_IDS, __version__
 from butdidit.agent_host import CANDIDATES, TESTED
+from butdidit.audit import CASES, CONTROLS
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ("README", "SCANNER", "EXAMPLES", "CASES", "SECURITY", "LAB", "ADAPTERS", "GATE", "FORMAT",
@@ -54,6 +55,19 @@ class GuideTests(unittest.TestCase):
             candidate = " or ".join(CANDIDATES.get(client, ())) or "None"
             self.assertIn(f"| {label} | {tested} | {candidate} |", rows)
 
+    def test_audit_tables_match_the_code(self):
+        self.assertEqual(len(CASES), 10)
+        rows = [[cell.strip() for cell in line.strip("|").split("|")]
+                for line in text(ROOT / "SCANNER.md").splitlines() if line.startswith("| `")]
+        listed = {row[0].strip("`"): row[1:] for row in rows}
+        for item in CASES:
+            with self.subTest(case=item.id):
+                self.assertEqual(listed[item.id][0], item.tool.replace("_", " ").capitalize())
+                self.assertEqual(listed[item.id][-1], item.evidence)
+        for control in CONTROLS:
+            with self.subTest(control=control):
+                self.assertRegex(listed[control][1], f"^[0-9]+/{len(CASES)}$")
+
     @unittest.skipUnless(shutil.which("git"), "Git required")
     def test_python_blocks_run_in_a_repository(self):
         env = {k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ}
@@ -79,7 +93,7 @@ class GuideTests(unittest.TestCase):
                 self.assertEqual(len(blocks), count, name)
                 output[name] = [run(sys.executable, "-c", block) for block in blocks]
             self.assertEqual(output["SCANNER"][0].split(), ["VERIFIED", "PERMIT"])
-            self.assertEqual(output["SCANNER"][1].count("True []"), 8)
+            self.assertEqual(output["SCANNER"][1].count("True []"), len(CASES))
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ def main():
     parser.add_argument("repo", type=Path, help="root of a trusted local Git repository")
     parser.add_argument("scope", help="required directory under HEAD, or . for the whole tree")
     parser.add_argument("--query", default="*.bak", help="case-sensitive basename glob")
-    parser.add_argument("--limit", type=int, help="stop after this many filenames")
+    parser.add_argument("--limit", type=int, help="stop after this many entries")
     parser.add_argument("--export", type=Path, help="save the three inputs in a new directory")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:

@@ -267,6 +267,7 @@ class ScanCommandTests(unittest.TestCase):
                 self.assertEqual(code, 1)
                 self.assertTrue(data["interrupted"])
                 self.assertIsNone(data["observed"])
+                self.assertIsNone(data["skipped"])
                 self.assertIsNone(data["claim"]["receipt_id"])
                 self.assertEqual(data["result"]["evidence"], "UNKNOWN")
                 self.assertIn("interrupted", self.scan("src")[1])
@@ -330,7 +331,7 @@ class ScanCommandTests(unittest.TestCase):
                 "__main__.py", "from butdidit.__main__ import main\nraise SystemExit(main())\n")
         for args, code, text in (
             (("scan", str(self.repo), "docs"), 1, "CONTRADICTED WITHHOLD"),
-            (("audit",), 0, "8/8 records matched"),
+            (("audit",), 0, "10/10 records matched"),
         ):
             run = subprocess.run([sys.executable, "-IBS", str(app), *args], cwd=self.root,
                                  capture_output=True, text=True, timeout=60)

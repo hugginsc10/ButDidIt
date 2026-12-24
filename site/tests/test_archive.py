@@ -74,3 +74,111 @@ class SourceArchive(unittest.TestCase):
             archive.writestr("butdidit-source/unexpected.md", b"")
             with self.assertRaisesRegex(ValueError, "disagree"):
                 compare_source(archive, Path(tmp).resolve(), ["README.md"])
+
+
+class SuiteOutput(unittest.TestCase):
+    SANDBOX = ("test_real_sandbox_runs_the_version_command "
+               "(test_agent.Versions.test_real_sandbox_runs_the_version_command) "
+               "... skipped 'macOS sandbox required'")
+    UNSUPPORTED = ("test_real_unsupported_executable_leaves_no_folder "
+                   "(test_agent.Versions.test_real_unsupported_executable_leaves_no_folder) "
+                   "... skipped 'macOS sandbox required'")
+    # Python 3.10 output, spelled out so every version tests both formats.
+    SANDBOX_310 = ("test_real_sandbox_runs_the_version_command (test_agent.Versions) "
+                   "... skipped 'macOS sandbox required'")
+    UNSUPPORTED_310 = ("test_real_unsupported_executable_leaves_no_folder (test_agent.Versions) "
+                       "... skipped 'macOS sandbox required'")
+
+    def count(self, *skips, name="tests", platform="linux", ran="248 tests", result="OK"):
+        lines = ["test_plain (test_agent.Versions.test_plain) ... ok", *skips, "", "-" * 70,
+                 f"Ran {ran} in 9.864s", "", result, ""]
+        return verify["count_tests"](name, "\n".join(lines), platform)
+
+    def test_accepts_clean_suites_everywhere(self):
+        for name in ("tests", "examples"):
+            for platform in ("darwin", "linux", "win32"):
+                with self.subTest(name=name, platform=platform):
+                    self.assertEqual(self.count(name=name, platform=platform), 248)
+                    self.assertEqual(self.count(name=name, platform=platform, ran="1 test"), 1)
+
+    def test_accepts_both_macos_skips_on_other_hosts(self):
+        for platform in ("linux", "win32"):
+            with self.subTest(platform=platform):
+                self.assertEqual(self.count(self.SANDBOX, self.UNSUPPORTED, platform=platform,
+                                            result="OK (skipped=2)"), 248)
+
+    def test_macos_and_examples_allow_no_skips(self):
+        for options in (dict(platform="darwin"), dict(name="examples")):
+            with self.subTest(**options), self.assertRaisesRegex(ValueError, "Unexpected skips"):
+                self.count(self.SANDBOX, self.UNSUPPORTED, result="OK (skipped=2)", **options)
+
+    def test_rejects_any_other_set_of_skips(self):
+        both = (self.SANDBOX, self.UNSUPPORTED)
+        unknown = "test_other (test_agent.Versions.test_other) ... skipped 'macOS sandbox required'"
+        for skips in (both[:1], both[1:], (self.SANDBOX, self.SANDBOX), (*both, self.SANDBOX),
+                      (self.SANDBOX, unknown), (*both, unknown),
+                      (self.SANDBOX, self.UNSUPPORTED.replace("macOS sandbox required", "flaky")),
+                      (self.SANDBOX, self.UNSUPPORTED.replace("test_agent.", "test_other."))):
+            with self.subTest(skips=skips), self.assertRaisesRegex(ValueError, "Unexpected skips"):
+                self.count(*skips, result=f"OK (skipped={len(skips)})")
+
+    def test_rejects_skips_that_disagree_with_the_footer(self):
+        both = (self.SANDBOX, self.UNSUPPORTED)
+        for skips, result in ((both, "OK"), (both, "OK (skipped=1)"), (both, "OK (skipped=3)"),
+                              ((), "OK (skipped=2)"), (both[:1], "OK (skipped=2)")):
+            with self.subTest(skips=skips, result=result), \
+                    self.assertRaisesRegex(ValueError, "skips reported"):
+                self.count(*skips, result=result)
+
+    def test_rejects_empty_suites(self):
+        with self.assertRaisesRegex(ValueError, "No tests ran"):
+            self.count(ran="0 tests")
+        with self.assertRaisesRegex(ValueError, "No tests ran"):
+            self.count(self.SANDBOX, self.UNSUPPORTED, ran="2 tests", result="OK (skipped=2)")
+        with self.assertRaises(ValueError):
+            self.count(ran="0 tests", result="NO TESTS RAN")
+
+    def test_rejects_any_other_result(self):
+        both = (self.SANDBOX, self.UNSUPPORTED)
+        for result in ("OK (expected failures=1)", "OK (skipped=2, expected failures=1)",
+                       "FAILED (errors=1)", "FAILED (failures=1, skipped=2)",
+                       "FAILED (unexpected successes=1)", "OK (skipped=2)\nTraceback", ""):
+            with self.subTest(result=result), self.assertRaises(ValueError):
+                self.count(*both, result=result)
+        with self.assertRaises(ValueError):
+            verify["count_tests"]("tests", "OK\n", "linux")
+
+    def test_accepts_the_python_310_pair_only_on_other_hosts(self):
+        both = (self.SANDBOX_310, self.UNSUPPORTED_310)
+        for platform in ("linux", "win32"):
+            with self.subTest(platform=platform):
+                self.assertEqual(self.count(*both, platform=platform, result="OK (skipped=2)"), 248)
+        for options in (dict(platform="darwin"), dict(name="examples")):
+            with self.subTest(**options), self.assertRaisesRegex(ValueError, "Unexpected skips"):
+                self.count(*both, result="OK (skipped=2)", **options)
+
+    def test_rejects_mixed_or_malformed_python_310_skips(self):
+        first, second = both = (self.SANDBOX_310, self.UNSUPPORTED_310)
+        for skips in ((first, self.UNSUPPORTED), (self.SANDBOX, second), (first, self.SANDBOX),
+                      (*both, self.SANDBOX, self.UNSUPPORTED),
+                      both[:1], both[1:], (first, first), (*both, first),
+                      (first, second.replace("macOS sandbox required", "flaky")),
+                      (first, second.replace("test_agent.", "test_other.")),
+                      (first, second.replace("Versions", "Other")),
+                      (first, second.replace("(test_agent.Versions)", "(test_agent)")),
+                      (first, second.replace("Versions)", "Versions.test_other)")),
+                      (first, second.replace("leaves_no_folder", "other"))):
+            with self.subTest(skips=skips), self.assertRaisesRegex(ValueError, "Unexpected skips"):
+                self.count(*skips, result=f"OK (skipped={len(skips)})")
+
+    def test_python_310_pair_still_needs_a_matching_successful_footer(self):
+        both = (self.SANDBOX_310, self.UNSUPPORTED_310)
+        for result in ("OK", "OK (skipped=1)", "OK (skipped=3)"):
+            with self.subTest(result=result), self.assertRaisesRegex(ValueError, "skips reported"):
+                self.count(*both, result=result)
+        for result in ("OK (skipped=2, expected failures=1)", "FAILED (failures=1, skipped=2)",
+                       "OK (skipped=2)\nTraceback", ""):
+            with self.subTest(result=result), self.assertRaises(ValueError):
+                self.count(*both, result=result)
+        with self.assertRaisesRegex(ValueError, "No tests ran"):
+            self.count(*both, ran="2 tests", result="OK (skipped=2)")

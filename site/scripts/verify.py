@@ -17,6 +17,12 @@ SOURCES = Path(__file__).with_name("source-files.txt").read_text(encoding="utf-8
 WORKFLOW = "https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml"
 SITE_URL = "https://hugginsc10.github.io/ButDidIt/"
 FILES = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
+# The only toolkit tests that may skip, and only together on hosts other than macOS.
+# Python 3.10 names only the class in parentheses. Later versions add the method.
+MACOS_ONLY = [[f"{test} ({owner.format(test)}) ... skipped 'macOS sandbox required'"
+               for test in ("test_real_sandbox_runs_the_version_command",
+                            "test_real_unsupported_executable_leaves_no_folder")]
+              for owner in ("test_agent.Versions", "test_agent.Versions.{}")]
 
 
 def require(condition, label):
@@ -69,6 +75,19 @@ def run(base, args, code=0):
                           capture_output=True, timeout=90)
     require(proc.returncode == code, f"Exit {proc.returncode} for {args}, {proc.stderr[:450]!r}")
     return proc.stdout.decode(), proc.stderr.decode()
+
+
+def count_tests(name, err, platform):
+    # run() never passes on FORCE_COLOR and stderr is a pipe, so this text is plain.
+    footer = re.search(r"^Ran (\d+) tests? in \d+\.\d+s\s+OK(?: \(skipped=(\d+)\))?\s*\Z", err, re.M)
+    require(footer, err[-250:])
+    total, skipped = int(footer[1]), int(footer[2] or 0)
+    skips = sorted(line for line in err.splitlines() if "... skipped" in line)
+    require(len(skips) == skipped, f"{skipped} skips reported, {len(skips)} listed")
+    allowed = MACOS_ONLY if name == "tests" and platform != "darwin" else []
+    require(not skips or skips in allowed, f"Unexpected skips in {name}: {skips}")
+    require(total > skipped, "No tests ran in " + name)
+    return total
 
 
 def packets(base, root, records):
@@ -361,8 +380,7 @@ def verify_source(base, root, records):
     tests = {}
     for name in ("tests", "examples"):
         _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"])
-        require(err.rstrip().endswith("OK"), err[-250:])
-        tests[name] = int(re.search(r"Ran (\d+) test",err)[1])
+        tests[name] = count_tests(name, err, sys.platform)
     return tests
 
 

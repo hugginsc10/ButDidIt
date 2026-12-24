@@ -269,6 +269,115 @@ class Runner(unittest.TestCase):
         self.assertIn("may cost money", text)
         self.assertIn("No client starts", text)
 
+    def files(self):
+        """Every saved byte. A live run always opens the lock, so leave that out."""
+        return {str(p.relative_to(self.study)): p.read_bytes() if p.is_file() else None
+                for p in self.study.rglob("*") if p.name != "runner.lock"}
+
+    @contextlib.contextmanager
+    def client(self, *found, paths=None):
+        """Script the version checks. Starting a session is always an error here."""
+        with patch.object(agent, "paths", side_effect=paths, return_value=(None, ())), \
+                patch.object(agent, "run", side_effect=AssertionError("started")), \
+                patch.object(agent, "installed", side_effect=list(found)) as installed:
+            yield installed
+
+    def leave_a_pending_history(self):
+        """Save one answer with no final record, then one slot that never started."""
+        self.create()
+        with patch.object(runner, "_finish", side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            self.advance(Fake())
+        return self.files()
+
+    def test_resume_preview_checks_offline_and_changes_nothing(self):
+        before = self.leave_a_pending_history()
+        (self.study / "runner.lock").unlink()
+        with self.client() as installed:
+            code, text = self.command("resume", self.study, "--dry-run")
+        self.assertEqual((code, self.files()), (0, before), text)
+        self.assertFalse((self.study / "runner.lock").exists())
+        installed.assert_not_called()
+        self.assertIn("Would start  claude-sqlite-lost", text)
+        self.assertIn("exact installed build before it saves an attempt", text)
+        self.assertIn("Sign-in, model access and allowance", text)
+
+    def test_resume_preview_needs_no_client_when_nothing_can_start(self):
+        self.create()
+        self.advance(Fake())
+        with self.client(paths=agent.Stop("missing_claude")) as installed:
+            code, text = self.command("resume", self.study, "--dry-run")
+        self.assertEqual(code, 0, text)
+        installed.assert_not_called()
+        self.assertIn("Nothing to start", text)
+
+    def test_offline_drift_stops_a_preview_and_a_live_resume(self):
+        missing = agent.Stop("missing_claude")
+        for name, version, change, paths, reason in (
+            ("toolkit", "2.1.358", dict(toolkit="0.0.1"), None, "pinned to toolkit 0.0.1"),
+            ("prompt", "2.1.358", dict(prompt_sha256="0" * 64), None, "a task prompt changed"),
+            ("build", "9.9.9", {}, None, "pins claude 9.9.9, which is not an accepted build"),
+            ("path", "2.1.358", {}, missing, "missing_claude"),
+        ):
+            self.study = self.root / name
+            slots = runner.assign("claude", "claude-example", version, PAIR)
+            runner.create(self.study, "Example", [dict(s, **change) for s in slots])
+            before = self.files()
+            for mode in ("--dry-run", "--live"):
+                with self.subTest(name=name, mode=mode), self.client(paths=paths) as installed:
+                    code, text = self.command("resume", self.study, mode)
+                    self.assertEqual((code, self.files()), (2, before), text)
+                    installed.assert_not_called()
+                    self.assertIn(reason, text)
+                    if mode == "--dry-run":
+                        self.assertIn("Not ready", text)
+
+    def test_client_drift_leaves_a_pending_history_alone(self):
+        before = self.leave_a_pending_history()
+        for found, reason in (
+            (("2.1.352", "2.1.352"), "no longer matches study.json"),
+            (("9.9.9", None), "not an accepted build"),
+            (agent.Stop("version_check_failed"), "version_check_failed"),
+        ):
+            with self.subTest(reason=reason), self.client(found) as installed:
+                code, text = self.command("resume", self.study, "--live")
+                self.assertEqual((code, self.files()), (2, before), text)
+                self.assertEqual(installed.call_count, 1)
+                self.assertIn(reason, text)
+        # The same study still recovers the answer and starts only the other slot.
+        again = Fake()
+        self.assertIsNone(self.advance(again))
+        self.assertEqual(again.launched, ["sqlite-lost"])
+        self.assertEqual([(r["attempt"], r["recovered"]) for r in self.rows()],
+                         [(1, True), (1, False)])
+
+    def test_drift_between_sessions_saves_no_attempt(self):
+        self.create()
+        checked, fake = [], Fake()
+
+        def ready(slot):
+            checked.append(slot["case"])
+            if len(checked) == 2:
+                raise agent.Stop("version_check_failed")
+
+        fake.ready = ready
+        self.assertIn("version_check_failed", self.advance(fake))
+        self.assertEqual((checked, fake.launched), (list(PAIR), ["sqlite-clean"]))
+        self.assertEqual([(r["attempt"], r["state"]) for r in self.rows()],
+                         [(1, "verified"), (0, "not_started")])
+
+    def test_a_change_after_the_first_check_is_caught_at_launch(self):
+        self.create(PAIR[:1])
+        with self.client(("2.1.358", "2.1.358"), ("2.1.352", "2.1.352")) as installed:
+            code, text = self.command("resume", self.study, "--live")
+        self.assertEqual((code, installed.call_count), (2, 2), text)
+        self.assertIn("no longer matches study.json", text)
+        (row,) = self.rows()
+        self.assertEqual((row["state"], row["submitted"]), ("not_started", False))
+        again = Fake()
+        self.assertIsNone(self.advance(again))
+        self.assertEqual(again.launched, ["sqlite-clean"])
+
     def test_dry_run_explains_missing_setup(self):
         with patch.object(agent, "select", side_effect=agent.Stop("missing_claude")):
             code, text = self.command("run", "--client", "claude", "--out", self.study, "--dry-run")

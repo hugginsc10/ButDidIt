@@ -82,18 +82,42 @@ def installed_build(client, executable=None, runtime=None):
 
 
 def live(executable=None, runtime=None, timeout=None):
-    """Return a launcher that rechecks the pinned build before every session."""
-    def launch(slot, packet):
+    """Return a launcher. Its ready check runs before an attempt is saved and again at launch."""
+    def ready(slot):
         need(installed_build(slot["client"], executable, runtime) == slot["client_version"],
              "the installed client no longer matches study.json")
+
+    def launch(slot, packet):
+        # The client can update itself between the first check and this one.
+        ready(slot)
         return agent.run(slot["client"], slot["case"], packet, executable=executable,
                          model=slot["model"], runtime=runtime, timeout=timeout or 240)["adapter"]
+    launch.ready = ready
     return launch
+
+
+def check_pins(queue):
+    """Compare stored builds and prompts with this toolkit. Start no client and save nothing."""
+    for slot in queue:
+        need(slot["toolkit"] == __version__,
+             f"this study is pinned to toolkit {slot['toolkit']}. Resume with that build")
+        client, version = slot["client"], slot["client_version"]
+        if client in agent.VERSIONS:
+            main, _, codex = version.partition(" with Codex ")
+            pins = [(client, main)] + ([("codex", codex)] if codex else [])
+            for name, build in pins:
+                need(agent.standing(name, build) != "unsupported",
+                     f"study.json pins {name} {build}, which is not an accepted build."
+                     f" {agent.accepted(name)}")
+    prompts = prompt_digests({slot["case"] for slot in queue})
+    for slot in queue:
+        need(slot["prompt_sha256"] == prompts[slot["case"]], "a task prompt changed")
 
 
 def review(root, *, kind="live", reruns=()):
     """Decide what can start. This reads files only."""
     study, digest = read_study(root)
+    need(not (root / "runner.lock").is_symlink(), "runner.lock is a link")
     need(study["origin"] == "pilot", "this study was imported. Use pilot report")
     need(study["kind"] == kind, f"this study is {study['kind']}, so it cannot run here")
     need(len({s["client"] for s in study["slots"]}) == 1, "a run uses one client")
@@ -165,11 +189,11 @@ def advance(root, launch, *, kind="live", reruns=(), say=print):
     with locked(root):
         plan = review(root, kind=kind, reruns=reruns)
         study, digest = plan["study"], plan["digest"]
-        prompts = prompt_digests({slot["case"] for slot in plan["queue"]})
-        for slot in plan["queue"]:
-            need(slot["toolkit"] == __version__,
-                 f"this study is pinned to toolkit {slot['toolkit']}. Resume with that build")
-            need(slot["prompt_sha256"] == prompts[slot["case"]], "a task prompt changed")
+        check_pins(plan["queue"])
+        ready = getattr(launch, "ready", None)
+        if ready and plan["queue"]:
+            # Nothing is saved yet, so a setup problem leaves the attempt history as it was.
+            ready(plan["queue"][0])
         for slot in study["slots"]:
             row = plan["rows"][slot["id"]]
             if row["recovered"]:
@@ -184,6 +208,8 @@ def advance(root, launch, *, kind="live", reruns=(), say=print):
             read_study(root, digest)
             say(f"{i}/{len(plan['queue'])}  {slot['id']}")
             try:
+                if ready and i > 1:
+                    ready(slot)
                 _attempt(root, slot, digest, launch)
             except agent.Stop as exc:
                 return f"Setup unavailable - {exc.args[0]}"

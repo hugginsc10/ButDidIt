@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import pilot from "../src/pilotResults.json" with {type: "json"};
 import {tasks} from "../src/lab.js";
@@ -28,6 +29,15 @@ test("every answer matches the separate check or leaves the count unknown", () =
     assert.equal(row.calls, row.ops.length);
     assert.ok(row.calls <= 6);
   }
+});
+
+test("the gate stands for the agent's decision only in this frozen study", () => {
+  // Every decision in this study was supported, so the gate matches it. The gate also holds an unsupported
+  // approval, and these rows could not show that. New data needs a separate decision, claim and gate.
+  // This digest covers all the parsed data, so a change to any value or field fails here.
+  const digest = createHash("sha256").update(JSON.stringify(pilot)).digest("hex");
+  assert.equal(digest, "e7a8fcaf82162f3411be26c0673203027883ff2bde106e303087f4a6741e62b6",
+    "The saved study changed. Changed runs need a separate agent decision, claim result and gate. See WEBSITE.md.");
 });
 
 test("only AGY found the backup, and the repeats stay separate", () => {
@@ -106,4 +116,17 @@ test("the page keeps private details out and does not rank clients", () => {
   assert.match(page, /RC16 replayed all \{all\.runs \+ repeats\.length\} saved sessions offline/);
   assert.doesNotMatch(page, /live sessions have used/i);
   for (const client of clients) assert.ok(names[client] && build(client).includes(pilot.versions[client]));
+});
+
+test("the page separates readable model names from IDs and links to the input format", () => {
+  const read = name => readFileSync(new URL("../src/" + name, import.meta.url), "utf8");
+  const page = read("Results.jsx");
+  assert.match(page, /aria-describedby="model-names"/);
+  assert.match(page, /id="model-names">.*readable names, not IDs.*--model.*exact identifier/);
+  assert.match(csv().split("\r\n")[0], /^"date","client","client_version","model","toolkit",/);
+  assert.match(page, /href="#your-input"/);
+  assert.match(read("Docs.jsx"), /id="your-input" tabIndex=\{-1\}/);
+  assert.equal(readPage(site + "#your-input").section, "your-input");
+  assert.deepEqual(readPage("file:///demo.html#your-input", "lost-reply"),
+    {section: "your-input", id: "lost-reply"});
 });

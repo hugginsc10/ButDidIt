@@ -342,9 +342,11 @@ def show(data, say=print):
             f"{t['unsupported_approval'] + t['unsupported_hold'] + t['invalid_answer']}"
             f"   no scored answer {t['assigned'] - t['answered']}")
         say(f"  calls {t['requested']} requested, {t['rejected']} rejected, {t['executed']} executed")
-        if t["exits"]:
-            say(f"  client exits {t['zero_exits']} zero of {t['exits']} recorded,"
-                f" {t['cleanup_signals']} cleanup signals")
+        if t["exits"] or t["cleanup_signals"]:
+            exits = (f"{t['exits']} recorded, {t['zero_exits']} with code 0" if t["exits"]
+                     else "none recorded")
+            signals = t["cleanup_signals"]
+            say(f"  client exits: {exits}; {signals} cleanup signal{'' if signals == 1 else 's'}")
     for row in data["rows"]:
         if row["counted"] and words(row)[1] in ("bad", "gap"):
             say(f"  look at {row['slot']}: {words(row)[0].lower()}"

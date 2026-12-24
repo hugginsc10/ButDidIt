@@ -85,8 +85,9 @@ function Matrix({pick}) {
           onClick={() => setFilter(gate)}>{label} {n}</button>)}
       </div>
       <span role="status">{kept.length} of {all.runs} runs</span>
-      <a className="text-link" href={download} download="butdidit-live-results.csv"><IconDownload size={19} aria-hidden/>Download CSV</a>
+      <a className="text-link" href={download} download="butdidit-live-results.csv" aria-describedby="model-names"><IconDownload size={19} aria-hidden/>Download CSV</a>
     </div>
+    <p className="model-names" id="model-names">Model names on this page and in the CSV’s <code>model</code> column are readable names, not IDs. For <code>--model</code>, use the <a className="inline-link" href={repository + "/blob/main/PILOT.md#run-your-own-agent"}>exact identifier your client accepts</a>.</p>
     <table className="run-matrix">
       <caption className="sr-only">What each agent reported and whether approval was held</caption>
       <thead><tr><th scope="col">Task</th>{clients.map(id => <th scope="col" key={id}>{names[id]}</th>)}</tr></thead>
@@ -120,7 +121,7 @@ function Method() {
         <li><strong>{why.incomplete}</strong> confirmed one row but could not finish the required reads.</li>
       </ul>
       <p>A hold is an answer. The agent said it could not approve, and the records supported that. A failed session has no usable answer. None of these {all.runs} runs ended that way.</p>
-      <h2>Clients and models</h2>
+      <h2>Clients and readable model names</h2>
       <ul>{clients.map(id => <li key={id}><strong>{names[id]}</strong> {build(id)}, {models[id]}</li>)}</ul>
     </div>
     <div>
@@ -206,6 +207,7 @@ export function Results({task = repeated, choose}) {
       <div className="file-links">
         <a className="text-link" href={repository + "/blob/main/PILOT.md"}>Read the pilot guide <IconChevronRight size={18} aria-hidden/></a>
         <a className="text-link" href="#lab">Explore the agent lab <IconChevronRight size={18} aria-hidden/></a>
+        <a className="text-link" href="#your-input">See what you give ButDidIt <IconChevronRight size={18} aria-hidden/></a>
       </div>
     </div>
     <a className="text-link" href="#home"><IconArrowLeft size={18} aria-hidden/> Back to ButDidIt?</a>

@@ -62,6 +62,8 @@ export function count(row, n) {
   return n === null ? "Unknown" : amount(n, isSearch(row) ? "backup" : "row");
 }
 
+// The gate also holds an unsupported approval. It matches the agent's own decision here only because
+// every claim in this frozen study was supported. New data needs separate fields. See WEBSITE.md.
 export function decision(row) {
   return row.gate === "PERMIT" ? "Permitted" : "Held";
 }

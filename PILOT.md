@@ -25,6 +25,8 @@ python3 -m butdidit pilot run --client claude --model MODEL_ID --out pilot-study
 
 `--dry-run` lists the sessions and checks local paths. It starts no client and saves nothing. `--live` checks the installed build, saves the assignments and then starts one session at a time. Packets are saved in `pilot-study` and a short summary is printed. [Make a report](#make-a-report) when you want the page and CSV.
 
+Replace `MODEL_ID` with the exact identifier your client accepts, not a display name such as "Claude Opus 5.6". IDs start with `claude-` for Claude Code, `gemini-` for AGY and `gpt-` for Codex and Olympus. Check your client's own model list for the rest.
+
 Every session in a study uses one client, one exact model ID and one exact build. Type `--live` and `--dry-run` in full, because shortened options are refused.
 
 A live session uses your signed-in client. It may cost money or use a plan allowance. A full run is ten sessions with up to six lab calls each. ButDidIt limits the lab calls. It cannot see or cap what your provider charges.
@@ -45,6 +47,19 @@ python3 -m butdidit pilot resume pilot-study --live
 ```
 
 Resume checks every saved attempt in order before it starts anything. Without `--rerun`, it starts a session only when the records show the task was never sent.
+
+`--dry-run` changes nothing in the study and never starts your client, not even to read its version. It exits 0 when the offline checks pass and 2 when something needs fixing first.
+
+| Check | When it runs |
+| --- | --- |
+| Saved attempts, packets and links | Preview and live |
+| Pinned ButDidIt build, client build and task prompts, for the sessions that would start | Preview and live |
+| Local client and runtime paths, when a session would start | Preview and live |
+| Another runner using the study | Live, before anything is saved |
+| Exact installed client build | Live, before anything is saved, before each later attempt and again at launch |
+| Sign-in, model access and allowance | Once a live session starts |
+
+If the client is missing or its build has changed, `--live` stops before it adds an attempt or records a recovery. Fix the setup and resume the same study. If the client changes in the moment between the last two build checks, or sign-in fails, the attempt is saved as not sent and a later resume can start a new one.
 
 | What the runner finds | What resume does |
 | --- | --- |

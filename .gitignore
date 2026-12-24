@@ -33,6 +33,10 @@ __pycache__/
 /my-run/
 /new-packet/
 /stopped-run/
+/pilot-demo/
+/pilot-study/
+/pilot-small/
+/pilot-report/
 # Local run folders from the adapter guide and command picker.
 /agy-sqlite-*/
 /agy-git-*/

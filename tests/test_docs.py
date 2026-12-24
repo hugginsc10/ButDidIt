@@ -15,7 +15,7 @@ from butdidit.audit import CASES, CONTROLS
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ("README", "SCANNER", "EXAMPLES", "CASES", "SECURITY", "LAB", "ADAPTERS", "GATE", "FORMAT",
-          "CONTRIBUTING")
+          "CONTRIBUTING", "PILOT")
 
 
 def text(path):

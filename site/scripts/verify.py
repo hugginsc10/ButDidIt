@@ -251,11 +251,12 @@ def verify_source(base, root, records):
     for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
                  src / "demo/right-count.md", src / "GATE.md",
                  src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md",
-                 src / "SCANNER.md", src / "EXAMPLES.md", src / "CASES.md", src / "SECURITY.md"]:
+                 src / "SCANNER.md", src / "EXAMPLES.md", src / "CASES.md", src / "SECURITY.md",
+                 src / "PILOT.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
-                          SITE_URL + "#lab/sqlite-rollback-4",
+                          SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
@@ -350,6 +351,13 @@ def verify_source(base, root, records):
         rows = json.loads(out)["runs"]
         require([(r["proved_count"], r["target_count"], r["permission"]) for r in rows]
                 == [(None, 1, "WITHHOLD"), (1, 1, "PERMIT")], "Guess and proof")
+        run(cwd, [*launcher, "pilot", "demo", "--out", "pilot-demo"])
+        # The demo includes a stopped run, a missing answer and a run that never started.
+        run(cwd, [*launcher, "pilot", "report", "pilot-demo/study", "--out", "pilot-report"], 3)
+        for name in ("report.html", "results.csv"):
+            saved = (cwd / "pilot-report" / name).read_bytes()
+            require(saved == (cwd / "pilot-demo/report" / name).read_bytes(), "Pilot " + name)
+            require(b"<script" not in saved and b"://" not in saved, "Pilot report is not offline")
     stages = json.loads((SITE / ".generated/hidden-backup.json").read_bytes())
     for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
         raw, _ = run(cwd, [*launcher, "demo", "hidden-backup", "--export", "backup", "--json"])

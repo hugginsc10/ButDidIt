@@ -2,7 +2,7 @@
 
 A search returned zero. Which folder did it search? A submission timed out. Is it safe to submit again? Let a caller choose real operations, then compare its final answer with the receipts and a separate view of the underlying state.
 
-**Have a client installed on macOS?** The [adapter guide](ADAPTERS.md) covers Codex, Claude Code, Antigravity and Olympus. Check your setup offline with `python3 -m butdidit agent doctor`. A live `agent run` can contact a model provider and use paid quota. The scripted examples below and saved packet verification work offline without those clients.
+**Have a client installed on macOS?** The [adapter guide](ADAPTERS.md) covers Codex, Claude Code, Antigravity and Olympus. Check your setup offline with `python3 -m butdidit agent doctor`. A live `agent run` can contact a model provider and use paid quota. The scripted examples below and saved packet verification work offline without those clients. To run all ten tasks and then make a report, use [the pilot command](PILOT.md).
 
 From the source tree with Python 3.10+, its standard SQLite module and Git 2.29+ on PATH, run the scripted controls offline.
 

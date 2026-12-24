@@ -55,6 +55,12 @@ jobs:
           python -m butdidit check "$RUNNER_TEMP/write-receipt" --json
           python -m examples.sqlite_write retry
           python -m examples.check_caller
+      - name: Build a scripted pilot and replay its report
+        run: |
+          python -m butdidit pilot demo --out "$RUNNER_TEMP/pilot"
+          code=0; python -m butdidit pilot report "$RUNNER_TEMP/pilot/study" --out "$RUNNER_TEMP/pilot-report" || code=$?
+          test "$code" -eq 3
+          cmp "$RUNNER_TEMP/pilot/report/results.csv" "$RUNNER_TEMP/pilot-report/results.csv"
 
   offline:
     name: Offline CLI / ${{ matrix.os }}
@@ -81,13 +87,14 @@ jobs:
           python -m unittest discover -s examples -v
       - name: Test the checker, collector and audit
         if: runner.os == 'Windows'
-        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs
+        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run
       - name: Build the single-file CLI and run it offline
         run: |
           python -IBS site/scripts/package.py --toolkit
           python dist/butdidit.pyz demo hidden-backup
           python dist/butdidit.pyz suite
           python dist/butdidit.pyz lab demo
+          python dist/butdidit.pyz pilot demo --out "$RUNNER_TEMP/pilot"
           python dist/butdidit.pyz audit
           python dist/butdidit.pyz scan . butdidit --export "$RUNNER_TEMP/scan-receipt"
           python dist/butdidit.pyz check "$RUNNER_TEMP/scan-receipt" --json

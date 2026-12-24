@@ -1,8 +1,4 @@
 nav a[aria-current="page"] {text-decoration:underline;text-underline-offset:.35em}
-@media (min-width:701px) and (max-width:780px) {
-  .site-head nav {gap:12px;font-size:14px}
-  .site-head .brand {font-size:24px}
-}
 .section.lab {max-width:1150px;margin-top:0;border:0;padding-top:clamp(18px,2.4vw,42px)}
 .lab h1 {
   font-size:clamp(43px,5.6vw,83px);line-height:1.03;font-weight:820;letter-spacing:-.056em;

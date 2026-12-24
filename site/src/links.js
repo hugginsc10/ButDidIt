@@ -19,11 +19,17 @@ export function labRoute(task) {
   return "#lab/" + task;
 }
 
+export function resultRoute(task) {
+  if (!tasks.has(task)) throw new RangeError("Unknown lab task");
+  return "#results/" + task;
+}
+
 export function readPage(href, selected) {
   const url = new URL(href);
   const fragment = url.hash.slice(1);
-  const task = fragment.startsWith("lab/") ? fragment.slice(4) : "";
-  const lab = tasks.has(task) ? {task} : {};
+  const page = ["lab", "results"].find(name => fragment.startsWith(name + "/"));
+  const task = page ? fragment.slice(page.length + 1) : "";
+  const known = tasks.has(task) ? {task} : {};
   if (fragment === "release-gate" || fragment.startsWith("release-gate/")) {
     const selectedTiming = fragment.slice("release-gate/".length);
     const timing = gateTimings.includes(selectedTiming) ? selectedTiming : "before";
@@ -31,12 +37,13 @@ export function readPage(href, selected) {
       ? (Object.hasOwn(library, selected) ? selected : null) : firstCase;
     return {id, section: "release-gate", timing};
   }
-  const hash = lab.task ? "lab" : fragment;
+  // A results link with an unknown task still opens the results.
+  const hash = known.task || page === "results" ? page : fragment;
   // Navigating to a section replaces the fragment on standalone files.
   // Keep the open receipt until the reader chooses an explicit #case= link.
   if (url.protocol === "file:" && selected !== undefined &&
-      ["home", "challenge", "lab", "playground", "hidden-backup", "right-count", "docs", "about"].includes(hash)) {
-    return {id: Object.hasOwn(library, selected) ? selected : null, section: hash, ...lab};
+      ["home", "challenge", "lab", "results", "playground", "hidden-backup", "right-count", "docs", "about"].includes(hash)) {
+    return {id: Object.hasOwn(library, selected) ? selected : null, section: hash, ...known};
   }
   const offline = hash.startsWith("case=");
   // A local file can only change its fragment with pushState. Prefer that
@@ -46,7 +53,7 @@ export function readPage(href, selected) {
   const id = !keys.length ? firstCase
     : keys.length === 1 && Object.hasOwn(library, keys[0]) ? keys[0] : null;
   const section = offline || (keys.length && !hash) ? "playground" : hash;
-  return {id, section, ...lab};
+  return {id, section, ...known};
 }
 
 export function localCaseRoute(href, id) {

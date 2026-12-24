@@ -92,6 +92,21 @@ export function Docs({manual, watchGit}) {
         <p>Start with the scripted demo. Use Python 3.10+ with SQLite and Git 2.29+.</p>
       </div>
     </div>
+    <div className="quickstart">
+      <div>
+        <h3>Run a pilot</h3>
+        <p>Give one agent all ten lab tasks and save each session. Then make a report you can read offline. Open <a className="inline-link" href="#results">real agent results</a> to see what a set of runs can show.</p>
+        <a className="text-link" href={repository + "/blob/main/PILOT.md"}>Read the pilot guide <IconChevronRight size={18} aria-hidden/></a>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz pilot demo --out pilot-demo</Command>
+        <p>The demo uses scripted callers and no account. Open <code>pilot-demo/report/report.html</code> when it finishes.</p>
+        <Command manual={manual}>python3 butdidit.pyz pilot run --client claude --model MODEL_ID --out pilot-study --dry-run</Command>
+        <p>The dry run lists the sessions without starting your client. Replace it with <code>--live</code> to run them on macOS and save their packets. Live sessions can cost money or use a plan allowance.</p>
+        <Command manual={manual}>python3 butdidit.pyz pilot report pilot-study --out pilot-report</Command>
+        <p>This second step starts no client. It replays the saved packets and writes <code>report.html</code> and <code>results.csv</code>.</p>
+      </div>
+    </div>
     <div className="suite-scores">
       <h3>How can refusing everything score {suiteCounts.holds}/{suiteCounts.total}?</h3>
       <p>{suiteCounts.holds} scripted cases require a hold. A blanket refusal blocks all {suiteCounts.approvals} legitimate approvals.</p>
@@ -138,6 +153,7 @@ export function Docs({manual, watchGit}) {
         <p>For <code>lab run</code> and <code>lab verify</code>, 0 means permitted and 1 means withheld. An intact run with a malformed answer exits 1. A damaged packet, usage error or environment failure exits 2.</p>
         <p>For <code>lab compare</code>, 0 means all runs permit, 1 means at least one withheld and 2 means the comparison failed. Choose distinct runs of the same task. Add <code>--case CASE</code> to verification and comparison commands to check your original assignment. A mismatch exits 2.</p>
         <p>For <code>agent run</code>, 0 means permitted, 1 means an answer was withheld and 2 means a command, local setup or file error. Exit 3 means the session stopped, no final answer arrived or evidence is missing. Check <code>adapter.problem</code> and <code>result.stop</code> before interpreting the result. If the offline check rejects the client version, it exits 2 before creating the folder, so you can reuse the name. A version or sign-in problem found during a live session can exit 3 and leave a packet with zero calls. Use a new folder after that.</p>
+        <p>For <code>pilot run</code>, <code>pilot resume</code> and <code>pilot report</code>, 0 means every assignment has a supported answer, including a supported hold. Exit 1 means an answer is unsupported or malformed. Exit 2 means the study or client setup is not valid. Exit 3 means a run is missing, changed, stopped, has no answer or has a client status that does not match its assignment or replay. The <code>pilot demo</code> exits 0 when every planted fault is caught.</p>
         <p>Ctrl-C exits 130. If you stopped between calls, replay the saved work with <code>lab verify DIR --case CASE</code>. A replay that confirms a hold exits 1.</p>
         <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>
       </More>
@@ -164,13 +180,13 @@ export function About() {
       <div>
         <div className="eyebrow">About</div>
         <h2 id="about-heading">ButDidIt?</h2>
-        <p className="intro">An open-source Python toolkit by <a className="inline-link" href={profile}>Chas Huggins</a> for checking two claims agents make after using tools.</p>
+        <p className="intro">A free, open-source Python toolkit by <a className="inline-link" href={profile}>Chas Huggins</a>. It checks two claims agents make after using tools.</p>
         <a className="text-link" href={repository}>View on GitHub</a>
       </div>
       <div className="quotes">
         <blockquote>“I found nothing.”</blockquote>
         <blockquote>“I wrote it exactly once.”</blockquote>
-        <p>This page replays recorded examples. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
+        <p>This site replays scripted examples and shows <a className="inline-link" href="#results">saved results from live runs</a>. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
       </div>
     </section>
     <footer>

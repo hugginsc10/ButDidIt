@@ -167,7 +167,7 @@ python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost --case sqli
 
 Both scripted callers wrote one row. The first guessed and the second checked. The comparison exits 1 because it withholds the unsupported approval. Try `lab demo` without `--export` to run just the seven controls without saving files.
 
-A truthful warning can be the right answer even when the operation failed. A correct guess can still lack evidence. The [interactive lab](https://hugginsc10.github.io/ButDidIt/#lab) shows how the same claim changes as receipts arrive. To run your own agent, [connect a caller](LAB.md) on any platform or use a [macOS adapter](ADAPTERS.md).
+A truthful warning can be the right answer even when the operation failed. A correct guess can still lack evidence. The [interactive lab](https://hugginsc10.github.io/ButDidIt/#lab) shows how the same claim changes as receipts arrive. To run your own agent, [connect a caller](LAB.md) on any platform or use a [macOS adapter](ADAPTERS.md). To run all ten tasks and then make a report, [run a pilot](PILOT.md).
 
 ## Did it finish the required checks?
 

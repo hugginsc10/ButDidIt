@@ -91,11 +91,7 @@
 .round-review button:hover {color:var(--lime)}
 .round-review button span:nth-child(3) {color:var(--muted);font:500 15px var(--mono)}
 .round-review svg {display:block}
-@media(max-width:870px) and (min-width:701px) {
-  .site-head nav {gap:15px;font-size:15px}
-}
 @media(max-width:700px) {
-  .actions .secondary svg {display:none}
   .challenge {padding-top:13px}
   .game-progress,.challenge-label,.agent-claim span,.citation {font-size:13px}
   .game-progress {gap:8px}

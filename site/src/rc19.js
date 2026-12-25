@@ -1,6 +1,6 @@
 // The Zero seen demo and the RC19 results page read every count from the saved study.
 import study from "./rc19Results.json" with {type: "json"};
-import {cell, names} from "./results.js";
+import {cell, names} from "./saved.js";
 
 export const {entries, rows, setupStops, version} = study;
 export const day = new Date(study.date + "T00:00:00Z")

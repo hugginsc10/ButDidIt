@@ -12,8 +12,7 @@ async function picture(src) {
 // All drawing happens in the browser using bundled images and typefaces.
 export async function drawCard(canvas, score, total) {
   const [mark, waves] = await Promise.all([picture(mask), picture(wave),
-    document.fonts.load("820 90px Inter"), document.fonts.load("italic 820 90px Inter"),
-    document.fonts.load("550 28px GeistMono")]);
+    document.fonts.load("820 90px Inter"), document.fonts.load("550 28px GeistMono")]);
   canvas.width = 1280;
   canvas.height = 640;
   const ctx = canvas.getContext("2d");
@@ -44,11 +43,11 @@ export async function drawCard(canvas, score, total) {
     type(score.correct + " / " + total, 640, 345, "850 175px Inter", lime, -8);
     type("correct decisions", 640, 403, "630 38px Inter", white, -1);
   } else {
-    type("Are we running on", 640, 231, "830 84px Inter", white, -4);
-    type("evidence", 430, 346, "840 95px Inter", lime, -4);
-    type("or", 696, 346, "840 90px Inter", white, -4);
-    type("vibes?", 903, 346, "italic 840 95px Inter", purple, -4);
-    type("Check AI agent claims against your tool receipts.", 640, 416, "560 34px Inter", white, -1);
+    // The wording here is repeated in the image alt text in index.html.
+    type("EVIDENCE OR VIBES?", 640, 170, "550 28px GeistMono", purple, 3);
+    type("Zero seen.", 640, 272, "840 108px Inter", white, -4);
+    type("One was there.", 640, 378, "840 108px Inter", lime, -4);
+    type("Check what your AI agent actually did.", 640, 437, "650 40px Inter", white, -1);
   }
   ctx.fillStyle = "#37404b";
   ctx.fillRect(75, 464, 1130, 2);
@@ -57,10 +56,11 @@ export async function drawCard(canvas, score, total) {
     type(metric(score.falseApprovals, "false approval"), 342, 531, "550 32px GeistMono");
     type(metric(score.falseRefusals, "false refusal"), 938, 531, "550 32px GeistMono");
   } else {
-    type("Would you approve it? Take the challenge.", 640, 531, "750 38px Inter", white, -1);
+    type("4 coding agents × 6 tasks = 24 saved live sessions", 640, 528, "650 36px Inter", white, -1);
   }
   if (score) type("A challenge by Chas Huggins", 640, 442, "580 23px Inter", white);
-  type("hugginsc10.github.io/ButDidIt/#challenge", 640, 593, "550 26px GeistMono", lime);
+  type("hugginsc10.github.io/ButDidIt/" + (score ? "#challenge" : "#zero-seen"), 640, 593,
+    "550 26px GeistMono", lime);
 }
 
 export async function saveScorecard(score, total) {

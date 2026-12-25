@@ -14,7 +14,8 @@ from zipfile import ZipFile
 
 SITE = Path(__file__).resolve().parents[1]
 SOURCES = Path(__file__).with_name("source-files.txt").read_text(encoding="utf-8").splitlines()
-WORKFLOW = "https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml"
+REPOSITORY = "https://github.com/hugginsc10/ButDidIt"
+WORKFLOW = REPOSITORY + "/actions/workflows/ci.yml"
 SITE_URL = "https://hugginsc10.github.io/ButDidIt/"
 # Social sites cache the image by its full URL. Change v when the artwork changes.
 SOCIAL_IMAGE = SITE_URL + "social.png?v=rc19"
@@ -58,7 +59,7 @@ def verify_files(root, offline):
         require((root / name).is_file() and name not in seen, name)
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
-    require(len(seen) == 57, "Unreviewed changes to the download set")
+    require(len(seen) == 63, "Unreviewed changes to the download set")
     for folder in ("files", "packets"):
         actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
         require(actual == {n for n in seen if n.startswith(folder + "/")},
@@ -80,7 +81,8 @@ def run(base, args, code=0):
     env.update(HOME=str(base), PYTHONDONTWRITEBYTECODE="1")
     proc = subprocess.run([sys.executable, "-BS", *args], cwd=base, env=env,
                           capture_output=True, timeout=90)
-    require(proc.returncode == code, f"Exit {proc.returncode} for {args}, {proc.stderr[:450]!r}")
+    allowed = code if isinstance(code, tuple) else (code,)
+    require(proc.returncode in allowed, f"Exit {proc.returncode} for {args}, {proc.stderr[:450]!r}")
     return proc.stdout.decode(), proc.stderr.decode()
 
 
@@ -118,6 +120,52 @@ def packets(base, root, records):
     return count
 
 
+def extract_kit(base, path, name, members):
+    """Compare every member with a fresh build before extracting or running anything."""
+    with ZipFile(path) as z:
+        expected = {name + "/" + file: data for file, data in members.items()}
+        require(sorted(z.namelist()) == sorted(expected), path.name)
+        for member, data in expected.items():
+            require(z.read(member) == data, f"Changed kit file {member}")
+        z.extractall(base)
+    return base / name
+
+
+def verify_retries(base, root, version):
+    """Run each retry kit as a visitor would, then damage it and expect a failure."""
+    build = runpy.run_path(str(SITE / "scripts/package.py"))["retry_kits"]
+    timings = []
+    for name, members in build((root / "files/release-gate.pyz").read_bytes(), version,
+                               (SITE.parent / "LICENSE").read_bytes()):
+        timing = name.removeprefix("retry-")
+        timings.append(timing)
+        folder = extract_kit(base, root / f"files/{name}.zip", name, members)
+        command = [f"{name}/test_butdidit_retry_{timing}.py"]
+        # Start in another folder. The test must find its own copy of the gate.
+        _, err = run(base, command)
+        require(count_tests(name, err, sys.platform) == 4, "Retry kit test count " + name)
+        test, gate = base / command[0], folder / "release-gate.pyz"
+        original = test.read_bytes()
+
+        def rejects(reason):
+            # Setup fails once, before any test. Newer Pythons exit 5 when no tests ran.
+            _, err = run(base, command, (1, 5))
+            require(all(part in err for part in (reason, "Ran 0 tests", "(errors=1)")),
+                    f"Broken kit passed {name}, expected {reason}")
+
+        test.write_bytes(original.replace(f'VERSION = "{version}"'.encode(), b'VERSION = "0.0.0"'))
+        rejects("Expected ButDidIt 0.0.0")
+        test.write_bytes(original)
+        gate.write_bytes(gate.read_bytes() + b"\n")
+        rejects("release-gate.pyz changed")
+        gate.unlink()
+        rejects("FileNotFoundError")
+    require(timings == ["clean", "seen", "before", "during", "after", "conflict"], "Retry kits")
+    published = {p.name for p in (root / "files").glob("retry-*")}
+    require(published == {f"retry-{timing}.zip" for timing in timings}, "Unexpected retry kit")
+    return len(timings)
+
+
 def verify_kits(base, root, records):
     pack = runpy.run_path(str(SITE / "scripts/package.py"))
     build = pack["test_kits"]
@@ -125,13 +173,7 @@ def verify_kits(base, root, records):
     for name, members, kit in build(records, (base / "butdidit.pyz").read_bytes(),
                                      (SITE.parent / "LICENSE").read_bytes()):
         metadata.append(kit)
-        with ZipFile(root / kit["path"]) as z:
-            expected = {name + "/" + file: data for file, data in members.items()}
-            require(sorted(z.namelist()) == sorted(expected), kit["path"])
-            for path, data in expected.items():
-                require(z.read(path) == data, f"Changed kit file {path}")
-            z.extractall(base)
-        cwd = base / name
+        cwd = extract_kit(base, root / kit["path"], name, members)
         out, _ = run(cwd, ["-I", "try_it.py"])
         require("FALSE REFUSAL" in out and "FALSE APPROVAL" in out, "Missing controls")
         require(all(kit[which][1] in out for which in ("permit", "withhold")),
@@ -255,7 +297,13 @@ def verify_source(base, root, records):
     require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest(),
                          clients=clients),
             "CLI metadata mismatch")
-    for path in [src / "README.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
+    verify_retries(base, root, version.strip())
+    # A tag's notes and install command must name the version we are shipping.
+    tag = "v" + version.strip()
+    release = f"{REPOSITORY}/releases/tag/{tag}"
+    assets = {f"{REPOSITORY}/releases/download/{tag}/{name}" for name in (
+        "butdidit.pyz", "release-gate.pyz", "right-count.pyz", "ButDidIt-source.zip", "SHA256SUMS.txt")}
+    for path in [src / "README.md", src / "RELEASE_NOTES.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
                  src / "demo/right-count.md", src / "GATE.md",
                  src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md",
                  src / "SCANNER.md", src / "EXAMPLES.md", src / "CASES.md", src / "SECURITY.md",
@@ -267,11 +315,14 @@ def verify_source(base, root, records):
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
-                          SITE_URL + "#pipeline",
+                          SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
+                          release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
+                              "CONTRIBUTING.md", "GATE.md", "README.md", "SECURITY.md")),
+                          REPOSITORY + "/issues/new?template=synthetic-case.yml",
                           "https://github.com/hugginsc10/ButDidIt-CI-Example",
                           "https://github.com/hugginsc10",
                           "https://github.com/hugginsc10/ButDidIt/issues/new",
-                          "https://github.com/hugginsc10/ButDidIt/security/advisories/new"):
+                          REPOSITORY + "/blob/main/SECURITY.md#report-a-problem-privately"):
                 continue
             # tests/test_docs.py checks the headings these links point to.
             name = target.split("#")[0]
@@ -434,7 +485,7 @@ def main():
     print(json.dumps(dict(python=sys.version.split()[0], downloads=checked, sources=len(SOURCES),
                           offline=bool(args.offline), exact_replays_by_exit=counts,
                           tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24",
-                          sqlite_replays=4, right_count_replays=5, gate_branches=12,
+                          sqlite_replays=4, right_count_replays=5, gate_branches=12, retry_kits=6,
                           lab_tasks=len(json.loads((SITE / ".generated/lab.json").read_bytes())))))
 
 

@@ -1,0 +1,86 @@
+import {after, before, test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import toolkit from "../.generated/toolkit.json" with {type: "json"};
+import expected from "../scripts/retries.json" with {type: "json"};
+import {gateTimings} from "../src/links.js";
+import {cases, exportCommand, kit, pair, receiptChecks} from "../src/retries.js";
+import {openPages, text} from "./render.mjs";
+
+let pages, render;
+before(async () => {
+  pages = await openPages();
+  const page = await pages.load("ReleaseGate.jsx", "ReleaseGate");
+  render = timing => page({timing, choose() {}, manual() {}});
+});
+after(() => pages.close());
+
+test("the handwritten expectations match all twelve recorded runs", () => {
+  assert.deepEqual(expected.map(row => row.timing), gateTimings);
+  assert.deepEqual(Object.keys(cases), gateTimings);
+  let compared = 0;
+  for (const row of expected) {
+    assert.equal(row.title, cases[row.timing][0]);
+    for (const run of pair(row.timing)) {
+      assert.deepEqual({reads: run.reads, receipt: run.permission, authorized: run.authorized, rows: run.row_ids},
+        row[run.policy]);
+      assert.equal(run.final, row[run.policy].rows.length);
+      compared++;
+    }
+  }
+  assert.equal(compared, 12);
+});
+
+test("each timing offers its own kit with the version we ship", () => {
+  for (const timing of gateTimings) {
+    const {path, file} = kit(timing);
+    // ZIP entry names are stored as plain text, so the bytes show which test is inside.
+    const archive = readFileSync(new URL("../public/" + path, import.meta.url));
+    for (const name of [file, "release-gate.pyz", "README.md", "LICENSE"]) {
+      assert.ok(archive.includes("retry-" + timing + "/" + name), name);
+    }
+    const html = render(timing);
+    assert.ok(html.includes(`href="./${path}" download="retry-${timing}.zip"`));
+    assert.ok(html.includes(`aria-label="Copy python3 ${file}"`));
+    for (const other of gateTimings.filter(id => id !== timing)) {
+      assert.ok(!html.includes("retry-" + other + ".zip"), other);
+    }
+  }
+  assert.match(toolkit.version, /^\d+\.\d+\.\d+rc\d+$/);
+  for (const bad of ["", "constructor", "later"]) {
+    for (const read of [kit, pair, receiptChecks]) assert.throws(() => read(bad), RangeError);
+  }
+});
+
+test("the receipt commands follow the selected retry for both databases", () => {
+  for (const timing of gateTimings) {
+    const html = render(timing);
+    const copied = [...html.matchAll(/aria-label="Copy (python3 [^"]+)"/g)].map(match => match[1]);
+    assert.ok(copied.includes(exportCommand));
+    assert.deepEqual(copied.filter(command => command.includes(" check ")), ["legacy", "unique"].map(policy =>
+      `python3 butdidit.pyz check release-checks/${timing}-${policy} --json`));
+  }
+});
+
+test("receipt permission, gate decision and final count are stated separately", () => {
+  const facts = timing => receiptChecks(timing).map(row => [row.permission, row.exit, row.gate, row.final]);
+  const one = "The database ended with 1 row.", two = "The database ended with 2 rows.";
+  const approved = "The gate read 1 row and approved the release.";
+  const held = "The gate read 2 rows and held the release.";
+  const unique = ["PERMIT", 0, approved, one];
+  assert.deepEqual(Object.fromEntries(gateTimings.map(timing => [timing, facts(timing)])), {
+    clean: [unique, unique],
+    seen: [["WITHHOLD", 1, "The gate skipped its recheck and held the release.", two], unique],
+    before: [["PERMIT", 0, held, two], unique],
+    during: [["PERMIT", 0, approved, two], unique],
+    after: [["PERMIT", 0, approved, two], unique],
+    conflict: [["PERMIT", 0, held, two], unique],
+  });
+  const copy = text(render("before"));
+  assert.match(copy, /Receipt check: expect PERMIT and exit 0\. Separately: The gate read 2 rows and held the release\. The database ended with 2 rows\./);
+  assert.match(copy, /Export once\..+reuse it when you switch timing/);
+  assert.doesNotMatch(copy, /on purpose/);
+  assert.match(text(render("seen")), /expect WITHHOLD and exit 1\. seen-legacy exits 1 on purpose/);
+  assert.match(copy, /It does not approve a release/);
+  assert.match(copy, /It does not test your own service or database/);
+});

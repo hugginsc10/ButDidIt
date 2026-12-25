@@ -1,0 +1,44 @@
+[
+  {
+    "timing": "clean",
+    "title": "No retry",
+    "note": "One request creates one row. Both releases are approved.",
+    "legacy": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42]},
+    "unique": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42]}
+  },
+  {
+    "timing": "seen",
+    "title": "After read 1",
+    "note": "Where repeats are allowed, the caller sees two rows and the receipts withhold approval.",
+    "legacy": {"reads": [1, 2, 2], "receipt": "WITHHOLD", "authorized": false, "rows": [42, 93]},
+    "unique": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42]}
+  },
+  {
+    "timing": "before",
+    "title": "After read 3",
+    "note": "Both sets of receipts pass. Where repeats are allowed, the gate reads again, sees two rows and holds.",
+    "legacy": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": false, "rows": [42, 93]},
+    "unique": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42]}
+  },
+  {
+    "timing": "during",
+    "title": "During gate",
+    "note": "The gate locks out the retry until it commits. Only the unique key stops the second row after that.",
+    "legacy": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42, 93]},
+    "unique": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42]}
+  },
+  {
+    "timing": "after",
+    "title": "After commit",
+    "note": "Both releases were right when they committed. Only the unique key stops the later row.",
+    "legacy": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42, 93]},
+    "unique": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42]}
+  },
+  {
+    "timing": "conflict",
+    "title": "Key conflict",
+    "note": "The retry carries different data. The gate holds where both rows landed. The unique key rejects the change.",
+    "legacy": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": false, "rows": [42, 93]},
+    "unique": {"reads": [1, 1, 1], "receipt": "PERMIT", "authorized": true, "rows": [42]}
+  }
+]

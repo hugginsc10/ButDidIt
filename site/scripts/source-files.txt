@@ -9,6 +9,7 @@ LAB.md
 LICENSE
 PILOT.md
 README.md
+RELEASE_NOTES.md
 SCANNER.md
 SECURITY.md
 action.yml

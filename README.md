@@ -41,11 +41,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command tracks the `main` branch, so it can change between runs. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc20. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@main butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc20 butdidit demo hidden-backup
 ```
+
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc20/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc20/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+
+```sh
+shasum -a 256 --ignore-missing -c SHA256SUMS.txt
+```
+
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc20 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0rc20) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -112,13 +120,17 @@ One lost reply can hide zero rows, one row or two. These scripted examples make 
 python3 butdidit.pyz lab demo
 ```
 
-The [release gate](GATE.md) goes further for one local database. It reads the rows again and records the approval in the same transaction. [Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or [run it locally](EXAMPLES.md#try-the-release-gate).
+The [release gate](GATE.md) goes further for one local database. It reads the rows again and records the approval in the same transaction. [Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or [run it locally](EXAMPLES.md#try-the-release-gate). You can also download the retry you chose as [a test for your repository](GATE.md#keep-a-retry-as-a-test).
 
 ## See how real agents did
 
-Four clients each ran ten controlled tasks on December 24, 2026. All 40 answers were supported, with 24 approvals and 16 holds. In one task the first search stopped early and the lab sent the retry to the wrong folder. All four held the release. Only one asked for another search and found the backup. [Follow every call](https://hugginsc10.github.io/ButDidIt/#results).
+There are two separate studies with the same four clients. Their sessions are counted separately.
 
-Each client ran each task once, so this is not a ranking.
+**24 sessions with 0.1.0rc19, December 25, 2026.** Each client ran six search tasks once. There were 8 supported approvals, 16 supported holds and no unsupported approvals. In one task the search stopped 65 entries early and missed a backup. [Finish that scan yourself](https://hugginsc10.github.io/ButDidIt/#zero-seen) or [see all 24 sessions](https://hugginsc10.github.io/ButDidIt/#rc19-results).
+
+**An earlier pilot of 40 sessions with an rc14 candidate, December 24, 2026.** Each client ran ten lab tasks once. All 40 answers were supported, with 24 approvals and 16 holds. In one task the first search stopped early and the lab sent the retry to the wrong folder. All four held the release. Only one asked for another search and found the backup. [Follow every call](https://hugginsc10.github.io/ButDidIt/#results).
+
+Both samples are small and controlled, with one session per client and task. They are not a ranking and cannot tell you how often an agent fails. Version 0.1.0rc20 adds no live sessions.
 
 ## Run your own pilot
 
@@ -160,6 +172,7 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Pilot](PILOT.md) | Run one agent over all ten tasks, then make a report |
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
-| [Contributing](CONTRIBUTING.md) | Report a case or send a fix |
+| [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc20 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

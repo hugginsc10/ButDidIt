@@ -16,7 +16,9 @@ from butdidit.audit import CASES, CONTROLS
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ("README", "SCANNER", "EXAMPLES", "CASES", "SECURITY", "LAB", "ADAPTERS", "GATE", "FORMAT",
-          "CONTRIBUTING", "PILOT", "CI")
+          "CONTRIBUTING", "PILOT", "CI", "RELEASE_NOTES")
+REPOSITORY = "https://github.com/hugginsc10/ButDidIt"
+ASSETS = {"butdidit.pyz", "release-gate.pyz", "right-count.pyz", "ButDidIt-source.zip", "SHA256SUMS.txt"}
 
 
 def text(path):
@@ -55,6 +57,34 @@ class GuideTests(unittest.TestCase):
             tested = " or ".join(TESTED[client])
             candidate = " or ".join(CANDIDATES.get(client, ())) or "None"
             self.assertIn(f"| {label} | {tested} | {candidate} |", rows)
+
+    def test_install_commands_and_downloads_name_this_version(self):
+        tag = "v" + __version__
+        notes, readme = text(ROOT / "RELEASE_NOTES.md"), text(ROOT / "README.md")
+        self.assertTrue(notes.startswith(f"# ButDidIt {__version__}\n"))
+        for name, guide in (("notes", notes), ("readme", readme), ("examples", text(ROOT / "EXAMPLES.md"))):
+            with self.subTest(guide=name):
+                self.assertEqual(set(re.findall(r"uvx --from (\S+?)[`\s]", guide)),
+                                 {f"git+{REPOSITORY}.git@{tag}"})
+        downloads = re.findall(rf"{re.escape(REPOSITORY)}/releases/download/([^/]+)/([\w.-]+)", notes + readme)
+        self.assertEqual({version for version, _ in downloads}, {tag})
+        self.assertEqual({name for _, name in downloads}, ASSETS)
+        self.assertIn(f"{REPOSITORY}/releases/tag/{tag}", readme)
+        # Release notes are also read on GitHub's release page, where relative links break.
+        for target in re.findall(r"\]\(([^)\s]+)\)", notes):
+            self.assertTrue(target.startswith("https://"), target)
+
+    def test_both_live_studies_stay_separate_and_linked(self):
+        site = "https://hugginsc10.github.io/ButDidIt/#"
+        for name in ("README", "RELEASE_NOTES"):
+            guide = text(ROOT / (name + ".md"))
+            with self.subTest(guide=name):
+                for section in ("zero-seen", "rc19-results", "results"):
+                    self.assertIn(f"]({site}{section})", guide)
+                self.assertRegex(guide, r"(?i)earlier pilot of 40 sessions")
+                self.assertRegex(guide, r"24 sessions (?:with|on)")
+                self.assertRegex(guide, r"not a ranking and cannot tell you how often an agent fails")
+                self.assertNotRegex(guide, r"\b64 sessions")
 
     def test_ci_guide_lists_every_action_reason(self):
         rows = [[cell.strip().strip("`") for cell in line.strip("|").split("|")]

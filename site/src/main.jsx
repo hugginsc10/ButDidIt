@@ -12,6 +12,7 @@ import "./release-gate.css";
 import "./results.css";
 import "./pipeline.css";
 import "./rc19.css";
+import "./invite.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

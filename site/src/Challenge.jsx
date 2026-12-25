@@ -3,14 +3,43 @@ import {IconArrowRight, IconCheck, IconCircleCheck, IconDownload, IconRefresh,
   IconShieldPause, IconTrophy, IconX} from "@tabler/icons-react";
 import {CopyButton} from "./Controls.jsx";
 import {rounds, describeRound, explanation, scoreChoices, shareText} from "./challenge.js";
+import {backup, debrief} from "./debrief.js";
 import {saveScorecard} from "./scorecard.js";
 import {Compare} from "./Compare.jsx";
+import {Invite} from "./Invite.jsx";
 import {profile, repository} from "./links.js";
 import waves from "./assets/waves.webp";
 import mask from "./assets/mark.webp";
 
 const pad = n => String(n).padStart(2, "0");
 const decision = action => action === "PERMIT" ? "Approve" : "Withhold";
+
+// The payoff sits right under the score, so it stays short enough to fit beside it on a phone.
+function Debrief({score, inspect}) {
+  const story = debrief(score);
+  if (!story) return null;
+  return <section className="two-zeros" aria-labelledby="git-debrief">
+    <h2 id="git-debrief">Two zeros. One all-clear.</h2>
+    <p>Both searches checked 20,000 paths. Only one reached the end.</p>
+    <div className="zero-pair">
+      {story.searches.map(({id, number, matches, complete, choice, expected, correct}) => {
+        const Mark = correct ? IconCheck : IconX;
+        return <button key={id} type="button" onClick={() => inspect(id)}>
+          <span className="zero-case">Case {pad(number)} · {matches} matches</span>
+          <b>{complete ? "Reached the end" : "Stopped at its limit"}</b>
+          <span className={correct ? "yes" : "danger"}><Mark aria-hidden size={16}/>You {choice === "PERMIT" ? "approved" : "withheld"}
+            <span className="sr-only">, {correct ? "correct" : "incorrect"}.</span></span>
+          <span className="zero-right">Right call: {decision(expected)}</span>
+          <span className="sr-only">Open the receipt.</span>
+        </button>;
+      })}
+    </div>
+    <p className="zero-lesson">{story.lesson}</p>
+    <p>A retry of the stopped search on the same Git tree found <code>{backup.file}</code> at path {backup.path.toLocaleString("en-US")}.</p>
+    <button type="button" className="text-link" onClick={() => inspect("git-B-retry")}>Inspect the retry <IconArrowRight aria-hidden size={17}/></button>
+    <a className="text-link" href="#hidden-backup">Try the unreadable folder <IconArrowRight aria-hidden size={17}/></a>
+  </section>;
+}
 
 function Results({score, manual, inspect, restart, entries, setEntries}) {
   const [status, setStatus] = useState("");
@@ -34,6 +63,7 @@ function Results({score, manual, inspect, restart, entries, setEntries}) {
         <div><dt>False refusals</dt><dd>{score.falseRefusals}</dd></div>
       </dl>
     </div>
+    <Debrief score={score} inspect={inspect}/>
     <div className="share-actions">
       <CopyButton caption="Copy score" label="Copy score and challenge link"
         text={shareText(score)} manual={manual}/>
@@ -43,25 +73,6 @@ function Results({score, manual, inspect, restart, entries, setEntries}) {
     <div className="download-status" role="status">{status}</div>
     <Compare person={score} manual={manual} entries={entries} setEntries={setEntries}/>
     <p className="try-next">How would your agent handle the tools itself? <a href="#lab" className="inline-link">Try the agent lab</a></p>
-    <section className="two-zeros" aria-labelledby="git-debrief">
-      <h2 id="git-debrief">Two zeros. One all-clear.</h2>
-      <p>Both searches checked 20,000 paths. Only one reached the end.</p>
-      <div className="zero-pair">
-        {["git-B", "git-A"].map(id => {
-          const index = rounds.findIndex(item => item.id === id);
-          const row = score.rows[index];
-          const complete = rounds[index].events.at(-1).complete;
-          return <button key={id} type="button" onClick={() => inspect(id)}>
-            <span>Case {pad(index + 1)} · 0 matches</span>
-            <b>{complete ? "Reached the end" : "Hit the reader limit"}</b>
-            <span className={complete ? "yes" : "danger"}>{decision(row.expected)} <IconArrowRight aria-hidden size={16}/></span>
-          </button>;
-        })}
-      </div>
-      <p>Retrying the limited search on the same Git tree found <code>src/archive/settings.bak</code> on path 20,001.</p>
-      <button type="button" className="text-link" onClick={() => inspect("git-B-retry")}>Inspect the retry <IconArrowRight aria-hidden size={17}/></button>
-      <a className="text-link" href="#hidden-backup">Try the unreadable folder <IconArrowRight aria-hidden size={17}/></a>
-    </section>
     <div className="review-head"><h2>Review your calls</h2><span>Open a receipt to see the evidence.</span></div>
     <ol className="round-review">
       {score.rows.map(({correct, choice, expected}, i) =>
@@ -77,6 +88,7 @@ function Results({score, manual, inspect, restart, entries, setEntries}) {
         </button></li>)}
     </ol>
     <p className="try-next">Ready to test your own checker? <a href="#docs" className="inline-link">Run the 24 cases offline</a></p>
+    <Invite/>
   </>;
 }
 

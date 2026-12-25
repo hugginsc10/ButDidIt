@@ -2,11 +2,11 @@
 
 ## Report a problem privately
 
-Use [GitHub private vulnerability reporting](https://github.com/hugginsc10/ButDidIt/security/advisories/new). Include the version, your operating system, the smallest synthetic example and what you expected.
+[Open an issue](https://github.com/hugginsc10/ButDidIt/issues/new) that only asks for a private contact. If GitHub shows a list of issue types, choose the blank issue. Leave out the details, the affected file and any proof. Say nothing in public about a possible false approval. A maintainer will reply with a private channel.
 
-If that page is unavailable, [open an issue](https://github.com/hugginsc10/ButDidIt/issues/new) that only asks for a private contact. Leave out the details, the affected file and any proof. A maintainer will reply with a private channel.
+Use that channel to send the version, your operating system, the smallest synthetic example and what you expected. **Report every suspected false `PERMIT` this way, even if your example is made up.**
 
-Never send real receipts, credentials, customer data or client logs. An ordinary bug that exposes nobody can go in a public issue.
+Never send real receipts, credentials, customer data or client logs. An ordinary bug that exposes nobody can go in a public issue. So can a [synthetic test case](CONTRIBUTING.md#challenge-butdidit), as long as it is not a suspected false `PERMIT`.
 
 Fixes go into the latest version. Older release candidates do not get separate patches.
 

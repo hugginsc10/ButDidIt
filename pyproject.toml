@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "butdidit"
-version = "0.1.0rc19"
+version = "0.1.0rc20"
 description = "Compare an AI agent's search and write claims with records of its tool calls"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -19,7 +19,7 @@ butdidit = "butdidit.__main__:main"
 
 [tool.uv.build-backend]
 module-root = ""
-source-include = ["tests/*.py", "examples/*.py", "FORMAT.md", "GATE.md", "LAB.md", "ADAPTERS.md", "CASES.md", "CI.md", "action.yml", "CONTRIBUTING.md", "EXAMPLES.md", "PILOT.md", "SCANNER.md", "SECURITY.md", "two_zeros.py"]
+source-include = ["tests/*.py", "examples/*.py", "FORMAT.md", "GATE.md", "LAB.md", "ADAPTERS.md", "CASES.md", "CI.md", "action.yml", "CONTRIBUTING.md", "EXAMPLES.md", "PILOT.md", "RELEASE_NOTES.md", "SCANNER.md", "SECURITY.md", "two_zeros.py"]
 
 [tool.ruff]
 line-length = 100

@@ -7,7 +7,7 @@ Every example here is scripted and works offline in temporary folders. Commands 
 You need Python 3.10+ with SQLite. Git searches, `audit` and the lab also need Git 2.29+.
 
 - **Single file.** Download [butdidit.pyz](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) and run it with `python3`.
-- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@main` before `butdidit`. This tracks the `main` branch. Replace `main` with a commit ID to keep the same version.
+- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc20` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
 - **Source checkout.** Run `python3 -m butdidit` from the root. No install is needed.
 - **Another Python project.** Run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. The `examples/` and demo scripts stay in the source tree.
 
@@ -97,6 +97,10 @@ python3 butdidit.pyz check release-checks/before-unique --json
 ```
 
 Both checks say `PERMIT`. Their three input files are byte-for-byte identical. Only one database still has a single row at authorization. Running `check` again cannot reveal an event that occurred after capture. Run the demo to repeat the writes, inspect the committed records and see which request the gate held.
+
+The folders are named `<timing>-<policy>`, so you can check any of the 12. A `PERMIT` from `check` covers the three saved reads only. The gate's decision and the final count are in the demo's own table.
+
+To keep one pair in your repository, [choose its retry online](https://hugginsc10.github.io/ButDidIt/#release-gate) and download the test. It is a single Python command that makes the writes again and exits 1 if any result changes. [What the test checks](GATE.md#keep-a-retry-as-a-test).
 
 From a source checkout run `python3 -m examples.release_gate --json` to see every delivery attempt. Each service retry gets a new attempt ID while keeping the original submission ID. A release here means a local authorization record. The gate cannot make another service execute exactly once. The host must control the plan and database, trust the collector, require the gate and assign the same business key to every retry. See the [integration guide](GATE.md) for assumptions and limits.
 

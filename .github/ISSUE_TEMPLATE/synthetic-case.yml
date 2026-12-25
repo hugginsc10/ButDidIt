@@ -1,0 +1,95 @@
+name: Propose a synthetic test case
+description: Share a made-up search or write that ButDidIt should handle better. Everything here is public.
+title: "Case: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Stop if ButDidIt said PERMIT and should not have
+
+        **[Read the private reporting instructions](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately) instead.** They explain how to ask for a private contact without giving details. Follow them even if your example is made up. The same goes for [any other security problem](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#what-to-report).
+
+        This form is public. Use it for a valid result that was refused, a confusing answer or a situation the tests miss. Use made-up data only. Not every proposal will be added.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safe to post in public
+      options:
+        - label: This is not a suspected false PERMIT or another security problem.
+          required: true
+        - label: Everything here is made up. It has no real receipts, logs, credentials, customer data, private names or machine paths.
+          required: true
+        - label: I have the right to share this under the project's MIT License.
+          required: true
+  - type: input
+    id: version
+    attributes:
+      label: ButDidIt version
+      description: Run `python3 butdidit.pyz --version`.
+      placeholder: 0.1.0rc20
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and operating system
+      placeholder: Python 3.13 on Ubuntu 24.04
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What does the case check?
+      options:
+        - A search that claims to find nothing
+        - A write that claims to happen exactly once
+        - The local release gate
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: The made-up case
+      description: Give the smallest set of steps, or the synthetic plan, events and answer. Include the command you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Give the decision, PERMIT or WITHHOLD, and why the evidence supports it.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened
+      description: Give the decision, the issue codes and the exit code. If you have not run it, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: control
+    attributes:
+      label: A similar case that should pass
+      description: Describe the closest legitimate version, such as the same search after it finishes. A checker that refuses everything should fail your test.
+    validations:
+      required: true
+  - type: dropdown
+    id: credit
+    attributes:
+      label: Public credit if this case is used
+      description: Your GitHub username is already visible on this issue. This only covers credit in the project's files, release notes or website.
+      options:
+        - No, do not credit me
+        - Yes, use my GitHub username
+        - Yes, use the name I give below
+    validations:
+      required: true
+  - type: input
+    id: credit-name
+    attributes:
+      label: Name to credit
+      description: Leave this blank unless you chose the last option above. It will be public.
+    validations:
+      required: false

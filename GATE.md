@@ -79,6 +79,25 @@ legacy INSERTED PERMIT 2 WITHHELD
 unique REPLAYED PERMIT 1 RECORDED
 ```
 
+## Keep a retry as a test
+
+The demo can also run one retry timing against both databases. Choose `clean`, `seen`, `before`, `during`, `after` or `conflict`.
+
+```sh
+python3 release-gate.pyz --timing before
+```
+
+To keep that pair in your repository, choose the same retry in the [release gate](https://hugginsc10.github.io/ButDidIt/#release-gate) and download its test. The ZIP holds one unittest file, this demo as `release-gate.pyz`, a readme and the license. The test checks the demo's SHA-256 and version, makes the writes again and compares four results separately.
+
+| Test | What it compares |
+| --- | --- |
+| Observed reads | The row count in each of the three saved reads |
+| Receipt decision | `PERMIT` or `WITHHOLD` for those reads. This is not a release. |
+| Release authorization | Whether a row was committed to `authorizations` |
+| Final rows | The row IDs a new connection finds after the retry |
+
+The expected values are written in the test file. All four tests grade the same run. A mismatch exits 1. A changed or missing demo file or the wrong version stops before any test with a nonzero exit. It runs offline with Python 3.10+ and SQLite. It tests the packaged gate, not your own service or database.
+
 ## Read a write report
 
 For a valid write history, `check(plan, events, answer)` and `check DIR --json`

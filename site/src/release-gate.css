@@ -55,6 +55,15 @@
 .gate-tools {display:grid;gap:16px;align-content:start}
 .gate-tools summary {font-size:clamp(16px,1.3vw,19px)}
 .gate-tools .command+p,.gate-tools details .command {margin:15px 0}
+.gate-keep {margin-bottom:0;padding:clamp(20px,2.4vw,36px);background:var(--panel);border:1px solid var(--lime);border-radius:18px}
+.gate-keep .gate-tools {gap:12px}
+.gate-keep .gate-tools .command+p {margin:0}
+.gate-keep .primary {display:flex;width:fit-content;max-width:100%;min-width:0;min-height:50px;font-size:clamp(16px,1.25vw,19px);border-radius:9px;padding:.7em 1.1em}
+.gate-check {border-top:1px solid var(--line);padding:14px 0 16px}
+.gate-check h3 {font-size:18px}
+.gate-check .command {min-height:54px}
+.gate-tools .gate-check p {margin:8px 0 0;font-size:16px}
+.gate-check+p {border-top:1px solid var(--line);padding-top:14px}
 @media(hover:hover) {
   .gate-picker button:hover {border-color:var(--white)}
   .demo-path a:hover {text-decoration:underline;text-underline-offset:5px}
@@ -72,6 +81,8 @@
   .demo-path a {white-space:nowrap}
   .gate .intro {font-size:17px}
   .gate-console {--pad:14px;border-radius:14px;padding-top:15px}
+  .gate-keep {margin-top:20px;padding:18px 14px;gap:16px;border-radius:14px}
+  .gate-keep .primary {width:100%}
   .gate h1 {font-size:clamp(37px,7.25vw,49px)}
   .gate thead th:not(:first-child) {font-size:16px}
   .gate thead th:first-child {font:540 13px Inter,sans-serif}

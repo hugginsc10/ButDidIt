@@ -1,16 +1,8 @@
 import { IconArrowRight, IconCheck, IconChevronRight, IconDatabase, IconKey, IconLock, IconX } from "@tabler/icons-react";
-import recording from "../.generated/release-gate.json" with {type: "json"};
 import { Command, CopyButton, Download } from "./Controls.jsx";
+import { Invite } from "./Invite.jsx";
 import { gateTimings, repository, site } from "./links.js";
-
-const cases = {
-  clean: ["No retry", "One request creates one row. Both databases pass the fresh check and record one local authorization."],
-  seen: ["After read 1", "Where repeats are allowed, the caller spots two rows and holds. The checker accepts the count and flags the change. The unique key keeps the second write from landing."],
-  before: ["After read 3", "The same receipts pass in both cases. A fresh read catches the second row where repeats are allowed. A replay returns the original row under the unique key."],
-  during: ["During gate", "The gate locks out the second writer. Both releases commit with one row. The service retries after commit. Only the unique key keeps the total at one."],
-  after: ["After commit", "The authorization was correct when it committed. A retry arrives later. The gate has finished, so only the database can stop this extra row."],
-  conflict: ["Key conflict", "A different payload arrives under the same key after read three. One database accepts both versions. The other rejects the change and keeps the original."],
-};
+import { cases, exportCommand, kit, pair, policies, receiptChecks } from "./retries.js";
 
 function Reads({counts}) {
   return <span className="gate-reads">
@@ -36,8 +28,41 @@ function Row({label, runs, draw}) {
   return <tr><th scope="row">{label}</th>{runs.map(run => <td key={run.policy}>{draw(run)}</td>)}</tr>;
 }
 
+function KeepRetry({timing, label, manual}) {
+  const {path, file} = kit(timing);
+  return <section className="gate-run gate-keep" aria-labelledby="gate-keep-title">
+    <div>
+      <h2 id="gate-keep-title">Keep this exact test</h2>
+      <p><b>{label}</b>, against both databases. The test makes the writes again and fails if the reads, receipt check, release or final rows change.</p>
+      <p>It tests the packaged ButDidIt gate. It does not test your own service or database.</p>
+    </div>
+    <div className="gate-tools">
+      <Download path={path} className="primary">Download “{label}” test (.zip)</Download>
+      <p>Extract the ZIP and run this in its folder. It needs Python 3.10+ with SQLite and works offline.</p>
+      <Command manual={manual}>{"python3 " + file}</Command>
+      <p>Exit 0 means all four tests passed. Any other exit means one failed, or the kit changed or is incomplete. To keep it, commit the test file and <code>release-gate.pyz</code> together.</p>
+    </div>
+  </section>;
+}
+
+// check grades saved reads. The release and the final count are separate facts, so say so for each.
+function CheckReceipts({timing, label, manual}) {
+  return <details><summary><IconChevronRight aria-hidden size={18}/>Check the “{label}” receipts</summary>
+    <p>Export once. This creates <code>release-checks</code> with the pairs for all six retries, so reuse it when you switch timing. Download the <Download path="files/butdidit.pyz" className="inline-link" icon={false}>full CLI</Download> too. Then run either check below on its own.</p>
+    <Command manual={manual}>{exportCommand}</Command>
+    {receiptChecks(timing).map(check => <div className="gate-check" key={check.policy}>
+      <h3>{check.name}</h3>
+      <Command manual={manual}>{check.command}</Command>
+      <p>Receipt check: expect <b>{check.permission}</b> and exit {check.exit}.{check.exit === 1 && <> <code>{timing + "-" + check.policy}</code> exits 1 on purpose, because its receipts show a second row.</>}</p>
+      <p>Separately: {check.gate} {check.final}</p>
+    </div>)}
+    <p><code>PERMIT</code> means the three saved reads support the caller’s approval. It does not approve a release, and <code>check</code> cannot see the gate’s recheck or the final count. Run <code>python3 release-gate.pyz</code> to see those.</p>
+    <Download path="files/GATE.md">Save the guide</Download>
+  </details>;
+}
+
 export function ReleaseGate({timing, choose, manual}) {
-  const runs = recording.runs.filter(run => run.timing === timing);
+  const runs = pair(timing);
   const [label, reason] = cases[timing];
   return <section id="release-gate" className="section gate" aria-labelledby="gate-title" tabIndex={-1}>
     <header>
@@ -55,8 +80,8 @@ export function ReleaseGate({timing, choose, manual}) {
           <caption className="sr-only">SQLite results for {label}. Counts include all rows under the release key.</caption>
           <thead><tr>
             <th scope="col"><span><IconDatabase aria-hidden size={20}/>Destination</span></th>
-            <th scope="col"><span>Allow repeats</span></th>
-            <th scope="col"><span><IconKey size={20} aria-hidden/>Unique key</span></th>
+            <th scope="col"><span>{policies.legacy}</span></th>
+            <th scope="col"><span><IconKey size={20} aria-hidden/>{policies.unique}</span></th>
           </tr></thead>
           <tbody>
             <Row label="Three reads" runs={runs} draw={run => <Reads counts={run.reads}/>}/>
@@ -84,6 +109,7 @@ export function ReleaseGate({timing, choose, manual}) {
         <CopyButton label="Copy link to this retry" caption="Copy link" text={site + "#release-gate/" + timing} manual={manual}/>
       </div>
     </div>
+    <KeepRetry timing={timing} label={label} manual={manual}/>
     <div className="gate-run">
       <div>
         <h2>Make the writes yourself.</h2>
@@ -96,15 +122,10 @@ export function ReleaseGate({timing, choose, manual}) {
       <div className="gate-tools">
         <Download path="files/release-gate.pyz">Get release-gate.pyz</Download>
         <Command manual={manual}>python3 release-gate.pyz</Command>
-        <details><summary><IconChevronRight aria-hidden size={18}/>Check the receipts separately</summary>
-          <p>Save every packet to a new folder. Download the <Download path="files/butdidit.pyz" className="inline-link" icon={false}>full CLI</Download> too.
-            The second command checks a fixed example, <code>before-legacy</code>. The receipts show one row. The gate found a second row that arrived after the last read.</p>
-          <Command manual={manual}>python3 release-gate.pyz --export release-checks</Command>
-          <Command manual={manual}>python3 butdidit.pyz check release-checks/before-legacy --json</Command>
-          <Download path="files/GATE.md">Save the guide</Download>
-        </details>
+        <CheckReceipts timing={timing} label={label} manual={manual}/>
       </div>
     </div>
+    <Invite/>
     <a className="text-link" href="#right-count">Explore the three-read rule <IconArrowRight size={18} aria-hidden/></a>
   </section>;
 }

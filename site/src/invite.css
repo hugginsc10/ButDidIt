@@ -1,0 +1,17 @@
+/* The invitation after the challenge and the release gate. Both pages set their own type sizes. */
+.invite {margin:clamp(30px,3.4vw,52px) 0 clamp(18px,2vw,30px);padding-top:clamp(24px,2.6vw,40px);border-top:1px solid var(--line);text-align:left}
+.invite h2 {font-size:clamp(27px,2.6vw,38px);font-weight:750;letter-spacing:-.043em;line-height:1.1;margin:0 0 .4em}
+.invite p {font-size:clamp(16px,1.2vw,18px);line-height:1.5;color:var(--gray);letter-spacing:-.008em;margin:0}
+.invite-paths {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:20px 0 16px}
+.invite-paths>div {display:flex;flex-direction:column;gap:8px;padding:clamp(16px,1.6vw,24px);background:var(--panel);border:1px solid var(--border);border-radius:14px}
+.invite-paths>.invite-private {border-color:var(--coral)}
+.invite h3 {display:flex;align-items:center;gap:8px;margin:0;font-size:clamp(18px,1.4vw,21px);font-weight:700;line-height:1.25;letter-spacing:-.025em}
+.invite-private svg {color:var(--coral)}
+.invite-private .text-link svg {color:inherit}
+.invite .text-link {margin-top:auto;font-size:16px}
+.invite .invite-note {font-size:15px;color:var(--muted)}
+@media(max-width:700px) {
+  .invite-paths {grid-template-columns:minmax(0,1fr);gap:10px;margin:16px 0 14px}
+  .invite p {font-size:15px}
+  .invite .invite-note {font-size:14px}
+}

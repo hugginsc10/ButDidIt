@@ -1,0 +1,6 @@
+# SECURITY.md sends people to a blank issue to ask for a private contact. Keep it enabled.
+blank_issues_enabled: true
+contact_links:
+  - name: Suspected false PERMIT or security problem? Read the private reporting instructions
+    url: https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately
+    about: Read these first, even if your example is made up. Do not post any details in a public issue.

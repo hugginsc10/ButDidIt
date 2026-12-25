@@ -62,7 +62,7 @@ The [challenge](https://hugginsc10.github.io/ButDidIt/#challenge) draws ten clai
 
 The challenge saves the round position, choices and a versioned list of public case IDs in this tab's `sessionStorage`. A reload restores the question, feedback or scorecard. Opening a receipt and using **Return to challenge** or Back preserves progress. **Play again** clears the saved round. When storage is unavailable, a notice explains that reloading will reset progress. The scorecard PNG is drawn locally. The shared text includes the player's totals, creator credit and a public challenge link. No answers are uploaded.
 
-The scorecard puts the two 20,000-path Git searches together after the last decision. The replay picker lists missed cases first. Download a case and the CLI, extract the ZIP beside the CLI and run the displayed command. The checker evaluates the recorded agent claim. The player's own choice stays in the browser.
+The two 20,000-path Git searches appear together right under the score, after the last decision. `src/debrief.js` has one account for each of the four ways to judge that pair. It shows the reader's two calls, the right calls and the backup the retry found at path 20,001. It returns nothing until all ten decisions are in. The replay picker lists missed cases first. Download a case and the CLI, extract the ZIP beside the CLI and run the displayed command. The checker evaluates the recorded agent claim. The player's own choice stays in the browser.
 
 **Keep this test** shares the replay picker. Each case maps to a pair in `site/scripts/keeps.json`. The build uses the same recorded input bytes to make a portable unittest file for the clipboard and a kit in `files/keep-*.zip`. The ZIP also contains a readme, the MIT license, the same CLI and `try_it.py`. The demo compares the reference checker with two deliberately weak policies. The copied tests require the developer to wire `your_gate`. The browser never builds Python from a visitor's input.
 
@@ -73,6 +73,12 @@ If you try the sample or select another player while typing, **Resume draft** br
 The browser keeps up to four player labels and scored replies in memory, separate from the optional fixed refusal policy. Labels are self-reported. Reloading the page or choosing Play again clears the comparisons. The copy and save buttons share only the human score. Pasting a prompt into an external chat sends that prompt to the selected service. The browser makes no model calls. The exercise measures decisions about scripted evidence. It cannot establish how an agent would execute an actual search or write.
 
 The [release gate](https://hugginsc10.github.io/ButDidIt/#release-gate) compares a legacy journal and a destination enforcing a unique business key. The build packages [the Python example](examples/release_gate.py) as `release-gate.pyz`, runs it against disposable SQLite files and saves the results to `.generated/release-gate.json`. Six conditions have fixed links under `#release-gate/`. No public run contains private participant data. Verification compares all twelve results with the source and the download and checks each exported packet with the same CLI. This replay uses no browser database or live release service.
+
+**Keep this exact test** offers one download per retry timing, `files/retry-<timing>.zip`. The build fills in `site/scripts/retry/test_retry.py.in` and `README.md.in`, then adds the same `release-gate.pyz` and the license. The kit runs that file in a separate process, so it reuses the example instead of copying its logic. It pins the SHA-256 and version. The expected results for all 12 runs live in `site/scripts/retries.json`. They are written by hand and are never generated from a recording. `site/tests/test_retry_kit.py` runs the kits, changes each result in turn and removes the unique key to prove that they fail. `scripts/verify.py` runs all six again from the built files and checks that a damaged copy fails. The standalone HTML embeds the same ZIPs.
+
+The receipt commands on that page follow the selected timing. They state the `check` result apart from the gate's decision and the final count, because `check` reads only the saved receipts.
+
+The finished challenge and the release gate end with the same invitation. It links to the private reporting instructions in `SECURITY.md` first and then to the public form in `.github/ISSUE_TEMPLATE/synthetic-case.yml`. Both are ordinary links. The page submits nothing.
 
 The [CI gate](https://hugginsc10.github.io/ButDidIt/#pipeline) shows one claim against two repositories. The build runs `scripts/pipeline_preview.py` with the freshly packaged CLI. It commits both repositories to temporary Git folders, reads three folders, scripts an access failure on the fourth and then searches all four. The same grader the GitHub action uses decides each result. Only display fields go into `.generated/pipeline.json`. The browser picks a saved row, and only `PERMIT` shows the simulated deployment as run. Verification replays the script with the download and the source and compares both with the site. The forkable example is a separate repository, and no build or test here depends on it.
 
@@ -97,6 +103,8 @@ python3 -m unittest discover -s site/tests -v
 ```
 
 The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, both standalone SQLite demos and the source ZIP byte for byte with the website downloads built in the same job.
+
+A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. The tag is `v` plus the toolkit version, and [the release notes](RELEASE_NOTES.md) are the release text. When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
 
 ## Recreate or update the recordings
 

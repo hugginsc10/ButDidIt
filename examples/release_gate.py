@@ -12,7 +12,7 @@ from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
 
-from butdidit import check, seal
+from butdidit import __version__, check, seal
 from butdidit.gate import Destination
 from butdidit.wire import WRITE_VERSION, encode
 from examples.receipts import export
@@ -167,9 +167,9 @@ def trial(folder, timing, policy):
     return run, packet
 
 
-def collect():
+def collect(timings=TIMINGS):
     runs, packets = [], {}
-    for timing in TIMINGS:
+    for timing in timings:
         for policy in POLICIES:
             with TemporaryDirectory(prefix="butdidit-gate-") as folder:
                 result, packet = trial(Path(folder).resolve(), timing, policy)
@@ -180,10 +180,13 @@ def collect():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--json", action="store_true", help="print all 12 results as JSON")
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--json", action="store_true", help="print the results as JSON")
     parser.add_argument("--export", type=Path, metavar="NEW_FOLDER", help="save the original receipt packets")
+    parser.add_argument("--timing", choices=TIMINGS,
+                        help="run one retry timing against both databases (default: all six)")
     args = parser.parse_args()
-    demo, packets = collect()
+    demo, packets = collect((args.timing,) if args.timing else TIMINGS)
     if args.export is not None:
         try:
             args.export.mkdir(mode=0o700)
@@ -215,8 +218,9 @@ def main():
     print("During and after concern the local authorization transaction. A busy writer retries once.")
     print("PERMIT grades receipts. Only a recorded row authorizes this simulated release.")
     if args.export is not None:
-        print(f"Saved 12 receipt packets in {args.export}.")
-        print(f"Check an individual folder, for example {args.export / 'before-legacy'}.")
+        sample = (args.timing or "before") + "-legacy"
+        print(f"Saved {len(packets)} receipt packets in {args.export}.")
+        print(f"Check an individual folder, for example {args.export / sample}.")
 
 
 if __name__ == "__main__":

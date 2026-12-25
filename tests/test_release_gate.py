@@ -6,10 +6,10 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from butdidit import check, seal
+from butdidit import __version__, check, seal
 from butdidit.gate import Destination
 from butdidit.wire import encode
-from examples.release_gate import collect
+from examples.release_gate import TIMINGS, collect
 
 
 class ReleaseGateExample(unittest.TestCase):
@@ -112,6 +112,30 @@ class ReleaseGateExample(unittest.TestCase):
             clean = self.packets["clean-legacy"]
             gate = store.authorize(*clean, ready=True, release_id="release-1")
             self.assertEqual((gate["observed_count"], gate["status"]), (2, "WITHHELD"))
+
+    def test_one_timing_runs_the_same_pair_as_the_full_demo(self):
+        def demo(*args):
+            return subprocess.run([sys.executable, "-B", "-m", "examples.release_gate", *args],
+                                  capture_output=True, text=True, timeout=60)
+
+        self.assertEqual(demo("--version").stdout.strip(), __version__)
+        with TemporaryDirectory() as folder:
+            for timing in TIMINGS:
+                dest = Path(folder) / timing
+                pair = [f"{timing}-legacy", f"{timing}-unique"]
+                with self.subTest(timing=timing):
+                    result = demo("--timing", timing, "--json", "--export", str(dest))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout)["runs"], [self.runs[n] for n in pair])
+                    self.assertEqual(sorted(p.name for p in dest.iterdir()), pair)
+            for args, count, sample in (((), 12, "before-legacy"),
+                                        (("--timing", "seen"), 2, "seen-legacy")):
+                dest = Path(folder) / f"text-{count}"
+                output = demo(*args, "--export", str(dest)).stdout
+                self.assertIn(f"Saved {count} receipt packets", output)
+                self.assertIn(str(dest / sample), output)
+                self.assertTrue((dest / sample).is_dir())
+        self.assertEqual(demo("--timing", "later").returncode, 2)
 
     def test_export_replays_without_overwriting(self):
         with TemporaryDirectory() as folder:

@@ -1,0 +1,87 @@
+"""Keep one ButDidIt retry as a regression test. Retry timing: $title.
+
+$note
+
+Each run starts release-gate.pyz, which writes, retries and reads again in two new
+temporary SQLite databases. The tests compare what happened with EXPECTED below.
+Python 3.10+ with SQLite is all you need. Nothing is installed or sent anywhere.
+
+This tests the packaged gate. It does not test your own service or database.
+"""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+
+TIMING = "$timing"
+VERSION = "$version"
+GATE = Path(__file__).resolve().with_name("release-gate.pyz")
+GATE_SHA256 = "$digest"
+
+# Written by hand, not saved from a run. "legacy" allows repeat rows and "unique" has a
+# unique key. Row 42 is the original write. Row 93 is the extra row a retry can add.
+EXPECTED = {
+$expected}
+
+
+def run_gate(*args):
+    """Use a separate process, so another installed ButDidIt is never tested by mistake."""
+    result = subprocess.run([sys.executable, "-IBS", str(GATE), *args],
+                            capture_output=True, text=True, timeout=120)
+    if result.returncode:
+        raise RuntimeError(f"release-gate.pyz exited {result.returncode}. {result.stderr[-500:]}")
+    return result.stdout
+
+
+def replay():
+    """Check the file and its version, then make the writes again."""
+    if sha256(GATE.read_bytes()).hexdigest() != GATE_SHA256:
+        raise RuntimeError("release-gate.pyz changed. Extract the original kit again.")
+    version = run_gate("--version").strip()
+    if version != VERSION:
+        raise RuntimeError(f"Expected ButDidIt {VERSION}, found {version}.")
+    runs = json.loads(run_gate("--timing", TIMING, "--json"))["runs"]
+    if [(run["timing"], run["policy"]) for run in runs] != [(TIMING, name) for name in EXPECTED]:
+        raise RuntimeError("The replay did not cover both databases exactly once.")
+    return {run["policy"]: run for run in runs}
+
+
+class RetryRegression(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Replay once, so all four tests grade the same run. If this fails, no test runs.
+        cls.runs = replay()
+
+    def compare(self, field, observed):
+        for name, expected in EXPECTED.items():
+            with self.subTest(database=name):
+                self.assertEqual(observed(self.runs[name]), expected[field])
+
+    def test_observed_reads(self):
+        self.compare("reads", lambda run: run["reads"])
+
+    def test_receipt_decision(self):
+        # This grades the saved reads. It does not approve a release.
+        self.compare("receipt", lambda run: run["permission"])
+
+    def test_release_authorization(self):
+        # True only when a row was committed to the authorizations table.
+        self.compare("authorized", lambda run: run["authorized"])
+
+    def test_final_rows(self):
+        # Read by a new connection after the retry has finished.
+        self.compare("rows", lambda run: run["row_ids"])
+        for name, expected in EXPECTED.items():
+            with self.subTest(database=name):
+                self.assertEqual(self.runs[name]["final"], len(expected["rows"]))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+
+$license

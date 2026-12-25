@@ -1,8 +1,12 @@
 # Contributing to ButDidIt
 
-Found a case that fools a checker? Open a GitHub issue or pull request with the smallest synthetic example you can share. Include what you expected, what happened and the closest legitimate recovery. A fix that rejects every request should fail your test.
+## Challenge ButDidIt
 
-For a bug report, include the command, Python version, operating system and observed exit code. Keep real receipts, credentials, customer data and machine paths out of reports and commits. Contribute only material you have the right to share under the [MIT License](LICENSE). Report a security problem [privately](SECURITY.md).
+**Suspect a false `PERMIT`? [Read the private reporting instructions](SECURITY.md#report-a-problem-privately) first, even if your example is made up.** That means the checker or gate permitted something the recorded evidence does not support. Do not put any details in a public issue or pull request.
+
+For anything else, [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml). A valid result that was refused, a confusing answer and a situation the tests miss are all useful. The form asks for your version, what you expected, what happened and a similar case that should pass. A fix that rejects every request should fail your test. You choose whether you want public credit. Not every proposal will be added.
+
+You can also open a pull request with the smallest synthetic example you can share. For a bug report, include the command, Python version, operating system and observed exit code. Keep real receipts, logs, credentials, customer data and machine paths out of reports and commits. Contribute only material you have the right to share under the [MIT License](LICENSE).
 
 ## Local checks
 
@@ -55,6 +59,8 @@ In a GitHub checkout, add new toolkit files to `site/scripts/source-files.txt` w
 python3 -IBS site/scripts/package.py --toolkit
 python3 dist/butdidit.pyz suite
 ```
+
+If you change the release gate, also run `python3 -m unittest discover -s site/tests -v`. It rebuilds the six downloadable retry tests and runs each one. Their expected results in `site/scripts/retries.json` are written by hand. Change them only when the intended behavior changes, never to match a new recording.
 
 Website changes and deliberate updates to the recorded cases are covered in `WEBSITE.md` in the GitHub checkout.
 

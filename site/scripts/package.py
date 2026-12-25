@@ -72,12 +72,53 @@ def frozen_inputs(record):
     return f"(\n    {plan!r},\n    (\n{lines}    ),\n    {answer!r},\n)"
 
 
+def templates_in(name):
+    return {p.stem: Template(p.read_text(encoding="utf-8"))
+            for p in (SITE / "scripts" / name).glob("*.in")}
+
+
+def commented(license_text):
+    return "\n".join(("# " + line).rstrip() for line in license_text.decode().splitlines())
+
+
+def retry_kits(gate, version, license_text):
+    """One kit per retry timing. Each runs the packaged gate instead of copying its logic.
+
+    The expected results in retries.json are written by hand. Nothing here reads a
+    recording, so a kit fails if the gate changes.
+    """
+    templates = templates_in("retry")
+    seen = set()
+    for case in json.loads((SITE / "scripts/retries.json").read_bytes()):
+        timing = case["timing"]
+        if not re.fullmatch("[a-z]+", timing) or timing in seen:
+            raise ValueError(f"Invalid or repeated retry {timing}")
+        seen.add(timing)
+        pair = {policy: case[policy] for policy in ("legacy", "unique")}
+        module = "test_butdidit_retry_" + timing
+        table = "\n".join(
+            f"| {label} | " + " | ".join(show(row) for row in pair.values()) + " |"
+            for label, show in (
+                ("Three reads", lambda row: ", ".join(map(str, row["reads"]))),
+                ("Receipt check", lambda row: row["receipt"]),
+                ("Release", lambda row: "Approved" if row["authorized"] else "Held"),
+                ("Final rows", lambda row: str(len(row["rows"]))),
+            ))
+        data = dict(timing=timing, title=case["title"], note=case["note"], module=module,
+                    version=version, digest=sha256(gate).hexdigest(), table=table,
+                    expected="".join(f"    {name!r}: {row!r},\n" for name, row in pair.items()),
+                    license=commented(license_text))
+        yield "retry-" + timing, {
+            module + ".py": templates["test_retry.py"].substitute(data).encode(),
+            "README.md": templates["README.md"].substitute(data).encode(),
+            "release-gate.pyz": gate, "LICENSE": license_text,
+        }
+
+
 def test_kits(records, launcher, license_text):
     """A fixed pair per topic. Nothing about a player belongs in the downloads."""
-    folder = SITE / "scripts"
-    pairs = json.loads((folder / "keeps.json").read_bytes())
-    templates = {p.stem: Template(p.read_text(encoding="utf-8"))
-                 for p in (folder / "keep").glob("*.in")}
+    pairs = json.loads((SITE / "scripts/keeps.json").read_bytes())
+    templates = templates_in("keep")
     seen, keys = set(), set()
     for pair in pairs:
         key = pair["key"]
@@ -100,7 +141,7 @@ def test_kits(records, launcher, license_text):
                     false_refusal=repr("False refusal. " + yes_note),
                     false_approval=repr("False approval. " + no_note),
                     valid=frozen_inputs(records[yes]), invalid=frozen_inputs(records[no]),
-                    license="\n".join(("# " + line).rstrip() for line in license_text.decode().splitlines()))
+                    license=commented(license_text))
         test = templates["test_pair.py"].substitute(data)
         filename = module + ".py"
         name = "keep-" + key.replace("_", "-")
@@ -192,6 +233,10 @@ def website(public):
         allowed.add(kit["path"])
         kits.append(kit)
     (metadata / "keeps.json").write_text(json.dumps(kits) + "\n", encoding="utf-8")
+    gate = (files / "release-gate.pyz").read_bytes()
+    for name, members in retry_kits(gate, info["version"], source["LICENSE"]):
+        write_zip(files / (name + ".zip"), members, name + "/")
+        allowed.add("files/" + name + ".zip")
     unexpected = {p.relative_to(public).as_posix() for p in public.rglob("*")
                   if p.is_file()} - allowed - {"SHA256SUMS.txt"}
     if unexpected:

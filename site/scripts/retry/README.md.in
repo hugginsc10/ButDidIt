@@ -1,0 +1,36 @@
+# Keep this retry: $title
+
+$note
+
+| | Allow repeats (`legacy`) | Unique key (`unique`) |
+| --- | --- | --- |
+$table
+
+The receipt check grades three saved reads. The release is a separate decision. The gate reads the rows again only when the receipts are permitted. If they are withheld, it skips that read and holds the release. Final rows are counted after the retry finishes.
+
+## Run it
+
+Use Python 3.10 or later with its standard SQLite module. Extract the whole ZIP, then run this in the extracted folder.
+
+```sh
+python3 $module.py
+```
+
+It works offline with no install, model or account. It makes the writes again once in temporary databases, and four tests check that same run. Exit 0 means every result matched. A different result exits 1. A changed or missing `release-gate.pyz` or the wrong version stops the run before any test, with one setup error and a nonzero exit. If your launcher is called `python`, use that instead.
+
+## Commit it
+
+Copy these two files into the same test folder and commit both.
+
+- `$module.py`
+- `release-gate.pyz`
+
+If you share the repository, keep the bundled `LICENSE` with these two files.
+
+Unittest and pytest can both discover the test file. It expects ButDidIt $version and checks the SHA-256 of `release-gate.pyz` before running it. To upgrade, replace both files with a newer kit. Do not edit the digest to make a failure go away.
+
+## What a pass means
+
+The packaged gate still behaves this way on your Python and SQLite. It does not test your own service, database or collector. The retry is scripted, and a release here is one local row. To protect a real write, start with the [integration guide](https://github.com/hugginsc10/ButDidIt/blob/main/GATE.md).
+
+[See this retry online](https://hugginsc10.github.io/ButDidIt/#release-gate/$timing) · MIT license in LICENSE

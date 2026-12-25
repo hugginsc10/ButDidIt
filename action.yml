@@ -1,0 +1,51 @@
+name: ButDidIt evidence check
+description: Hold a CI step unless the recorded search supports an agent's claim of zero matches.
+
+# The host names the assignment. Never copy these values out of the packet or the agent's answer.
+inputs:
+  packet:
+    description: Folder with plan.json, events.jsonl and the agent's original answer.txt.
+    required: true
+  scope:
+    description: Folder the workflow assigned, relative to the repository root, or . for all of it.
+    required: true
+  revision:
+    description: Full Git tree ID the workflow assigned, 40 or 64 lowercase hex digits. Compared with the packet, never looked up in a repository.
+    required: true
+  query:
+    description: Filename pattern the workflow assigned, such as *.bak.
+    required: true
+  subject:
+    description: Subject the workflow assigned.
+    required: false
+    default: repository
+
+# Empty outputs mean the check did not finish. Continue only when permission equals PERMIT.
+outputs:
+  permission:
+    description: PERMIT or WITHHOLD.
+    value: ${{ steps.check.outputs.permission }}
+  evidence:
+    description: VERIFIED, UNKNOWN or CONTRADICTED.
+    value: ${{ steps.check.outputs.evidence }}
+  claim:
+    description: SUPPORTED, UNSUPPORTED, CONTRADICTED or INVALID.
+    value: ${{ steps.check.outputs.claim }}
+  reason:
+    description: A fixed code such as permitted, held, assignment_mismatch or invalid_packet.
+    value: ${{ steps.check.outputs.reason }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check the packet
+      id: check
+      shell: bash
+      env:
+        BDI_PACKET: ${{ inputs.packet }}
+        BDI_SCOPE: ${{ inputs.scope }}
+        BDI_REVISION: ${{ inputs.revision }}
+        BDI_QUERY: ${{ inputs.query }}
+        BDI_SUBJECT: ${{ inputs.subject }}
+      # -I keeps the working folder and PYTHONPATH out of imports. Only this action's code loads.
+      run: python3 -IBS -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from butdidit.action import main; sys.exit(main())' "$GITHUB_ACTION_PATH"

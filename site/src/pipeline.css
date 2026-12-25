@@ -1,0 +1,69 @@
+.pipeline-entry {
+  display:flex;align-items:center;justify-content:space-between;gap:14px 32px;width:var(--measure);
+  margin:clamp(28px,3vw,48px) auto 0;padding:clamp(16px,1.7vw,26px) clamp(18px,2.2vw,34px);
+  border:1px solid var(--lime);border-radius:14px;background:#c2fd560c
+}
+.pipeline-entry b {display:block;font-size:clamp(20px,1.9vw,30px);font-weight:720;line-height:1.2;letter-spacing:-.035em}
+.pipeline-entry b+span {display:block;margin-top:.4em;color:var(--gray);font-size:clamp(15px,1.25vw,19px);line-height:1.45}
+.pipeline-go,.pipeline-folders span,.pipeline-flow dd,.pipeline-links,.pipeline .primary {display:flex;align-items:center}
+.pipeline-go {gap:.45em;flex:none;min-height:44px;color:var(--lime);font-size:clamp(16px,1.3vw,20px);font-weight:640}
+.pipeline h1 {max-width:14em}
+.pipeline>.text-link {margin-bottom:12px}
+.pipeline-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pipeline-picker button {
+  min-height:48px;padding:6px 10px;border:1px solid var(--border);border-radius:9px;color:var(--gray);
+  font-size:clamp(15px,1.25vw,19px);font-weight:580;letter-spacing:-.02em
+}
+.pipeline-picker [aria-pressed=true] {background:#c2fd5614;color:var(--lime);border-color:var(--lime)}
+.pipeline .pipeline-claim {margin-top:clamp(18px,2vw,28px);color:var(--white);font-size:clamp(23px,2.3vw,36px);font-weight:720;line-height:1.2;letter-spacing:-.035em}
+.pipeline-claim span {display:block;margin-bottom:.4em;color:var(--muted);font:500 clamp(14px,1.05vw,16px) var(--mono);letter-spacing:0}
+.pipeline .pipeline-count {margin-top:18px;font-size:clamp(15px,1.2vw,18px)}
+.pipeline-folders {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 0;padding:0;list-style:none}
+.pipeline-folders li {
+  display:grid;gap:9px;min-width:0;padding:13px 14px;border:1px solid var(--border);border-radius:10px;
+  background:var(--ink);font:500 clamp(14px,1.08vw,16px)/1.35 var(--mono)
+}
+.pipeline-folders span {gap:7px;min-width:0;overflow-wrap:anywhere}
+.pipeline-folders li>span+span {color:var(--lime)}
+.pipeline-folders .denied {border-style:dashed;border-color:var(--purple)}
+.pipeline-folders .denied>span+span {color:var(--purple)}
+.pipeline-folders .found {border-color:var(--coral)}
+.pipeline-folders .found>span+span {color:var(--coral)}
+.pipeline-flow {grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:18px 0 0;border-block:1px solid var(--line)}
+.pipeline-flow div {padding:15px 0}
+.pipeline-flow div+div {padding-left:20px;border-left:1px solid var(--line)}
+.pipeline-flow dt {font-size:clamp(14px,1.05vw,16px)}
+.pipeline-flow dd {gap:.35em;min-height:1.7em;margin-top:5px;font-size:clamp(17px,1.45vw,22px);font-weight:620}
+.pipeline-flow .badge {font-size:1em}
+.pipeline-why {min-height:8.2em;padding-top:20px}
+.pipeline .pipeline-why h2 {margin:0 0 .35em;font-size:clamp(24px,2.2vw,34px);line-height:1.15;letter-spacing:-.037em}
+.pipeline .pipeline-why p {max-width:44em;font-size:clamp(16px,1.27vw,19px);line-height:1.5}
+.pipeline .pipeline-run {width:fit-content;margin-top:14px}
+.pipeline .primary.small {width:fit-content}
+.pipeline-links {flex-wrap:wrap;gap:0 24px;margin-top:10px}
+.pipeline .gate-tools .raw-panel {margin-top:0}
+@media(hover:hover) {
+  .pipeline-entry:hover {background:#c2fd5617}
+  .pipeline-picker button:hover {border-color:var(--white)}
+}
+/* Tighten the full row of links between the menu breakpoint and a wide window. */
+@media(min-width:861px) and (max-width:1100px) {
+  .site-head nav {gap:clamp(9px,calc(3.3vw - 19px),18px);font-size:clamp(14px,1.6vw,17px)}
+}
+@media(min-width:1101px) and (max-width:1180px) {.site-head nav {gap:16px}}
+@media(max-width:700px) {
+  .pipeline-entry {align-items:flex-start;flex-direction:column}
+  .pipeline-folders {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pipeline-folders li {padding:11px}
+  .pipeline-flow {grid-template-columns:minmax(0,1fr)}
+  .pipeline-flow div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+  .pipeline-flow div+div {padding-left:0;border-left:0;border-top:1px solid var(--line)}
+  .pipeline-flow dd {min-height:0;margin:0;font-size:16px}
+  .pipeline-why {min-height:0}
+  .pipeline .primary.pipeline-run {width:100%;min-height:50px}
+}
+@media(max-width:350px) {
+  .pipeline-folders li {padding:9px;font-size:13px}
+  .pipeline-flow dt {font-size:13px}
+  .pipeline-flow dd,.pipeline-picker button {font-size:14px}
+}

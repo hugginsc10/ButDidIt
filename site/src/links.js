@@ -4,6 +4,7 @@ import {library} from "./examples.js";
 export const site = "https://hugginsc10.github.io/ButDidIt/";
 export const profile = "https://github.com/hugginsc10";
 export const repository = profile + "/ButDidIt";
+export const example = profile + "/ButDidIt-CI-Example";
 export const challengeLink = site + "#challenge";
 export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];
 export const firstCase = "retry-folder";
@@ -42,7 +43,7 @@ export function readPage(href, selected) {
   // Navigating to a section replaces the fragment on standalone files.
   // Keep the open receipt until the reader chooses an explicit #case= link.
   if (url.protocol === "file:" && selected !== undefined &&
-      ["home", "challenge", "lab", "results", "playground", "hidden-backup", "right-count", "docs", "your-input", "about"].includes(hash)) {
+      ["home", "challenge", "lab", "results", "pipeline", "playground", "hidden-backup", "right-count", "docs", "your-input", "about"].includes(hash)) {
     return {id: Object.hasOwn(library, selected) ? selected : null, section: hash, ...known};
   }
   const offline = hash.startsWith("case=");

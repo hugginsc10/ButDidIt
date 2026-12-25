@@ -33,6 +33,8 @@ Symlinks and submodules are never followed, checked out or fetched. The reader c
 
 Try `--limit 1` to see a search that stops early. Skipped entries count toward the limit. Add `--json` for every path, the `skipped` counts and the full result.
 
+To check a real agent's answer in a pipeline, use `collect` from the [CI guide](CI.md). It runs the same search and never scripts the claim.
+
 ## Collect receipts in Python
 
 The trusted host creates the plan before the tool runs. The tool returns what it ran.

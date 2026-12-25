@@ -17,7 +17,7 @@ python3 -m butdidit lab demo
 python3 two_zeros.py
 ```
 
-The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change an operation, check the separate observation and the replay. Keep live run folders outside the checkout. The Git demo also requires Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt. It runs every Python test on Ubuntu and macOS. Windows runs the checker, collector, audit, guide and pilot tests plus the offline commands of the single-file CLI.
+The [agent lab](LAB.md) and its tests need Git 2.29+ and SQLite. If you change an operation, check the separate observation and the replay. Keep live run folders outside the checkout. The Git demo also requires Git. To run all Python toolkit tests together, use `python3 -m unittest discover -v`. CI also checks a real Git search and replays the exported receipt. It runs every Python test on Ubuntu and macOS. Windows runs the checker, collector, action, audit, guide and pilot tests plus the offline commands of the single-file CLI. The Ubuntu toolkit jobs also run `action.yml` from the checkout and require one permit and four holds, each with its expected reason. The [CI guide](CI.md) explains each result.
 
 If pytest is already installed, `python3 -m pytest -q tests examples` runs the same test classes. Use `python3 -m` so the current source package is importable. With an installed wheel, copy [the example](examples/test_your_checker.py) into your own tests.
 

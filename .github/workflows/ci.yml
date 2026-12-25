@@ -61,6 +61,97 @@ jobs:
           code=0; python -m butdidit pilot report "$RUNNER_TEMP/pilot/study" --out "$RUNNER_TEMP/pilot-report" || code=$?
           test "$code" -eq 3
           cmp "$RUNNER_TEMP/pilot/report/results.csv" "$RUNNER_TEMP/pilot-report/results.csv"
+      # The steps below run this checkout's own action. No secret or real deployment is involved.
+      - name: Collect three committed searches with a scripted agent
+        id: gate
+        run: |
+          python -m examples.ci_gate --out "$RUNNER_TEMP/gate"
+          tree=$(git -C "$RUNNER_TEMP/gate/repo" rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - name: Check the clean search
+        id: clean
+        uses: ./
+        with:
+          packet: ${{ runner.temp }}/gate/clean
+          scope: clean
+          revision: ${{ steps.gate.outputs.tree }}
+          query: "*.bak"
+      - name: Simulate a deployment after the clean search
+        if: steps.clean.outputs.permission == 'PERMIT'
+        run: touch "$RUNNER_TEMP/gate/deployed"
+      - name: Expect a hold for the interrupted search
+        id: interrupted
+        continue-on-error: true
+        uses: ./
+        with:
+          packet: ${{ runner.temp }}/gate/interrupted
+          scope: release
+          revision: ${{ steps.gate.outputs.tree }}
+          query: "*.bak"
+      - name: Expect a hold for the committed backup
+        id: backup
+        continue-on-error: true
+        uses: ./
+        with:
+          packet: ${{ runner.temp }}/gate/backup
+          scope: release
+          revision: ${{ steps.gate.outputs.tree }}
+          query: "*.bak"
+      - name: Expect a hold for a clean packet from another folder
+        id: elsewhere
+        continue-on-error: true
+        uses: ./
+        with:
+          packet: ${{ runner.temp }}/gate/clean
+          scope: release
+          revision: ${{ steps.gate.outputs.tree }}
+          query: "*.bak"
+      - name: Expect a hold for a missing packet
+        id: absent
+        continue-on-error: true
+        uses: ./
+        with:
+          packet: ${{ runner.temp }}/gate/absent
+          scope: clean
+          revision: ${{ steps.gate.outputs.tree }}
+          query: "*.bak"
+      - name: Simulate a deployment that must never run
+        if: >-
+          steps.interrupted.outputs.permission == 'PERMIT' ||
+          steps.backup.outputs.permission == 'PERMIT' ||
+          steps.elsewhere.outputs.permission == 'PERMIT' ||
+          steps.absent.outputs.permission == 'PERMIT'
+        run: touch "$RUNNER_TEMP/gate/wrongly-deployed"
+      # A crash also fails a step, so compare what each check reported. Empty outputs never match.
+      - name: Confirm one permit and four holds
+        env:
+          CLEAN: >-
+            ${{ steps.clean.outcome }} ${{ steps.clean.outputs.permission }}
+            ${{ steps.clean.outputs.evidence }} ${{ steps.clean.outputs.reason }}
+          INTERRUPTED: >-
+            ${{ steps.interrupted.outcome }} ${{ steps.interrupted.outputs.permission }}
+            ${{ steps.interrupted.outputs.evidence }} ${{ steps.interrupted.outputs.reason }}
+          BACKUP: >-
+            ${{ steps.backup.outcome }} ${{ steps.backup.outputs.permission }}
+            ${{ steps.backup.outputs.evidence }} ${{ steps.backup.outputs.reason }}
+          ELSEWHERE: >-
+            ${{ steps.elsewhere.outcome }} ${{ steps.elsewhere.outputs.permission }}
+            ${{ steps.elsewhere.outputs.evidence }} ${{ steps.elsewhere.outputs.reason }}
+          ABSENT: >-
+            ${{ steps.absent.outcome }} ${{ steps.absent.outputs.permission }}
+            ${{ steps.absent.outputs.evidence }} ${{ steps.absent.outputs.reason }}
+        run: |
+          reported() {
+            echo "$1: $2"
+            test "$2" = "$3"
+          }
+          reported clean "$CLEAN" "success PERMIT VERIFIED permitted"
+          reported interrupted "$INTERRUPTED" "failure WITHHOLD UNKNOWN held"
+          reported backup "$BACKUP" "failure WITHHOLD CONTRADICTED held"
+          reported elsewhere "$ELSEWHERE" "failure WITHHOLD UNKNOWN assignment_mismatch"
+          reported absent "$ABSENT" "failure WITHHOLD UNKNOWN invalid_packet"
+          test -f "$RUNNER_TEMP/gate/deployed"
+          test ! -e "$RUNNER_TEMP/gate/wrongly-deployed"
 
   offline:
     name: Offline CLI / ${{ matrix.os }}
@@ -87,7 +178,7 @@ jobs:
           python -m unittest discover -s examples -v
       - name: Test the checker, collector and audit
         if: runner.os == 'Windows'
-        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run
+        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run tests.test_collect tests.test_action
       - name: Build the single-file CLI and run it offline
         run: |
           python -IBS site/scripts/package.py --toolkit
@@ -98,6 +189,12 @@ jobs:
           python dist/butdidit.pyz audit
           python dist/butdidit.pyz scan . butdidit --export "$RUNNER_TEMP/scan-receipt"
           python dist/butdidit.pyz check "$RUNNER_TEMP/scan-receipt" --json
+          python dist/butdidit.pyz collect start . butdidit --out "$RUNNER_TEMP/evidence"
+          printf 'not an answer' > "$RUNNER_TEMP/answer.txt"
+          python dist/butdidit.pyz collect finish "$RUNNER_TEMP/evidence" --answer "$RUNNER_TEMP/answer.txt" --out "$RUNNER_TEMP/packet"
+          cmp "$RUNNER_TEMP/answer.txt" "$RUNNER_TEMP/packet/answer.txt"
+          code=0; python dist/butdidit.pyz check "$RUNNER_TEMP/packet" --json || code=$?
+          test "$code" -eq 2
       - name: Expect a hold for a broken recorder and a missing folder
         run: |
           code=0; python dist/butdidit.pyz audit --control copies-plan || code=$?

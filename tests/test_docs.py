@@ -10,12 +10,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from butdidit import CASE_IDS, __version__
+from butdidit.action import REASONS
 from butdidit.agent_host import CANDIDATES, TESTED
 from butdidit.audit import CASES, CONTROLS
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ("README", "SCANNER", "EXAMPLES", "CASES", "SECURITY", "LAB", "ADAPTERS", "GATE", "FORMAT",
-          "CONTRIBUTING", "PILOT")
+          "CONTRIBUTING", "PILOT", "CI")
 
 
 def text(path):
@@ -55,6 +56,15 @@ class GuideTests(unittest.TestCase):
             candidate = " or ".join(CANDIDATES.get(client, ())) or "None"
             self.assertIn(f"| {label} | {tested} | {candidate} |", rows)
 
+    def test_ci_guide_lists_every_action_reason(self):
+        rows = [[cell.strip().strip("`") for cell in line.strip("|").split("|")]
+                for line in text(ROOT / "CI.md").splitlines() if line.startswith("| `")]
+        listed = {row[0]: (row[1], int(row[2])) for row in rows if len(row) == 4}
+        # An unfinished check leaves its outputs empty, so it has no gate to list.
+        gates = {"permitted": "PERMIT", "check_error": "None"}
+        self.assertEqual(listed, {reason: (gates.get(reason, "WITHHOLD"), code)
+                                  for reason, (code, _) in REASONS.items()})
+
     def test_audit_tables_match_the_code(self):
         self.assertEqual(len(CASES), 10)
         rows = [[cell.strip() for cell in line.strip("|").split("|")]
@@ -88,11 +98,13 @@ class GuideTests(unittest.TestCase):
             run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "fixture")
             output = {}
-            for name, count in (("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1)):
+            for name, count in (("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
+                                ("CI", 1)):
                 blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
                 self.assertEqual(len(blocks), count, name)
                 output[name] = [run(sys.executable, "-c", block) for block in blocks]
             self.assertEqual(output["SCANNER"][0].split(), ["VERIFIED", "PERMIT"])
+            self.assertEqual(output["CI"], ["PERMIT\n"])
             self.assertEqual(output["SCANNER"][1].count("True []"), len(CASES))
 
 

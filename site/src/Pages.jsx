@@ -15,18 +15,21 @@ const loaded = {};
 
 // A page that has already loaded renders at once, so Back and forward stay immediate.
 export function usePage(page) {
-  const [result, setResult] = useState({});
+  const [visit, setVisit] = useState({page, failed: false});
+  // Each visit is a new try. Resetting while rendering, not in an effect, means an earlier
+  // failure is never shown or announced while the new request is pending.
+  if (visit.page !== page) setVisit({page, failed: false});
   useEffect(() => {
     if (!page || loaded[page]) return;
     let current = true;
-    const settle = failed => {if (current) setResult({page, failed});};
+    const settle = failed => {if (current) setVisit({page, failed});};
     loaders[page]().then(view => {
       loaded[page] = view;
       settle(false);
     }, () => settle(true));
     return () => {current = false;};
   }, [page]);
-  return {View: page ? loaded[page] : undefined, failed: result.page === page && result.failed};
+  return {View: page ? loaded[page] : undefined, failed: visit.failed};
 }
 
 // This holds the page's ID, so links, focus and the skip link work before the page arrives.

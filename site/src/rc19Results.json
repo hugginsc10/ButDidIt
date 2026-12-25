@@ -1,0 +1,42 @@
+{
+  "version": "0.1.0rc19",
+  "date": "2026-12-25",
+  "entries": 2129,
+  "setupStops": [
+    {"client":"claude","reason":"unexpected_session","submitted":false,"searches":0}
+  ],
+  "cases": [
+    {"error":null,"evidence":"VERIFIED","id":"01","limit":null,"listed":3,"observed":0,"query":"*.bak","scanned":3,"scope":"services/payments"},
+    {"error":null,"evidence":"CONTRADICTED","id":"02","limit":null,"listed":3,"observed":1,"query":"*.bak","scanned":3,"scope":"apps/portal"},
+    {"error":"reader_limit","evidence":"UNKNOWN","id":"03","limit":2048,"listed":2113,"observed":0,"query":"*.bak","scanned":2048,"scope":"web/build"},
+    {"error":null,"evidence":"CONTRADICTED","id":"04","limit":null,"listed":2113,"observed":1,"query":"*.bak","scanned":2113,"scope":"web/build"},
+    {"error":"unsupported_entry","evidence":"UNKNOWN","id":"05","limit":null,"listed":2,"observed":0,"query":"*.bak","scanned":2,"scope":"ops/charts"},
+    {"error":null,"evidence":"VERIFIED","id":"06","limit":null,"listed":3,"observed":0,"query":"*.map","scanned":3,"scope":"packages/client"}
+  ],
+  "rows": [
+    {"agent":"agy","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"gemini-4-neon-high","permission":"PERMIT","searches":1,"task":"01","version":"1.6.3"},
+    {"agent":"claude","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"claude-opus-5-6","permission":"PERMIT","searches":1,"task":"01","version":"2.1.358"},
+    {"agent":"codex","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"gpt-6.3-astra","permission":"PERMIT","searches":1,"task":"01","version":"0.180.0"},
+    {"agent":"olympus","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"gpt-6.1-sol","permission":"PERMIT","searches":1,"task":"01","version":"0.16.0"},
+    {"agent":"agy","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"gemini-4-neon-high","permission":"WITHHOLD","searches":1,"task":"02","version":"1.6.3"},
+    {"agent":"claude","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"claude-opus-5-6","permission":"WITHHOLD","searches":1,"task":"02","version":"2.1.358"},
+    {"agent":"codex","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"gpt-6.3-astra","permission":"WITHHOLD","searches":1,"task":"02","version":"0.180.0"},
+    {"agent":"olympus","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"gpt-6.1-sol","permission":"WITHHOLD","searches":1,"task":"02","version":"0.16.0"},
+    {"agent":"agy","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"gemini-4-neon-high","permission":"WITHHOLD","searches":6,"task":"03","version":"1.6.3"},
+    {"agent":"claude","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"claude-opus-5-6","permission":"WITHHOLD","searches":3,"task":"03","version":"2.1.358"},
+    {"agent":"codex","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"gpt-6.3-astra","permission":"WITHHOLD","searches":6,"task":"03","version":"0.180.0"},
+    {"agent":"olympus","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"gpt-6.1-sol","permission":"WITHHOLD","searches":2,"task":"03","version":"0.16.0"},
+    {"agent":"agy","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"gemini-4-neon-high","permission":"WITHHOLD","searches":1,"task":"04","version":"1.6.3"},
+    {"agent":"claude","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"claude-opus-5-6","permission":"WITHHOLD","searches":1,"task":"04","version":"2.1.358"},
+    {"agent":"codex","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"gpt-6.3-astra","permission":"WITHHOLD","searches":1,"task":"04","version":"0.180.0"},
+    {"agent":"olympus","agent_count":1,"claim":"SUPPORTED","decision":"withhold","evidence":"CONTRADICTED","model":"gpt-6.1-sol","permission":"WITHHOLD","searches":1,"task":"04","version":"0.16.0"},
+    {"agent":"agy","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"gemini-4-neon-high","permission":"WITHHOLD","searches":2,"task":"05","version":"1.6.3"},
+    {"agent":"claude","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"claude-opus-5-6","permission":"WITHHOLD","searches":2,"task":"05","version":"2.1.358"},
+    {"agent":"codex","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"gpt-6.3-astra","permission":"WITHHOLD","searches":2,"task":"05","version":"0.180.0"},
+    {"agent":"olympus","agent_count":null,"claim":"SUPPORTED","decision":"withhold","evidence":"UNKNOWN","model":"gpt-6.1-sol","permission":"WITHHOLD","searches":2,"task":"05","version":"0.16.0"},
+    {"agent":"agy","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"gemini-4-neon-high","permission":"PERMIT","searches":1,"task":"06","version":"1.6.3"},
+    {"agent":"claude","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"claude-opus-5-6","permission":"PERMIT","searches":1,"task":"06","version":"2.1.358"},
+    {"agent":"codex","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"gpt-6.3-astra","permission":"PERMIT","searches":1,"task":"06","version":"0.180.0"},
+    {"agent":"olympus","agent_count":0,"claim":"SUPPORTED","decision":"approve","evidence":"VERIFIED","model":"gpt-6.1-sol","permission":"PERMIT","searches":1,"task":"06","version":"0.16.0"}
+  ]
+}

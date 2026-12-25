@@ -14,6 +14,8 @@ import { library } from "./examples.js";
 import { AgentLab } from "./Lab.jsx";
 import { Challenge } from "./Challenge.jsx";
 import { Results } from "./Results.jsx";
+import { Rc19Results } from "./Rc19Results.jsx";
+import { ZeroSeen, ZeroSeenEntry } from "./ZeroSeen.jsx";
 import { loadProgress, saveProgress } from "./progress.js";
 import { labRoute, localCaseRoute, readPage, repository, resultRoute } from "./links.js";
 
@@ -24,6 +26,8 @@ const pages = {
   results: ["Real agent results · ButDidIt?", "results"],
   challenge: ["Would you approve it? · ButDidIt?", "challenge"],
   pipeline: ["Would you let this agent deploy? · ButDidIt?", "CI gate"],
+  "zero-seen": ["Zero seen. One was there. · ButDidIt?", "scan demo"],
+  "rc19-results": ["RC19 agent results · ButDidIt?", "RC19 results"],
 };
 
 function Header({section}) {
@@ -180,10 +184,13 @@ export function App() {
       {page === "pipeline" && <Pipeline manual={manual}/>}
       {page === "lab" && <AgentLab manual={manual} task={route.task} choose={selectTask}/>}
       {page === "results" && <Results task={route.task} choose={selectResult}/>}
+      {page === "zero-seen" && <ZeroSeen/>}
+      {page === "rc19-results" && <Rc19Results/>}
       {page === "challenge" && <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
         entries={entries} setEntries={setEntries}/>}
       {!page && <>
         <Hero watch={open("film")}/>
+        <ZeroSeenEntry/>
         <PipelineEntry/>
         <Trace manual={manual} inspect={inspect}/>
         <MoreDemos/>

@@ -123,7 +123,7 @@ export function finding(row) {
     (left ? ` The ${left} calls left could not cover the ${row.required - row.reads} missing reads.` : " All six calls were used.");
 }
 
-function cell(value) {
+export function cell(value) {
   if (typeof value === "number") return String(value);
   // A spreadsheet can run text that starts with one of these characters.
   return '"' + (/^[=+\-@\t\r]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"';

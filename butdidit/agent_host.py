@@ -328,7 +328,8 @@ def installed(name, binary, runtime=()):
 class Session:
     def __init__(self, runner, model, task, prompt, act, deadline):
         self.name, self.model, self.prompt, self.act = runner, model, prompt, act
-        self.tools = lab.TOOLS[task]
+        # A lab task by name, or the descriptions of a host's own bound tools.
+        self.tools = lab.TOOLS[task] if isinstance(task, str) else task
         self.deadline = deadline
         self.steps = []
         self.meta = dict(client=runner, model=None, version=None, submitted=False)

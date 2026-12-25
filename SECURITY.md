@@ -17,6 +17,7 @@ Fixes go into the latest version. Older release candidates do not get separate p
 - An action run that permits a packet for another assignment, or prints text from a packet
 - A lab run whose record differs from what the tool did
 - A live adapter that exposes a credential or lets a client use a tool it was not given
+- A `verify` run that starts a client without `--live`, sends a filename or local path, or permits a stopped session
 
 ## What is trusted
 
@@ -30,6 +31,7 @@ The host that writes the plan, the collector that records events, Python, Git, S
 - **`audit_scanner` runs your function in the same process.** Do not pass it code you would not run yourself.
 - **The release gate covers one local SQLite database.** It cannot make another service act once. See [its limits](GATE.md).
 - **Live adapters are macOS-only and opt in.** They use your installed client and its sign-in. Read [their trust limits](ADAPTERS.md#trust-and-limits) first.
+- **`verify --live` tells a provider about your repository.** It sends the folder and pattern you typed, the Git tree ID and match counts. It sends no filenames, file contents or local paths. Do not put a secret in a folder name or pattern. The saved folder is private and holds the agent's original reply. See [what leaves your machine](ADAPTERS.md#review-your-own-repository).
 - **A pilot study folder is private.** It holds full prompts, calls and answers. Its report leaves those out but shows your title, client names and models. The report finds changed files. It cannot prove who ran a session. See [the pilot guide](PILOT.md#keep-packets-private).
 
 ButDidIt is a development and testing tool. A pass does not certify an agent, a collector or a deployment.

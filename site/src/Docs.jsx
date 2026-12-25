@@ -56,6 +56,23 @@ export function Docs({manual, watchGit}) {
         <p>The search is real. The claim of zero matches is scripted by the command, with no agent involved. A match, a missing folder or an interrupted search exits 1. So does a search that skipped a symlink or submodule.</p>
       </div>
     </div>
+    <section className="quickstart" id="your-agent" tabIndex={-1} aria-labelledby="your-agent-title">
+      <div>
+        <h3 id="your-agent-title">Bring your own agent</h3>
+        <p>Ask your own signed-in client whether a committed folder has no matching files. It decides when to search. ButDidIt runs each search and checks the original answer against the record.</p>
+        <p><strong>The agent gets one search tool and up to six calls.</strong> It gets no shell, filenames or file contents. A stopped session, a partial search or a malformed answer never gets <code>PERMIT</code>.</p>
+        <p>Live runs need macOS and an accepted build of Claude Code, Codex, Antigravity or Hermes for <code>olympus</code>. Codex and <code>olympus</code> also need <code style={{whiteSpace: "nowrap"}}>--model</code>.</p>
+        <a className="text-link" href={repository + "/blob/main/ADAPTERS.md#review-your-own-repository"}>Set up a client and read the limits <IconChevronRight size={18} aria-hidden/></a>
+      </div>
+      <div className="commands">
+        <p><strong>1. Preview offline.</strong> See the exact text a live run would send. This starts no client and saves nothing.</p>
+        <Command manual={manual}>python3 butdidit.pyz verify --agent claude --repo . --scope src --query '*.bak' --out ../receipt</Command>
+        <p><strong>2. Opt in to one live session.</strong> <code>--live</code> sends the folder name, pattern, Git tree ID and match counts to your client’s provider. It may cost money or use a plan allowance.</p>
+        <Command manual={manual}>python3 butdidit.pyz verify --agent claude --repo . --scope src --query '*.bak' --live --out ../receipt</Command>
+        <p><strong>3. Replay it offline.</strong> A held approval exits 1, even when holding was the right answer.</p>
+        <Command manual={manual}>python3 butdidit.pyz check ../receipt --json</Command>
+      </div>
+    </section>
     <div className="quickstart">
       <div>
         <h3>Gate a CI step</h3>
@@ -181,6 +198,7 @@ export function Docs({manual, watchGit}) {
         <p>For <code>lab run</code> and <code>lab verify</code>, 0 means permitted and 1 means withheld. An intact run with a malformed answer exits 1. A damaged packet, usage error or environment failure exits 2.</p>
         <p>For <code>lab compare</code>, 0 means all runs permit, 1 means at least one withheld and 2 means the comparison failed. Choose distinct runs of the same task. Add <code>--case CASE</code> to verification and comparison commands to check your original assignment. A mismatch exits 2.</p>
         <p>For <code>agent run</code>, 0 means permitted, 1 means an answer was withheld and 2 means a command, local setup or file error. Exit 3 means the session stopped, no final answer arrived or evidence is missing. Check <code>adapter.problem</code> and <code>result.stop</code> before interpreting the result. If the offline check rejects the client version, it exits 2 before creating the folder, so you can reuse the name. A version or sign-in problem found during a live session can exit 3 and leave a packet with zero calls. Use a new folder after that.</p>
+        <p>For <code>verify</code>, 0 means the preview is ready or the live answer is permitted. Exit 1 means the agent answered and permission was withheld, 2 means a setup or file problem, and 3 means the session stopped or gave no answer. Read <code>outcome</code> to tell a supported hold from an unsupported approval.</p>
         <p>For <code>pilot run</code>, <code>pilot resume</code> and <code>pilot report</code>, 0 means every assignment has a supported answer, including a supported hold. Exit 1 means an answer is unsupported or malformed. Exit 2 means the study or client setup is not valid. Exit 3 means a run is missing, changed, stopped, has no answer or has a client status that does not match its assignment or replay. The <code>pilot demo</code> exits 0 when every planted fault is caught.</p>
         <p>Ctrl-C exits 130. If you stopped between calls, replay the saved work with <code>lab verify DIR --case CASE</code>. A replay that confirms a hold exits 1.</p>
         <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>

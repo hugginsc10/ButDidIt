@@ -63,6 +63,16 @@ python3 butdidit.pyz audit
 python3 butdidit.pyz audit --control copies-plan
 ```
 
+## Bring your own agent
+
+Ask your own signed-in client whether a committed folder is free of backups, then check its answer against the searches that ran. This first command is an offline preview. It shows exactly what would be sent and starts nothing.
+
+```sh
+python3 butdidit.pyz verify --agent claude --repo . --scope src --query '*.bak' --out ../receipt
+```
+
+Add `--live` to run one real session on macOS with `claude`, `codex`, `agy` or `olympus`. It may cost money or use a plan allowance. That client's provider receives the task with the relative folder and pattern you typed and the Git tree ID. For each search it also receives the match count, whether the search completed, any error code and a receipt ID. ButDidIt sends no repository filenames or file contents. The agent gets one search tool and no shell. Only a complete search that supports the answer gets `PERMIT`. [Set up a client and read the limits](ADAPTERS.md#review-your-own-repository).
+
 ## Check your own search tool
 
 Your code declares the plan. Your tool returns a `SearchResult` that describes what it ran. The collector saves that result, even when it differs from the plan.
@@ -126,7 +136,7 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 - [Give an agent a disposable task](LAB.md) in Git or SQLite, or [explore the lab online](https://hugginsc10.github.io/ButDidIt/#lab).
 - [Test your own checker](CASES.md) against 24 regression cases. Refusing everything scores 20 and blocks every valid approval.
 
-**Live clients are optional.** On macOS the [adapters](ADAPTERS.md) can run an installed Codex, Claude Code or Antigravity client. A live run sends a synthetic task to that client's provider and can use paid quota. Everything else on this page keeps your data on your machine and needs no account.
+**Live clients are optional.** On macOS the [adapters](ADAPTERS.md) can run an installed Codex, Claude Code or Antigravity client. A live lab run sends a synthetic task to that client's provider. A live `verify` sends the folder name, pattern and search results without filenames. Both can use paid quota. Everything else on this page keeps your data on your machine and needs no account.
 
 ## What it cannot do
 
@@ -146,7 +156,7 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Examples](EXAMPLES.md) | Run the Git, SQLite, release gate and film examples |
 | [Cases](CASES.md) | Test a checker, read results and exit codes |
 | [Lab](LAB.md) | Give any agent a disposable task |
-| [Adapters](ADAPTERS.md) | Run a signed-in client on macOS |
+| [Adapters](ADAPTERS.md) | Run a signed-in client on macOS, in the lab or on your own repository |
 | [Pilot](PILOT.md) | Run one agent over all ten tasks, then make a report |
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |

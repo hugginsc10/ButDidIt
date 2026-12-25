@@ -130,3 +130,22 @@ test("the page separates readable model names from IDs and links to the input fo
   assert.deepEqual(readPage("file:///demo.html#your-input", "lost-reply"),
     {section: "your-input", id: "lost-reply"});
 });
+
+test("the docs preview a review of your own repository before the live command", () => {
+  const page = readFileSync(new URL("../src/Docs.jsx", import.meta.url), "utf8");
+  const section = page.split('id="your-agent"')[1].split("</section>")[0];
+  const commands = [...section.matchAll(/<Command manual=\{manual\}>(.+)<\/Command>/g)].map(match => match[1]);
+  const review = "python3 butdidit.pyz verify --agent claude --repo . --scope src --query '*.bak'";
+  assert.deepEqual(commands, [
+    review + " --out ../receipt", review + " --live --out ../receipt",
+    "python3 butdidit.pyz check ../receipt --json",
+  ]);
+  assert.match(section, /may cost money/);
+  const guide = readFileSync(new URL("../../ADAPTERS.md", import.meta.url), "utf8");
+  for (const command of commands) assert.ok(guide.includes("\n" + command + "\n"), command);
+  assert.match(section, /ADAPTERS\.md#review-your-own-repository/);
+  assert.match(guide, /^## Review your own repository$/m);
+  assert.equal(readPage(site + "#your-agent").section, "your-agent");
+  assert.deepEqual(readPage("file:///demo.html#your-agent", "lost-reply"),
+    {section: "your-agent", id: "lost-reply"});
+});

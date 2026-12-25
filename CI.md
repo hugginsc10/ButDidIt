@@ -34,6 +34,8 @@ The reply is copied exactly. A missing ID stays missing and a malformed reply st
 
 Neither command grades the claim. Exit 0 means the folder was saved, whatever the search found. Exit 1 means `start` timed out and has no receipt, so no claim can pass. Exit 2 is a setup or input error. [`scan`](SCANNER.md#scan-a-repository) is a separate command that tests its own scripted claim.
 
+To let a signed-in client on your own Mac choose when to search, use [`verify`](ADAPTERS.md#review-your-own-repository). It saves the same three files.
+
 The same two steps work in Python.
 
 ```python

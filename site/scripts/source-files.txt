@@ -37,6 +37,7 @@ butdidit/pilot_study.py
 butdidit/search.py
 butdidit/search_cli.py
 butdidit/suite.py
+butdidit/verify.py
 butdidit/wire.py
 demo/ButDidIt.mp4
 demo/ButDidIt.vtt
@@ -87,4 +88,5 @@ tests/test_right_count.py
 tests/test_search.py
 tests/test_sqlite_write.py
 tests/test_two_zeros.py
+tests/test_verify.py
 two_zeros.py

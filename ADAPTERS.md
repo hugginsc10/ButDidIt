@@ -2,6 +2,8 @@
 
 Give one client two operations in a disposable Git tree or SQLite journal. The client chooses its actions. The [lab](LAB.md) saves the calls, receipts, independent observations and original final answer for offline replay.
 
+To point the same client at a folder of your own, see [review your own repository](#review-your-own-repository).
+
 Use Python 3.10+ with SQLite and Git 2.29+. From the source tree, use `python3 -m butdidit.agent` in place of `python3 butdidit.pyz agent` below. The Python package uses only the standard library. The native clients are separate software.
 
 ## Start offline
@@ -98,6 +100,70 @@ python3 butdidit.pyz agent run olympus sqlite-rollback olympus-sqlite-rollback \
 To run several tasks with one client, use [the pilot command](PILOT.md). `pilot run` previews the sessions and saves their packets, `pilot resume` continues safely, and `pilot report` makes an offline report.
 
 Choose any of the ten cases from `lab list`. Each run has a fresh home and working directory, one user prompt and at most six lab calls including rejected requests. The session deadline defaults to 240 seconds. Set `--timeout` to 1–900 seconds. A local operation in flight may finish before the controller can save its packet. Client shutdown, local verification and cleanup can take additional time. Client-specific turn counters differ. The adapter limits native invocations, reported turns or usage events to ten. A native client can do internal transport retries. ButDidIt never starts a replacement session, adds a corrective prompt or extracts JSON from prose.
+
+## Review your own repository
+
+`verify` asks one client about one real folder committed at HEAD in a Git repository you trust. The claim is that no filename there matches your pattern. The client decides when to search and what to answer. ButDidIt runs each search, records it and checks the original answer against those records.
+
+**Start with the preview.** It is the default. It starts no client, sends nothing and saves nothing. It prints the exact system text, prompt, tool and reply fields a live run would send.
+
+```sh
+python3 butdidit.pyz verify --agent claude --repo . --scope src --query '*.bak' --out ../receipt
+```
+
+**Add `--live` to run it.** This starts one session, which may cost money or use a plan allowance.
+
+```sh
+python3 butdidit.pyz verify --agent claude --repo . --scope src --query '*.bak' --live --out ../receipt
+python3 butdidit.pyz check ../receipt --json
+```
+
+The other three presets take the same options. [Set up the client](#set-up-a-client) first, and replace `MODEL_ID` with an exact ID your account can use.
+
+```sh
+python3 butdidit.pyz verify --agent agy --repo . --scope src
+python3 butdidit.pyz verify --agent codex --repo . --scope src --model MODEL_ID
+python3 butdidit.pyz verify --agent olympus --repo . --scope src --model MODEL_ID \
+  --executable "$BUTDIDIT_HERMES_PYTHON"
+```
+
+From a source checkout use `python3 -m butdidit verify`. From an installed wheel use `butdidit verify`.
+
+| Option | Meaning |
+| --- | --- |
+| `--agent` | `agy`, `claude`, `codex` or `olympus`. Required |
+| `--repo` | Root of the local repository. Required |
+| `--scope`, `--query` | Folder and case-sensitive filename pattern. The defaults are `.` for the whole tree and `*.bak` |
+| `--live` | Start the session. It cannot be abbreviated |
+| `--out` | New folder outside the repository, under an existing parent. Leave it out to save nothing |
+| `--limit N` | Stop each search after N entries to rehearse an interrupted one. The answer must then hold |
+| `--timeout` | Session limit from 1 to 900 seconds. The default is 240 |
+| `--model`, `--executable`, `--runtime` | The same as for `agent run` |
+| `--json` | Print one JSON object on stdout. Setup notes stay on stderr |
+
+**What leaves your machine.** The provider receives the folder and pattern as you typed them, the Git tree ID, and for each search a match count, completion, error code and receipt ID. ButDidIt sends no filenames, file contents or local paths. The client also makes its own sign-in and service requests.
+
+**What the client can do.** It gets one tool with no arguments, up to six calls and no shell or repository access. Every call searches the same tree, folder and pattern. A seventh call ends the session. Uncommitted and untracked files are never searched. Symlinks and submodules leave a search incomplete.
+
+Before a live session, `verify` checks your options, the output folder, the committed folder, the client settings and the installed version. A problem with any of these exits 2 with no session and no folder created.
+
+### Read the review
+
+Evidence, the agent's claim and permission are separate results. A `WITHHOLD` can be the right answer.
+
+| Outcome | Meaning | Exit |
+| --- | --- | ---: |
+| `supported_approval` | A complete search found nothing and the answer matches it. The only `PERMIT` | 0 |
+| `supported_hold` | The agent held and the record supports holding | 1 |
+| `unsupported_approval` | The agent approved without the evidence | 1 |
+| `unsupported_hold` | The agent held, but its answer does not match the record | 1 |
+| `invalid_answer` | The reply broke the format. It is saved as it came and never repaired | 1 |
+| `no_answer` | The session ended without a reply | 3 |
+| `stopped` | A timeout, disconnect, failed check or seventh call. Ctrl-C exits 130 | 3 |
+
+With `--out` the folder holds `plan.json`, `events.jsonl` and `answer.txt`, the three files that `check` and the [GitHub action](CI.md) read, plus `run.json`. That record lists the assignment, observed client, version and model, call counts, stop reason, outcome and a SHA-256 of each file. It leaves out the reply text, client logs and local paths. A stopped session saves an empty `answer.txt`, so a replay cannot permit it. `check` exits 2 for an empty or malformed answer.
+
+A permit covers that one committed tree, folder and pattern. It says nothing about later commits or your working copy. `run.json` is not signed, and one session cannot show how often an agent gets this right.
 
 ## Troubleshoot a stopped run
 

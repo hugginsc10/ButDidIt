@@ -178,7 +178,7 @@ jobs:
           python -m unittest discover -s examples -v
       - name: Test the checker, collector and audit
         if: runner.os == 'Windows'
-        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run tests.test_collect tests.test_action
+        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run tests.test_collect tests.test_action tests.test_verify
       - name: Build the single-file CLI and run it offline
         run: |
           python -IBS site/scripts/package.py --toolkit
@@ -195,6 +195,13 @@ jobs:
           cmp "$RUNNER_TEMP/answer.txt" "$RUNNER_TEMP/packet/answer.txt"
           code=0; python dist/butdidit.pyz check "$RUNNER_TEMP/packet" --json || code=$?
           test "$code" -eq 2
+      # No client is installed here, so the preview shows the task and exits 2. Never add --live.
+      - name: Preview an agent review without a client
+        run: |
+          code=0; python dist/butdidit.pyz verify --agent claude --repo . --scope butdidit --json > "$RUNNER_TEMP/preview.json" || code=$?
+          test "$code" -eq 2
+          grep -q '"live": false' "$RUNNER_TEMP/preview.json"
+          grep -q '"ready": false' "$RUNNER_TEMP/preview.json"
       - name: Expect a hold for a broken recorder and a missing folder
         run: |
           code=0; python dist/butdidit.pyz audit --control copies-plan || code=$?

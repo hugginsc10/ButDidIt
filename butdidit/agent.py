@@ -34,20 +34,14 @@ def select(name, executable, model, runtime):
     return settings, label(model) if model else None
 
 
-def run(runner, case, directory, *, executable=None, model=None, runtime=None, timeout=240):
-    """One fresh session. Return the standard result alongside independent client status."""
-    need(runner in VERSIONS and case in lab.CASES, "unknown_selection")
-    need(type(timeout) is int and 1 <= timeout <= 900, "timeout_range")
-    settings, model = select(runner, executable, model, runtime)
+def connect(runner, settings, model, task, deadline, info):
+    """Return one native session as agent(prompt, act). Client status goes in info."""
     from . import agent_mcp, agent_rpc
 
     adapter = agent_mcp if runner in ("agy", "claude") else agent_rpc
-    task = "scan" if case.startswith("git-") else "write"
-    started = time.monotonic()
-    info = {}
 
     def respond(prompt, act):
-        s = Session(runner, model, task, prompt, act, started + timeout)
+        s = Session(runner, model, task, prompt, act, deadline)
         try:
             text = adapter.run(s, *settings)
             if text is None or text == "":
@@ -67,8 +61,19 @@ def run(runner, case, directory, *, executable=None, model=None, runtime=None, t
             raise ConnectionError from None
         finally:
             info.update(s.meta)
+    return respond
 
-    result = lab.run(case, directory, respond)
+
+def run(runner, case, directory, *, executable=None, model=None, runtime=None, timeout=240):
+    """One fresh session. Return the standard result alongside independent client status."""
+    need(runner in VERSIONS and case in lab.CASES, "unknown_selection")
+    need(type(timeout) is int and 1 <= timeout <= 900, "timeout_range")
+    settings, model = select(runner, executable, model, runtime)
+    task = "scan" if case.startswith("git-") else "write"
+    started = time.monotonic()
+    info = {}
+    result = lab.run(case, directory,
+                     connect(runner, settings, model, task, started + timeout, info))
     info.update(elapsed_ms=int((time.monotonic() - started) * 1000),
                 outcome=result.get("stop", result["runner"]))
     return dict(adapter=info, result=result)

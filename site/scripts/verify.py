@@ -319,6 +319,7 @@ def verify_source(base, root, records):
         require(json.loads(replay) == pipeline, "Stale CI gate walkthrough")
     gate, _ = run(src, ["-m", "examples.ci_gate"])
     require(gate.count(" PERMIT ") == 1 and gate.count("did not run") == 2, "CI gate example")
+    run(src, ["-m", "examples.ci_gate", "--out", str(base / "review-gate")])
     for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
         names, _ = run(cwd, [*launcher, "agent", "list"])
         require(names == listing, "Inconsistent adapter versions")
@@ -330,6 +331,14 @@ def verify_source(base, root, records):
             check, _ = run(cwd, [*launcher, "agent", "doctor", "codex", "--executable", path], 2)
             expected = reason if supported else "requires_macos_sandbox"
             require(check.startswith(f"codex {expected}\nOffline only."), f"Expected {expected}")
+        # A review without --live is a preview. Never pass --live here.
+        raw, _ = run(cwd, [*launcher, "verify", "--agent", "claude", "--repo",
+                           str(base / "review-gate/repo"), "--scope", "clean",
+                           "--executable", sys.executable, "--json"], 0 if supported else 2)
+        preview = json.loads(raw)
+        require((preview["live"], preview["ready"]) == (False, supported), "Agent review preview")
+        require("clean/ and its subfolders" in preview["sends"]["prompt"]
+                and "review-gate" not in raw, "Agent review disclosure")
         names, _ = run(cwd, [*launcher, "lab", "list"])
         require(sorted(names.splitlines()) == sorted(json.loads(lab)), "Agent lab task list")
         run(cwd, [*launcher, "lab", "demo", "--procedure", "--export", "read-demo"])

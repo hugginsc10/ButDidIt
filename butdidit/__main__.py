@@ -204,6 +204,9 @@ def main(argv=None):
     if argv[:1] == ["collect"]:
         from .collect import main as collect_main
         return collect_main(argv[1:])
+    if argv[:1] == ["verify"]:
+        from .verify import main as verify_main
+        return verify_main(argv[1:])
 
     parser = argparse.ArgumentParser(prog="butdidit", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -212,6 +215,7 @@ def main(argv=None):
     sub.add_parser("lab", help="run and verify agent tasks in disposable Git and SQLite workspaces")
     sub.add_parser("pilot", help="run your agent over the lab tasks, then make an offline report")
     sub.add_parser("collect", help="record a Git search for CI, then save an agent's exact answer")
+    sub.add_parser("verify", help="have your own agent review a committed folder, preview first")
     demo = sub.add_parser("demo", help="show scripted failure and recovery examples")
     demo.add_argument("example", nargs="?", choices=["hidden-backup"],
                       help="plant a backup and compare two collectors and a retry")

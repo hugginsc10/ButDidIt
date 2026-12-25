@@ -1,6 +1,6 @@
 import {IconArrowLeft, IconArrowRight, IconDownload} from "@tabler/icons-react";
 import {Badge} from "./Controls.jsx";
-import {names} from "./results.js";
+import {names} from "./saved.js";
 import {amount, cases, clients, count, csv, day, decision, entries, number, product, rows, rowsFor, scene,
   setupStops, summary, version} from "./rc19.js";
 

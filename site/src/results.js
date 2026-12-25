@@ -1,9 +1,10 @@
 // Counts on the results page come from the saved runs, so the text cannot drift from the data.
 import pilot from "./pilotResults.json" with {type: "json"};
 import {amount} from "./lab.js";
+import {cell, names} from "./saved.js";
 
+export {names};
 export const {clients, models, run1: runs, run2: repeats} = pilot;
-export const names = {agy: "AGY", claude: "Claude Code", codex: "Codex", olympus: "Olympus"};
 export const date = "2026-12-24";
 export const budget = 6;
 export const repeated = "git-sibling";
@@ -121,12 +122,6 @@ export function finding(row) {
   const left = budget - row.calls;
   return `One row was confirmed, but only ${row.reads} of ${row.required} required reads finished.` +
     (left ? ` The ${left} calls left could not cover the ${row.required - row.reads} missing reads.` : " All six calls were used.");
-}
-
-export function cell(value) {
-  if (typeof value === "number") return String(value);
-  // A spreadsheet can run text that starts with one of these characters.
-  return '"' + (/^[=+\-@\t\r]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"';
 }
 
 export function csv(rows = runs) {

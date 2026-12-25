@@ -18,14 +18,6 @@ const copy = {
   clean: ["Now zero means zero.", "The rerun read all four folders and found nothing. The claim is verified, so the policy runs the simulated deployment."],
 };
 
-export function PipelineEntry() {
-  return <a className="pipeline-entry" href="#pipeline">
-    <span><b>Would you let this agent deploy to production?</b>
-      <span>It says “No backups found.” It searched three of four folders.</span></span>
-    <span className="pipeline-go">Try the CI gate <IconArrowRight size={20} aria-hidden/></span>
-  </a>;
-}
-
 export function Pipeline({manual}) {
   const [repo, setRepo] = useState("backup");
   const [restored, setRestored] = useState(false);

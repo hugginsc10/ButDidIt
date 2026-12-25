@@ -4,22 +4,18 @@ import mask from "./assets/mark.webp";
 import waves from "./assets/waves.webp";
 import { CopyDialog, Film, HowItWorks } from "./Controls.jsx";
 import { Trace } from "./Trace.jsx";
-import { ReleaseGate } from "./ReleaseGate.jsx";
 import { RightCount } from "./RightCount.jsx";
 import { HiddenBackup } from "./HiddenBackup.jsx";
-import { Pipeline, PipelineEntry } from "./Pipeline.jsx";
+import { PipelineEntry, ZeroSeenEntry } from "./Entries.jsx";
 import { Playground } from "./Playground.jsx";
 import { About, Docs } from "./Docs.jsx";
 import { library } from "./examples.js";
-import { AgentLab } from "./Lab.jsx";
-import { Challenge } from "./Challenge.jsx";
-import { Results } from "./Results.jsx";
-import { Rc19Results } from "./Rc19Results.jsx";
-import { ZeroSeen, ZeroSeenEntry } from "./ZeroSeen.jsx";
+import { PendingPage, usePage } from "./Pages.jsx";
 import { loadProgress, saveProgress } from "./progress.js";
 import { labRoute, localCaseRoute, readPage, repository, resultRoute } from "./links.js";
 
-// These sections replace the home page. Each has a title and a skip link name.
+// These sections replace the home page and load on demand from Pages.jsx.
+// Each has a title and a skip link name.
 const pages = {
   "release-gate": ["Release gate · ButDidIt?", "release gate"],
   lab: ["Agent lab · ButDidIt?", "agent lab"],
@@ -106,6 +102,9 @@ export function App() {
   useLayoutEffect(() => { setSaved(saveProgress(game)); }, [game]);
   const page = Object.hasOwn(pages, route.section) ? route.section : null;
   const [title, skip] = page ? pages[page] : ["ButDidIt? · Check what your AI agent actually did", "playground"];
+  const {View, failed} = usePage(page);
+  // The route that last took focus. A page that finishes loading late must not take it again.
+  const placed = useRef(null);
   // Keep scored comparisons across receipt visits. Never persist pasted replies.
   const [entries, setEntries] = useState([]);
   const [dialog, setDialog] = useState(null);
@@ -163,16 +162,27 @@ export function App() {
     document.title = title;
     if (route.jump === false || !route.section) return;
     // A link to one result opens its calls instead of the page introduction.
-    const run = page === "results" && route.task;
+    const run = View && page === "results" && route.task;
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(run ? "result-run" : route.section);
       if (!target) return;
+      // The loading message held focus until the page replaced it. If the reader has
+      // moved to another control since then, leave them there.
+      if (placed.current === route && document.activeElement !== document.body) return;
+      placed.current = route;
       target.focus({preventScroll: true});
       if (page && !run) window.scrollTo(0, 0);
       else target.scrollIntoView({block: "start"});
     });
     return () => cancelAnimationFrame(frame);
-  }, [route, page, title]);
+  }, [route, page, title, View]);
+  const props = {
+    "release-gate": {manual, timing: route.timing, choose: selectTiming},
+    pipeline: {manual},
+    lab: {manual, task: route.task, choose: selectTask},
+    results: {task: route.task, choose: selectResult},
+    challenge: {game, setGame, saved, manual, inspect, entries, setEntries},
+  }[page];
   return <div className="shell" id="home" tabIndex={-1}>
     <a className="skip" href={"#" + (page ?? "playground")} onClick={page ? e => {
       e.preventDefault();
@@ -180,14 +190,7 @@ export function App() {
     } : undefined}>Skip to the {skip}</a>
     <Header section={route.section}/>
     <main>
-      {page === "release-gate" && <ReleaseGate manual={manual} timing={route.timing} choose={selectTiming}/>}
-      {page === "pipeline" && <Pipeline manual={manual}/>}
-      {page === "lab" && <AgentLab manual={manual} task={route.task} choose={selectTask}/>}
-      {page === "results" && <Results task={route.task} choose={selectResult}/>}
-      {page === "zero-seen" && <ZeroSeen/>}
-      {page === "rc19-results" && <Rc19Results/>}
-      {page === "challenge" && <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
-        entries={entries} setEntries={setEntries}/>}
+      {page && (View ? <View {...props}/> : <PendingPage key={page} page={page} name={skip} failed={failed}/>)}
       {!page && <>
         <Hero watch={open("film")}/>
         <ZeroSeenEntry/>

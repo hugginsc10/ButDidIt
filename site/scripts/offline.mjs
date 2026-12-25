@@ -35,11 +35,16 @@ const built = await build({
   }
 });
 const outputs = (Array.isArray(built)?built:[built]).flatMap(r=>r.output);
-const script = outputs.find(x=>x.type==="chunk").code;
+// Pages that load on demand online must all be inside the one script here.
+const scripts = outputs.filter(x=>x.type==="chunk");
+const script = scripts[0].code;
+if (scripts.length !== 1 || /\bimport\(/.test(script)) throw Error("The offline build must be a single script");
 const style = outputs.find(x=>x.fileName.endsWith(".css")).source;
 const icon = (await readFile(resolve(root,"src/assets/mark.webp"))).toString("base64");
 const shell = (await read("index.html"))
   .replace(/<link rel="icon"[^>]*>/,()=>'<link rel="icon" href="data:image/webp;base64,'+icon+'" />')
+  // A local copy has no public address, and its links must not point off the page.
+  .replace(/\s*<link rel="canonical"[^>]*>/,"")
   .replace("</head>",()=>"<style>"+style+"</style>\n  </head>")
   .replace(/<script type="module" src="\/src\/main.jsx"><\/script>/,()=>
     "<script>window.__BDI_FILES__="+JSON.stringify(files)+";</script>\n<script>"+

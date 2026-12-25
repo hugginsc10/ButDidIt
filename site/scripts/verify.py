@@ -16,6 +16,8 @@ SITE = Path(__file__).resolve().parents[1]
 SOURCES = Path(__file__).with_name("source-files.txt").read_text(encoding="utf-8").splitlines()
 WORKFLOW = "https://github.com/hugginsc10/ButDidIt/actions/workflows/ci.yml"
 SITE_URL = "https://hugginsc10.github.io/ButDidIt/"
+# Social sites cache the image by its full URL. Change v when the artwork changes.
+SOCIAL_IMAGE = SITE_URL + "social.png?v=rc19"
 FILES = {"plan.json": "plan", "events.jsonl": "events", "answer.txt": "answer"}
 # The only toolkit tests that may skip, and only together on hosts other than macOS.
 # Python 3.10 names only the class in parentheses. Later versions add the method.
@@ -39,7 +41,12 @@ def verify_files(root, offline):
         require(int.from_bytes(image[16:20], "big") == 1280 and
                 int.from_bytes(image[20:24], "big") == 640, "Preview dimensions")
         for tag in ('property="og:image"', 'name="twitter:image"'):
-            require(f'<meta {tag} content="{SITE_URL}social.png"' in html, "Missing " + tag)
+            require(html.count(f'<meta {tag} content="{SOCIAL_IMAGE}"') == 1, "Missing " + tag)
+        require(html.count(f'<link rel="canonical" href="{SITE_URL}"') == 1, "Missing canonical URL")
+        require(html.count(f'<meta property="og:url" content="{SITE_URL}"') == 1, "Missing og:url")
+        for name in ("title", "description", "image:alt"):
+            cards = re.findall(rf'<meta (?:property="og|name="twitter):{name}" content="([^"]+)"', html)
+            require(len(cards) == 2 and cards[0] == cards[1], "Share cards disagree on " + name)
         if root.name in ("client", "indexable"):
             require(('name="robots" content="noindex,nofollow"' in html) == (root.name == "client"),
                     "Preview and public builds must have distinct indexing policies")

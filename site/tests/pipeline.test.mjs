@@ -49,7 +49,8 @@ test("home, docs and the demo link to each other and to the example", () => {
   assert.equal(example, repository + "-CI-Example");
   assert.match(read("App.jsx"), /<PipelineEntry\/>/);
   assert.match(read("Docs.jsx"), /href="#pipeline"/);
-  for (const link of ['href="#pipeline"', 'href="#home"', 'href="#docs"', "href={example}"]) {
+  assert.match(read("Entries.jsx"), /href="#pipeline"/);
+  for (const link of ['href="#home"', 'href="#docs"', "href={example}"]) {
     assert.ok(page.includes(link), link);
   }
   assert.match(page, /Deployment \(simulated\)/);

@@ -96,7 +96,7 @@ test("the home page, demo and both results pages link to each other", () => {
   const order = ["<Hero ", "<ZeroSeenEntry/>", "<PipelineEntry/>"].map(tag => app.indexOf(tag));
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2]);
   for (const section of pages) assert.ok(app.includes(`"${section}": [`), section);
-  const [entry, demo] = read("ZeroSeen.jsx").split("export function ZeroSeen()");
+  const entry = read("Entries.jsx"), demo = read("ZeroSeen.jsx");
   const results = read("Rc19Results.jsx");
   const links = [
     [entry, ["zero-seen", "rc19-results"]], [demo, ["home", "rc19-results", "results", "your-agent"]],
@@ -109,7 +109,7 @@ test("the home page, demo and both results pages link to each other", () => {
 });
 
 test("the demo puts one button before the full grid and names the last entry", () => {
-  const [entry, demo] = read("ZeroSeen.jsx").split("export function ZeroSeen()");
+  const entry = read("Entries.jsx"), demo = read("ZeroSeen.jsx");
   assert.match(entry, /href="#zero-seen">Try the demo/);
   assert.doesNotMatch(entry, /Finish the scan/);
   assert.equal(demo.match(/<button/g).length, 1);

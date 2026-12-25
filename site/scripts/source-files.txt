@@ -1,5 +1,6 @@
 ADAPTERS.md
 CASES.md
+CI.md
 CONTRIBUTING.md
 EXAMPLES.md
 FORMAT.md
@@ -10,8 +11,10 @@ PILOT.md
 README.md
 SCANNER.md
 SECURITY.md
+action.yml
 butdidit/__init__.py
 butdidit/__main__.py
+butdidit/action.py
 butdidit/agent.py
 butdidit/agent_host.py
 butdidit/agent_mcp.py
@@ -19,6 +22,7 @@ butdidit/agent_rpc.py
 butdidit/agent_worker.py
 butdidit/audit.py
 butdidit/checker.py
+butdidit/collect.py
 butdidit/fixtures.py
 butdidit/gate.py
 butdidit/git_tree.py
@@ -48,6 +52,7 @@ demo/right-count.vtt
 demo/transcript.md
 examples/__init__.py
 examples/check_caller.py
+examples/ci_gate.py
 examples/custom_scanner.py
 examples/git_scan.py
 examples/git_tree.py
@@ -58,12 +63,14 @@ examples/sqlite_write.py
 examples/test_your_checker.py
 pyproject.toml
 tests/__init__.py
+tests/test_action.py
 tests/test_agent.py
 tests/test_audit.py
 tests/test_caller.py
 tests/test_cases.py
 tests/test_checker.py
 tests/test_cli.py
+tests/test_collect.py
 tests/test_docs.py
 tests/test_gate.py
 tests/test_git_scan.py

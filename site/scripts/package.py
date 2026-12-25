@@ -151,10 +151,11 @@ def website(public):
             sys.executable, "-IBS", files / (name + ".pyz"), "--json",
         ], timeout=30)
         (metadata / (name + ".json")).write_bytes(recording)
-    lab = subprocess.check_output([
-        sys.executable, "-IBS", SITE / "scripts/lab_preview.py", launcher,
-    ], timeout=90)
-    (metadata / "lab.json").write_bytes(lab)
+    for name in ("lab", "pipeline"):
+        recording = subprocess.check_output([
+            sys.executable, "-IBS", SITE / f"scripts/{name}_preview.py", launcher,
+        ], timeout=90)
+        (metadata / (name + ".json")).write_bytes(recording)
     for name in FILM_FILES:
         (files / name).write_bytes(source["demo/" + name])
     for name in PORTRAITS:

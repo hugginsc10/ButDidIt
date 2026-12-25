@@ -252,7 +252,7 @@ def verify_source(base, root, records):
                  src / "demo/right-count.md", src / "GATE.md",
                  src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md",
                  src / "SCANNER.md", src / "EXAMPLES.md", src / "CASES.md", src / "SECURITY.md",
-                 src / "PILOT.md"]:
+                 src / "PILOT.md", src / "CI.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
@@ -260,6 +260,8 @@ def verify_source(base, root, records):
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
+                          SITE_URL + "#pipeline",
+                          "https://github.com/hugginsc10/ButDidIt-CI-Example",
                           "https://github.com/hugginsc10",
                           "https://github.com/hugginsc10/ButDidIt/issues/new",
                           "https://github.com/hugginsc10/ButDidIt/security/advisories/new"):
@@ -310,6 +312,13 @@ def verify_source(base, root, records):
     lab = (SITE / ".generated/lab.json").read_bytes()
     restored, _ = run(base, [str(SITE / "scripts/lab_preview.py"), "butdidit.pyz"])
     require(json.loads(restored) == json.loads(lab), "Stale agent lab walkthrough")
+    # The page, the packaged CLI and the source must agree on every CI gate outcome.
+    pipeline = json.loads((SITE / ".generated/pipeline.json").read_bytes())
+    for cwd, app in ((base, "butdidit.pyz"), (src, ".")):
+        replay, _ = run(cwd, [str(SITE / "scripts/pipeline_preview.py"), app])
+        require(json.loads(replay) == pipeline, "Stale CI gate walkthrough")
+    gate, _ = run(src, ["-m", "examples.ci_gate"])
+    require(gate.count(" PERMIT ") == 1 and gate.count("did not run") == 2, "CI gate example")
     for cwd, launcher in ((src, ["-m", "butdidit"]), (base, ["butdidit.pyz"])):
         names, _ = run(cwd, [*launcher, "agent", "list"])
         require(names == listing, "Inconsistent adapter versions")

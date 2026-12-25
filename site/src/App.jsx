@@ -7,6 +7,7 @@ import { Trace } from "./Trace.jsx";
 import { ReleaseGate } from "./ReleaseGate.jsx";
 import { RightCount } from "./RightCount.jsx";
 import { HiddenBackup } from "./HiddenBackup.jsx";
+import { Pipeline, PipelineEntry } from "./Pipeline.jsx";
 import { Playground } from "./Playground.jsx";
 import { About, Docs } from "./Docs.jsx";
 import { library } from "./examples.js";
@@ -22,6 +23,7 @@ const pages = {
   lab: ["Agent lab · ButDidIt?", "agent lab"],
   results: ["Real agent results · ButDidIt?", "results"],
   challenge: ["Would you approve it? · ButDidIt?", "challenge"],
+  pipeline: ["Would you let this agent deploy? · ButDidIt?", "CI gate"],
 };
 
 function Header({section}) {
@@ -52,6 +54,7 @@ function Header({section}) {
       </button>
       <nav id="page-nav" aria-label="Main navigation" className={menu ? "open" : ""} onClick={() => setMenu(false)}>
         <a href="#challenge" className="challenge-nav" aria-current={section === "challenge" ? "page" : undefined}>Challenge</a>
+        <a href="#pipeline" className="pipeline-nav" aria-current={section === "pipeline" ? "page" : undefined}>CI gate</a>
         <a href="#release-gate" aria-current={section === "release-gate" ? "page" : undefined}>Release gate</a>
         <a href="#lab" aria-current={section === "lab" ? "page" : undefined}>Agent lab</a>
         <a href="#results" aria-current={section === "results" ? "page" : undefined}>Results</a>
@@ -174,12 +177,14 @@ export function App() {
     <Header section={route.section}/>
     <main>
       {page === "release-gate" && <ReleaseGate manual={manual} timing={route.timing} choose={selectTiming}/>}
+      {page === "pipeline" && <Pipeline manual={manual}/>}
       {page === "lab" && <AgentLab manual={manual} task={route.task} choose={selectTask}/>}
       {page === "results" && <Results task={route.task} choose={selectResult}/>}
       {page === "challenge" && <Challenge game={game} setGame={setGame} saved={saved} manual={manual} inspect={inspect}
         entries={entries} setEntries={setEntries}/>}
       {!page && <>
         <Hero watch={open("film")}/>
+        <PipelineEntry/>
         <Trace manual={manual} inspect={inspect}/>
         <MoreDemos/>
         <HiddenBackup manual={manual} watch={open("film")}/>

@@ -14,6 +14,7 @@ Fixes go into the latest version. Older release candidates do not get separate p
 
 - A packet that gets `PERMIT` when its recorded events do not support the answer
 - A `scan` that writes to the repository, reads outside it or contacts a network
+- An action run that permits a packet for another assignment, or prints text from a packet
 - A lab run whose record differs from what the tool did
 - A live adapter that exposes a credential or lets a client use a tool it was not given
 
@@ -25,6 +26,7 @@ The host that writes the plan, the collector that records events, Python, Git, S
 - **The checker reads only what it is given.** It cannot notice an operation nobody recorded or a write that commits later.
 - **Never copy the plan into a receipt.** Record the folder, revision and pattern that ran. [Audit your recorder](SCANNER.md#audit-your-recorder) on the ten fixed cases, then test your real tool.
 - **`scan` expects a repository you trust.** It ignores your Git settings and never checks out files, but it still runs your installed Git on that repository's data. Symlinks and submodules are never followed or fetched. Skipping one never leads to a `PERMIT`.
+- **The GitHub action trusts your workflow and collector.** It cannot detect a forged packet. Pin it to a commit you reviewed, set the assignment in the workflow and keep the evidence folder away from the agent. See [what you have to trust](CI.md#what-you-have-to-trust).
 - **`audit_scanner` runs your function in the same process.** Do not pass it code you would not run yourself.
 - **The release gate covers one local SQLite database.** It cannot make another service act once. See [its limits](GATE.md).
 - **Live adapters are macOS-only and opt in.** They use your installed client and its sign-in. Read [their trust limits](ADAPTERS.md#trust-and-limits) first.

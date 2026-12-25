@@ -83,6 +83,17 @@ assert report["passed"], [row["mismatches"] for row in report["cases"]]
 
 The [scanner guide](SCANNER.md) connects a real tool, explains each audit case and lists what a pass cannot show.
 
+## Gate a CI step
+
+Would you let this agent deploy to production? Record the search before the agent answers, keep its exact reply and let your workflow continue only on `PERMIT`.
+
+```sh
+python3 butdidit.pyz collect start ../my-app src --out evidence
+python3 butdidit.pyz collect finish evidence --answer answer.txt --out packet
+```
+
+[Try the gate in your browser](https://hugginsc10.github.io/ButDidIt/#pipeline), read the [CI guide](CI.md) or fork the [example repository](https://github.com/hugginsc10/ButDidIt-CI-Example). ButDidIt checks the evidence. Your policy decides. The examples only simulate a deployment.
+
 ## Check a write
 
 One lost reply can hide zero rows, one row or two. These scripted examples make real writes to temporary SQLite databases.
@@ -131,6 +142,7 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | Guide | Use it to |
 | --- | --- |
 | [Scanner](SCANNER.md) | Collect search receipts and audit your own tool |
+| [CI](CI.md) | Hold a GitHub Actions step until the evidence supports the claim |
 | [Examples](EXAMPLES.md) | Run the Git, SQLite, release gate and film examples |
 | [Cases](CASES.md) | Test a checker, read results and exit codes |
 | [Lab](LAB.md) | Give any agent a disposable task |

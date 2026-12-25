@@ -3,6 +3,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readdirSync, readFileSync} from "node:fs";
 import {gzipSync} from "node:zlib";
+import {parseAst} from "vite";
 
 // 20% below the single 504.05 kB (128.37 kB gzip) script that loaded before pages were split.
 const budget = {raw: 403_000, gzip: 102_700};
@@ -10,23 +11,69 @@ const root = new URL("../dist/client/", import.meta.url);
 const read = url => readFileSync(url, "utf8");
 
 // Every script the browser fetches before a reader opens another page. That covers the entry,
-// each modulepreload and anything those files import statically.
-function firstLoad() {
-  const html = read(new URL("index.html", root));
+// each modulepreload and anything those files import or re-export statically.
+function firstLoad(html = read(new URL("index.html", root)), base = root, load = read) {
   const queue = [...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+\.js)"/g)]
-    .map(match => new URL(match[1], root).href);
+    .map(match => new URL(match[1], base).href);
   const files = new Map();
   while (queue.length) {
     const url = queue.pop();
     if (files.has(url)) continue;
-    const code = read(new URL(url));
+    const code = load(new URL(url));
     files.set(url, code);
-    for (const [, path] of code.matchAll(/\bimport\s*(?:[\w$\s{},*]+?\bfrom\s*)?["'](\.[^"']+\.js)["']/g)) {
-      queue.push(new URL(path, url).href);
+    // Only static imports and re-exports are top-level statements with a source. import() is an
+    // expression, so it is left out. A path that isn't in the build fails when it is read.
+    for (const {source} of parseAst(code).body) {
+      if (source) queue.push(new URL(source.value, url).href);
     }
   }
   return files;
 }
+
+// Runs firstLoad on made-up files and returns the names it read, in order, repeats included.
+function reached(files, html = '<script type="module" crossorigin src="./assets/entry.js"></script>') {
+  const base = new URL("file:///site/");
+  const names = [];
+  const found = firstLoad(html, base, url => {
+    const name = url.href.slice(new URL("assets/", base).href.length);
+    assert.ok(Object.hasOwn(files, name), name + " is not in the build");
+    names.push(name);
+    return files[name];
+  });
+  assert.equal(found.size, names.length);
+  return names.sort();
+}
+
+test("the first view follows every static import and re-export, but not import()", () => {
+  for (const code of ['import"./a.js";', 'import{x as y}from"./a.js";', 'import x,{y}from"./a.js";',
+    'import*as x from"./a.js";', 'export{x}from"./a.js";', 'export{x as default}from"./a.js";',
+    'export*from"./a.js";', 'export*as x from"./a.js";', 'export /* { */ {x}\nfrom // y\n"./a.js";']) {
+    assert.deepEqual(reached({"entry.js": code, "a.js": ""}), ["a.js", "entry.js"], code);
+  }
+  for (const code of ['import("./a.js");', 'export const x=()=>import("./a.js");',
+    '// import"./a.js";\n/* export*from"./a.js"; */', "const x='export*from\"./a.js\";';",
+    'const x=`import"./a.js";`;', 'const x=1;export{x};']) {
+    assert.deepEqual(reached({"entry.js": code, "a.js": ""}), ["entry.js"], code);
+  }
+  assert.throws(() => reached({"entry.js": 'export*from"./gone.js";'}), /gone\.js is not in the build/);
+});
+
+test("the first view counts chains, cycles and preloads once", () => {
+  const html = `<script type="module" crossorigin src="./assets/entry.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/shared.js">
+    <link rel="modulepreload" crossorigin href="./assets/preload.js">
+    <link rel="stylesheet" crossorigin href="./assets/entry.css">`;
+  assert.deepEqual(reached({
+    "entry.js": 'import"./shared.js";export*from"./one.js";import("./later.js");',
+    "one.js": 'export{x}from"./two.js";export*as again from"../assets/shared.js";',
+    "two.js": 'import"./entry.js";export*from"./two.js";export const x=1;',
+    "shared.js": 'export const y=1;',
+    "preload.js": 'export*as z from"./deep.js";',
+    "deep.js": 'export*from"./preload.js";',
+    "later.js": 'export*from"./later-too.js";',
+    "later-too.js": "",
+  }, html), ["deep.js", "entry.js", "one.js", "preload.js", "shared.js", "two.js"]);
+});
 
 test("the first home page view stays within its JavaScript budget", () => {
   const files = [...firstLoad().values()];

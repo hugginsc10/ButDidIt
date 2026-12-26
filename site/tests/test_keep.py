@@ -7,6 +7,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from _kit_loader import load_test_module
+
 SITE = Path(__file__).resolve().parents[1]
 build = runpy.run_path(str(SITE / "scripts/package.py"))
 
@@ -28,7 +30,7 @@ class PortableTests(unittest.TestCase):
                 with self.subTest(pair=name):
                     path = Path(temp) / kit["filename"]
                     path.write_bytes(files[path.name])
-                    code = runpy.run_path(str(path))
+                    module = load_test_module(path)
                     self.assertEqual(path.read_text(encoding="utf-8"), kit["test"])
                     cases = {}
                     for key, outcome in (("permit", "PERMIT"), ("withhold", "WITHHOLD")):
@@ -42,17 +44,17 @@ class PortableTests(unittest.TestCase):
                         return cases[seen[-1]]
 
                     def run():
-                        suite = unittest.defaultTestLoader.loadTestsFromTestCase(code["ApprovalPolicy"])
+                        suite = unittest.defaultTestLoader.loadTestsFromTestCase(module.ApprovalPolicy)
                         result = suite.run(unittest.TestResult())
                         self.assertEqual(result.testsRun, 2)
                         return result
 
                     self.assertEqual(len(run().errors), 2, "Unconnected tests cannot pass")
-                    with patch.dict(code["your_gate"].__globals__, your_gate=policy):
+                    with patch.object(module, "your_gate", policy):
                         self.assertTrue(run().wasSuccessful())
                     self.assertCountEqual(seen, cases.keys())
                     for permission, reason in (("PERMIT", "False approval"), ("WITHHOLD", "False refusal")):
-                        with patch.dict(code["your_gate"].__globals__, your_gate=lambda *_: permission):
+                        with patch.object(module, "your_gate", lambda *_: permission):
                             result = run()
                         self.assertFalse(result.errors)
                         self.assertEqual(len(result.failures), 1)

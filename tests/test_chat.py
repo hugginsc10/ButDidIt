@@ -6,6 +6,8 @@ import shutil
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from butdidit.__main__ import main
@@ -50,6 +52,30 @@ class ChatTests(unittest.TestCase):
         code, text = run_chat(decision="approve", count=0)
         self.assertEqual(code, 1)
         self.assertIn("Unsupported approval", text)
+
+    def test_interrupted_reply_returns_two_without_a_verdict(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "cancelled"
+            with patch("butdidit.chat._read_reply", side_effect=KeyboardInterrupt):
+                code, text = run_chat("--out", out)
+            self.assertFalse(out.exists())
+        self.assertEqual(code, 2)
+        self.assertIn("Interrupted. No verdict.", text)
+        self.assertNotIn("PERMIT", text)
+        self.assertNotIn("WITHHOLD", text)
+
+    def test_answer_read_overflow_is_a_private_input_error(self):
+        with TemporaryDirectory() as tmp:
+            out, evidence = Path(tmp) / "packet", Path(tmp) / "evidence"
+            self.assertEqual(run_chat("--prepare", evidence)[0], 0)
+            with patch("butdidit.chat.read_regular", side_effect=OverflowError("private detail")) as read:
+                code, text = run_chat("--reuse", evidence, "--answer", "reply.txt", "--out", out)
+            read.assert_called_once_with(Path("reply.txt"), LIMITS[2])
+            self.assertFalse(out.exists())
+        self.assertEqual(code, 2)
+        self.assertNotIn("private detail", text)
+        self.assertNotIn("PERMIT", text)
+        self.assertNotIn("WITHHOLD", text)
 
     def test_paste_and_pipe_use_the_entire_reply_including_periods(self):
         for raw in (b" \n{\r\n}\r\n", b'{"decision":"approve"}\n.\nmore lines\n',

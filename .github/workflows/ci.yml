@@ -33,6 +33,9 @@ jobs:
         run: |
           python -m unittest discover -s tests -v
           python -m unittest discover -s examples -v
+      - name: Run Python site tests with deprecations treated as errors
+        if: matrix.python == '3.15'
+        run: python -W error::DeprecationWarning -m unittest discover -s site/tests -v
       - name: Check the reference policy and scripted Git demo
         run: |
           python -m butdidit suite

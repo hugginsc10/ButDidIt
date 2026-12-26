@@ -14,6 +14,13 @@ export function Badge({value}) {
   return <span className={"badge " + value}><Mark aria-hidden stroke={1.9} />{value}</span>;
 }
 
+export function ArrowLink({href, children, className = "text-link"}) {
+  // Keep the label and decorative arrow together inside the flex link.
+  return <a className={className} href={href}>
+    <span>{children}&nbsp;<span aria-hidden>→</span></span>
+  </a>;
+}
+
 export function Download({path, children, className = "text-link", icon = true}) {
   return <a href={asset(path)} download={path.split("/").at(-1)} className={className}>
     {icon && <IconDownload size={18} stroke={1.8} aria-hidden/>}{children}

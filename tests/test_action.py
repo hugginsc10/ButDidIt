@@ -213,6 +213,30 @@ class ActionTests(Repository, unittest.TestCase):
             self.assertNotIn(secret, text)
         self.assertFalse((self.work / "zz").exists())
 
+    def test_read_overflow_reports_an_invalid_packet_without_disclosing_the_error(self):
+        packet = self.packet("clean")
+        env = dict(BDI_PACKET=str(packet), BDI_SUBJECT="repository", BDI_SCOPE="clean",
+                   BDI_REVISION=self.tree, BDI_QUERY="*.bak")
+        for index, name in enumerate(FILES):
+            with self.subTest(file=name):
+                output, summary = self.root / f"output-{index}", self.root / f"summary-{index}"
+                log = io.StringIO()
+                reads = [(packet / part).read_bytes() for part in FILES[:index]]
+                reads.append(OverflowError("private packet detail"))
+                with (patch.object(action, "read_regular", side_effect=reads),
+                      patch.object(action, "check") as checker, contextlib.redirect_stdout(log)):
+                    code = action.main(dict(env, GITHUB_OUTPUT=str(output),
+                                            GITHUB_STEP_SUMMARY=str(summary)))
+                checker.assert_not_called()
+                self.assertEqual(code, 2)
+                self.assertIn("WITHHOLD UNKNOWN invalid_packet", log.getvalue())
+                fields = dict(line.split("=", 1) for line in output.read_text("utf-8").splitlines())
+                self.assertEqual(fields, dict(permission="WITHHOLD", evidence="UNKNOWN",
+                                              claim="UNSUPPORTED", reason="invalid_packet"))
+                note = summary.read_text("utf-8")
+                self.assertIn("| Gate | WITHHOLD |", note)
+                self.assertNotIn("private packet detail", log.getvalue() + note)
+
     def test_unwritable_outputs_are_a_failure_with_no_output(self):
         clean = self.packet("clean")
         for change in (dict(GITHUB_OUTPUT=""), dict(GITHUB_OUTPUT=str(self.root)),

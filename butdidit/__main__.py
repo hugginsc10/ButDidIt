@@ -192,6 +192,12 @@ def _human(result):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["compare"]:
+        from .compare import main as compare_main
+        return compare_main(argv[1:])
+    if argv[:1] == ["chat"]:
+        from .chat import main as chat_main
+        return chat_main(argv[1:])
     if argv[:1] == ["agent"]:
         from .agent import main as agent_main
         return agent_main(argv[1:])
@@ -211,6 +217,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="butdidit", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
+    sub.add_parser("chat", help="let any chat judge a search receipt by copy and paste")
+    sub.add_parser("compare", help="compare replies to the same evidence side by side")
     sub.add_parser("agent", help="check local clients or run one on a disposable lab task")
     sub.add_parser("lab", help="run and verify agent tasks in disposable Git and SQLite workspaces")
     sub.add_parser("pilot", help="run your agent over the lab tasks, then make an offline report")
@@ -252,7 +260,10 @@ def main(argv=None):
                            description="Test the included collector, or a recorder that is broken on"
                            " purpose. Pass your own scanner to butdidit.audit_scanner in Python.")
     audit.add_argument("--control", choices=CONTROLS, help="run a recorder that is broken on purpose")
-    for p in (demo, suite, export, score, search, audit):
+    view = score.add_mutually_exclusive_group()
+    view.add_argument("--explain", action="store_true", help="explain the decision and next step")
+    view.add_argument("--markdown", action="store_true", help="format a short PR review note")
+    for p in (demo, suite, export, view, search, audit):
         p.add_argument("--json", action="store_true", dest="machine")
     args = parser.parse_args(argv)
     if args.command == "scan" and args.limit is not None and not 1 <= args.limit <= sys.maxsize:
@@ -282,9 +293,24 @@ def main(argv=None):
                       " cases requiring PERMIT")
                 print(f"{summary['matches']}/{summary['total']} scripted permissions matched")
         elif args.command == "check":
-            data = check(*_read(args.directory))
-            if not args.machine:
-                _human(data)
+            if args.explain or args.markdown:
+                from .collect import read_regular
+                from .explain import report
+                try:
+                    inputs = [read_regular(args.directory / name, size)
+                              for name, size in zip(FILES, LIMITS, strict=True)]
+                except (ValueError, OSError, OverflowError):
+                    if args.markdown:
+                        print("### ButDidIt? Could not check the packet\n")
+                    print("Could not read the packet. Check that plan.json, events.jsonl and"
+                          " answer.txt are regular files.")
+                    return 2
+                data = check(*inputs)
+                print(report(data, inputs[-1], markdown=args.markdown))
+            else:
+                data = check(*_read(args.directory))
+                if not args.machine:
+                    _human(data)
             code = (
                 2
                 if not (data["input_valid"] and data["format_valid"])

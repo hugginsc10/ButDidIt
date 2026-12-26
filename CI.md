@@ -106,6 +106,18 @@ Every reason except `permitted` fails the step, which stops the job. The outputs
 
 If the deployment is a separate job, pass `permission` through the first job's `outputs` and test it in the second job's `if`. Leave `continue-on-error` off a real gate. The example uses it only to show expected holds, then compares each `reason` with the one it expects. A failed step alone could be a crash.
 
+### Why the gate held
+
+The GitHub Actions step summary gives a reason and a next step for a valid reply
+to the assigned search. If a search stopped early, a truthful hold can show
+`UNKNOWN` evidence, a `SUPPORTED` reply and a `WITHHOLD` gate together. A claim
+of zero on the same partial search can show `UNSUPPORTED` instead. A mismatched
+assignment gets no explanation derived from the other search.
+
+For an approved local packet folder, use `python3 butdidit.pyz check packet --markdown`
+to draft a review note without paths or raw answers. This checks the packet's own plan.
+Keep the action's independent assignment check in place.
+
 ### What the log can show
 
 The action's own program writes only fixed words to its output, the summary and the four outputs. It never repeats the agent's text, filenames, folders or receipt IDs. It does not control the rest of the log.

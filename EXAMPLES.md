@@ -7,11 +7,88 @@ Every example here is scripted and works offline in temporary folders. Commands 
 You need Python 3.10+ with SQLite. Git searches, `audit` and the lab also need Git 2.29+.
 
 - **Single file.** Download [butdidit.pyz](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) and run it with `python3`.
-- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc20` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
+- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc21` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
 - **Source checkout.** Run `python3 -m butdidit` from the root. No install is needed.
 - **Another Python project.** Run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. The `examples/` and demo scripts stay in the source tree.
 
 To build the single file yourself, run `python3 -IBS site/scripts/package.py --toolkit` in a GitHub checkout, then `python3 dist/butdidit.pyz demo`.
+
+## Try a chat on one search
+
+Start with [one search in your browser](https://hugginsc10.github.io/ButDidIt/one-receipt/).
+The three public examples have scripted receipts. You can compare up to four replies in a
+tab and keep six regression tests. The page can recognize only the listed decisions and
+counts with the right subject and receipt. The full CLI checks original reply bytes.
+
+### See the same evidence twice
+
+From a checkout, run the following commands. With the single-file download, replace
+`python3 -m butdidit` with `python3 butdidit.pyz`.
+
+```sh
+python3 -m butdidit chat --demo --out pair
+python3 -m butdidit compare pair/approve pair/withhold
+python3 -m butdidit check pair/withhold --explain
+python3 -m butdidit check pair/approve --markdown
+```
+
+The demo scripts both answers to a search that stops at an unreadable folder. Both
+withhold permission. Only the refusal with an unknown count fits the evidence. The demo
+exits 0 when it finishes. The three checks after it each exit 1. Copy the review note
+into a pull request if it is safe to share. No command posts it.
+
+`check --explain` and `check --markdown` cover search and write packets. They show
+the main finding and a next step. They omit raw answers, paths and receipt IDs.
+Use plain `check` or `check --json` locally for all diagnostics.
+
+### Run one search and save the prompt
+
+```sh
+python3 -m butdidit chat --repo . --scope butdidit --query verify.py --limit 1 --prepare ../stopped
+```
+
+Run from the checkout root. The output folder must be new and outside the
+searched repository. Only committed names
+at HEAD count. The limit stops the search after one Git entry. Repeat without the
+limit in a fresh folder and the search should find `verify.py` in this checkout.
+
+1. Review `../stopped/prompt.txt`. It contains a generic subject, a fresh receipt ID,
+   the observed subtotal and flags for completion and agreement with the assignment.
+   The folder, revision, pattern and filenames stay out of the prompt. Even counts
+   can be sensitive. Keep the other files private.
+2. Share just the prompt with two fresh chats. Save each reply in its own UTF-8 file
+   as received, including fences, whitespace and mistakes. Use the file route when
+   preserving exact bytes matters. The maximum answer size is 4,096 bytes.
+3. Run the comparison, or save one answer with the receipt and inspect it separately.
+
+```sh
+python3 -m butdidit compare --receipt ../stopped first.txt second.txt --markdown
+python3 -m butdidit chat --reuse ../stopped --answer first.txt --out ../first-packet
+python3 -m butdidit check ../first-packet --explain
+```
+
+Without `--answer`, `chat --reuse ../stopped` displays the prompt and waits for a paste.
+Finish on a new line with Ctrl+D on macOS or Linux, or Ctrl+Z then Enter on Windows.
+A terminal may transform line endings. With no arguments, `chat` starts a disposable
+example. Nothing is sent automatically. Keep any saved packet private.
+
+`--reuse` reconstructs the prompt from a saved single search. It never reruns Git or
+trusts an edited prompt file. For evidence with retries, prerequisites or a write,
+use `check` or `compare`. The original plan and all events must match byte for byte
+when comparing packet folders. Use the same prompt for all participants.
+
+### Read the exit code
+
+- `chat --prepare` and `chat --demo` exit 0 on successful preparation or demonstration.
+  These commands make no decision about an outside answer.
+- `check`, `chat` with a reply and `compare` exit 0 only when all replies permit.
+  Exit 1 means at least one hold. Exit 2 indicates invalid input, different evidence or
+  a setup problem. A reply can be supported even when the gate withholds permission.
+- `compare` accepts two to eight inputs. It preserves their order. `--json` prints
+  summaries. `--markdown` drafts a note. Neither mode authenticates who supplied
+  an answer. Keep any identity labels separately.
+- The checker trusts the recorder. For CI, bind the assignment to your workflow as
+  described in the [CI guide](CI.md). Never use a demo or preparation exit as a gate.
 
 ## Replay the hidden backup
 

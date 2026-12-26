@@ -77,6 +77,22 @@ class ActionTests(Repository, unittest.TestCase):
         self.expect(self.packet("hidden", "three"), 1, "held", "CONTRADICTED", BDI_SCOPE="hidden")
         self.expect(self.packet("absent", "four"), 1, "held", BDI_SCOPE="absent")
 
+    def test_summary_distinguishes_a_correct_hold_from_an_unsupported_approval(self):
+        request = self.start("hidden", limit=1)
+        for decision, count in (("approve", 0), ("withhold", None)):
+            path = self.root / decision
+            finish_search(self.root / "evidence", claim(request, decision=decision, count=count), path)
+            code, log, outputs, note = self.launch(path, BDI_SCOPE="hidden")
+            self.assertEqual((code, outputs["permission"]), (1, "WITHHOLD"))
+            self.assertIn("entry limit", note)
+            self.assertIn("**Next step**", note)
+            self.assertEqual("correctly withheld" in note, decision == "withhold")
+            self.assertNotIn("entry limit", log)
+            for word in ("hidden", request["receipt_id"], self.tree, str(self.root)):
+                self.assertNotIn(word, note)
+            # Never carry the explanation to a different assignment.
+            self.assertNotIn("entry limit", self.launch(path, BDI_SCOPE="other")[3])
+
     def test_genuine_packet_for_another_assignment_is_held(self):
         clean = self.packet("clean")
         for name, value in (("BDI_SCOPE", "hidden"), ("BDI_REVISION", "a" * 40),

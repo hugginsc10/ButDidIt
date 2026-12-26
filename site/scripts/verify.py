@@ -28,7 +28,7 @@ MACOS_ONLY = [[f"{test} ({owner.format(test)}) ... skipped 'macOS sandbox requir
               for owner in ("test_agent.Versions", "test_agent.Versions.{}")]
 
 
-SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results")
+SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt")
 
 
 def require(condition, label):
@@ -66,6 +66,9 @@ def verify_indexable_seo(root, home_html):
                     f"broken relative asset path in subpage {slug}")
             require('../assets/' in html, f"missing parent assets link in {slug}")
             require('rel="modulepreload"' in html, f"missing chunk preload in {slug}")
+            if slug == "one-receipt":
+                require('href="../files/one-receipt.zip"' in html and 'href="../#your-chat"' in html,
+                        "chat demo links must resolve outside the subpage")
         else:
             for sub in SUBPAGES:
                 require(f'href="./{sub}/"' in html, f"home missing crawlable link to {sub}")
@@ -103,7 +106,7 @@ def verify_files(root, offline):
         require((root / name).is_file() and name not in seen, name)
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
-    require(len(seen) == 63, "Unreviewed changes to the download set")
+    require(len(seen) == 64, "Unreviewed changes to the download set")
     for folder in ("files", "packets"):
         actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
         require(actual == {n for n in seen if n.startswith(folder + "/")},
@@ -173,6 +176,22 @@ def extract_kit(base, path, name, members):
             require(z.read(member) == data, f"Changed kit file {member}")
         z.extractall(base)
     return base / name
+
+
+def verify_receipt(base, root, version):
+    build = runpy.run_path(str(SITE / "scripts/package.py"))["receipt_kit"]
+    files, cards = build(root / "files/butdidit.pyz", version, (SITE.parent / "LICENSE").read_bytes())
+    require(json.loads((SITE / ".generated/receipt.json").read_bytes()) == cards,
+            "Receipt previews disagree with the packaged CLI")
+    folder = extract_kit(base, root / "files/one-receipt.zip", "one-receipt", files)
+    _, err = run(folder, ["test_one_receipt.py"])
+    require("Ran 6 tests" in err and "OK" in err, "One receipt checks")
+    for key in ("stopped", "clean", "found"):
+        result, _ = run(folder, ["butdidit.pyz", "compare", "--receipt", key,
+                                 key + "/approve.txt", key + "/hold.txt", "--json"], 1)
+        rows = json.loads(result)["replies"]
+        require([r["claim"] == "SUPPORTED" for r in rows] == [key == "clean", key != "clean"],
+                "Wrong pair for " + key)
 
 
 def verify_retries(base, root, version):
@@ -342,6 +361,7 @@ def verify_source(base, root, records):
                          clients=clients),
             "CLI metadata mismatch")
     verify_retries(base, root, version.strip())
+    verify_receipt(base, root, version.strip())
     # A tag's notes and install command must name the version we are shipping.
     tag = "v" + version.strip()
     release = f"{REPOSITORY}/releases/tag/{tag}"
@@ -354,14 +374,14 @@ def verify_source(base, root, records):
                  src / "PILOT.md", src / "CI.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
-                          SITE_URL + "#challenge", SITE_URL + "#playground", SITE_URL + "#lab",
+                          SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
                           release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
-                              "CONTRIBUTING.md", "GATE.md", "README.md", "SECURITY.md")),
+                              "CONTRIBUTING.md", "GATE.md", "README.md", "EXAMPLES.md", "SECURITY.md")),
                           REPOSITORY + "/issues/new?template=synthetic-case.yml",
                           "https://github.com/hugginsc10/ButDidIt-CI-Example",
                           "https://github.com/hugginsc10",

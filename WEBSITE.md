@@ -10,11 +10,11 @@ Use Node.js 22.12 or newer, npm, Git and Python 3.10+ with SQLite available as `
 cd site
 npm ci
 npm run build
+npm run build:indexable
 npm test
 npm run test:sites
 npm run offline
 python3 -IBS scripts/verify.py --offline ButDidIt.html
-npm run build:indexable
 python3 -IBS scripts/verify.py --root dist/indexable
 npm run preview -- --host 127.0.0.1 --port 4267 --strictPort
 ```
@@ -23,7 +23,7 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 - `site/dist/client/` is the default static preview. `site/ButDidIt.html` is a single-file build with local media, fonts, application code and downloads.
 - `site/public/SHA256SUMS.txt` lists relative hashes for the distributable files. The standalone build also embeds the checksum file itself.
-- The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag, pre-rendered static HTML for the home page and each of the seven subpath views (`/zero-seen/`, `/rc19-results/`, `/challenge/`, `/pipeline/`, `/release-gate/`, `/lab/`, `/results/`), JSON-LD structured data, `robots.txt`, and `sitemap.xml`. Hash URLs (`#challenge`, `#results`, etc.) remain supported as aliases online and in the standalone file. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
+- The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag, pre-rendered static HTML for the home page and each of the eight subpath views (`/zero-seen/`, `/rc19-results/`, `/challenge/`, `/pipeline/`, `/release-gate/`, `/lab/`, `/results/`, `/one-receipt/`), JSON-LD structured data, `robots.txt`, and `sitemap.xml`. Hash URLs (`#challenge`, `#results`, etc.) remain supported as aliases online and in the standalone file. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
 
 ## Real agent results
@@ -43,6 +43,18 @@ Take all three from the saved packets. Never work out the decision from the gate
 Model names in the data are readable names. The page says so beside the CSV download, because `--model` needs the client's exact identifier.
 
 These are saved results. The page starts no agent and makes no request. Do not add a scripted run to this file, call an offline replay live or rank clients from one run each.
+
+## One receipt
+
+[The chat example](https://hugginsc10.github.io/ButDidIt/one-receipt/) offers three synthetic
+searches and two contrasting replies to each. The build runs the packaged checker on six
+answer combinations per receipt. The browser matches a pasted object to one of those
+18 recorded results. It does not grade arbitrary packets. Unsupported input gets no
+verdict. Replies stay in the tab and disappear when you switch examples or reload.
+
+The one-receipt ZIP contains the CLI, the same prompts, sealed evidence and six example
+answers. The included test checks independently specified expectations. The build verifier
+compares every member before extracting and exercising the ZIP.
 
 ## Agent lab
 

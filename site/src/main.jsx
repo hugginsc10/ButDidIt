@@ -13,6 +13,7 @@ import "./results.css";
 import "./pipeline.css";
 import "./rc19.css";
 import "./invite.css";
+import "./one-receipt.css";
 
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>

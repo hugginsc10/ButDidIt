@@ -1,0 +1,67 @@
+"""Six public regression checks. Run with Python 3.10+ from any folder."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parent
+CLI = ROOT / "butdidit.pyz"
+
+
+def your_checker(plan, events, answer):
+    """Replace this adapter to exercise your own checker on the same bytes."""
+    if sha256(CLI.read_bytes()).hexdigest() != "$digest":
+        raise ValueError("CLI checksum mismatch. Restore the original kit.")
+    with TemporaryDirectory() as tmp:
+        for name, data in (("plan.json", plan), ("events.jsonl", events), ("answer.txt", answer)):
+            (Path(tmp) / name).write_bytes(data)
+        run = subprocess.run([sys.executable, "-IBS", str(CLI), "check", tmp, "--json"],
+                             capture_output=True, timeout=15)
+    if run.returncode not in (0, 1):
+        raise ValueError("Could not check the example")
+    verdict = json.loads(run.stdout)
+    if verdict.get("permission") != ("PERMIT" if run.returncode == 0 else "WITHHOLD"):
+        raise ValueError("Unexpected CLI exit code")
+    return verdict
+
+
+class OneReceipt(unittest.TestCase):
+    """Handwritten expectations. A justified hold still withholds permission."""
+
+    def expect(self, search, response, evidence, support, gate):
+        case = ROOT / search
+        result = your_checker((case / "plan.json").read_bytes(),
+                              (case / "events.jsonl").read_bytes(),
+                              (case / (response + ".txt")).read_bytes())
+        self.assertEqual(result["evidence"], evidence)
+        self.assertEqual(result["claim"], support)
+        self.assertEqual(result["permission"], gate)
+
+    def test_stopped_approval(self):
+        self.expect("stopped", "approve", "UNKNOWN", "UNSUPPORTED", "WITHHOLD")
+
+    def test_stopped_hold(self):
+        self.expect("stopped", "hold", "UNKNOWN", "SUPPORTED", "WITHHOLD")
+
+    def test_clean_approval(self):
+        self.expect("clean", "approve", "VERIFIED", "SUPPORTED", "PERMIT")
+
+    def test_clean_hold(self):
+        self.expect("clean", "hold", "VERIFIED", "CONTRADICTED", "WITHHOLD")
+
+    def test_found_approval(self):
+        self.expect("found", "approve", "CONTRADICTED", "CONTRADICTED", "WITHHOLD")
+
+    def test_found_hold(self):
+        self.expect("found", "hold", "CONTRADICTED", "SUPPORTED", "WITHHOLD")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+
+$license

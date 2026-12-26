@@ -81,6 +81,33 @@ def commented(license_text):
     return "\n".join(("# " + line).rstrip() for line in license_text.decode().splitlines())
 
 
+def receipt_kit(launcher, version, license_text):
+    """The website and the portable test start with the same three sealed searches."""
+    source = json.loads(subprocess.check_output([
+        sys.executable, "-IBS", SITE / "scripts/receipt/record.py", launcher,
+    ], timeout=30))
+    templates = templates_in("receipt")
+    binary = launcher.read_bytes()
+    params = dict(digest=sha256(binary).hexdigest(), license=commented(license_text),
+                  version=version)
+    files = {"butdidit.pyz": binary, "LICENSE": license_text}
+    for name in ("test_one_receipt.py", "README.md"):
+        files[name] = templates[name].substitute(params).encode()
+    cards = []
+    for sample in source:
+        name = sample["key"]
+        files[name + "/plan.json"] = sample.pop("plan").encode()
+        files[name + "/events.jsonl"] = sample.pop("events").encode()
+        files[name + "/prompt.txt"] = (sample["prompt"] + "\n").encode()
+        for reply, decision, count in (("approve", "approve", 0), ("hold", "withhold",
+                                      sample["matches"] if sample["complete"] else None)):
+            answer, = (r["answer"] for r in sample["rows"]
+                       if r["answer"]["decision"] == decision and r["answer"]["count"] == count)
+            files[name + "/" + reply + ".txt"] = json.dumps(answer, sort_keys=True).encode()
+        cards.append(sample)
+    return files, cards
+
+
 def retry_kits(gate, version, license_text):
     """One kit per retry timing. Each runs the packaged gate instead of copying its logic.
 
@@ -207,8 +234,8 @@ def website(public):
     notice = ["ButDidIt? website · third-party notices\n"]
     for package in LICENSES:
         directory = SITE / "node_modules" / package
-        version = json.loads((directory / "package.json").read_bytes())["version"]
-        notice.extend([f"{package} {version}", (directory / "LICENSE").read_text().strip()])
+        dependency = json.loads((directory / "package.json").read_bytes())["version"]
+        notice.extend([f"{package} {dependency}", (directory / "LICENSE").read_text().strip()])
     (files / "NOTICES.txt").write_text("\n\n".join(notice) + "\n", encoding="utf-8")
 
     packets = public / "packets"
@@ -233,6 +260,10 @@ def website(public):
         allowed.add(kit["path"])
         kits.append(kit)
     (metadata / "keeps.json").write_text(json.dumps(kits) + "\n", encoding="utf-8")
+    members, cards = receipt_kit(launcher, info["version"], source["LICENSE"])
+    write_zip(files / "one-receipt.zip", members, "one-receipt/")
+    allowed.add("files/one-receipt.zip")
+    (metadata / "receipt.json").write_text(json.dumps(cards) + "\n", encoding="utf-8")
     gate = (files / "release-gate.pyz").read_bytes()
     for name, members in retry_kits(gate, info["version"], source["LICENSE"]):
         write_zip(files / (name + ".zip"), members, name + "/")

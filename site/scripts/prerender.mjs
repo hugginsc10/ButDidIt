@@ -123,10 +123,19 @@ const pages = [
       version: "0.1.0rc14",
     },
   },
+  {
+    slug: "one-receipt",
+    component: ["OneReceipt.jsx", "OneReceipt"],
+    chunkPrefix: "OneReceipt-",
+    name: "Compare chat replies to one search receipt",
+    title: "One search. Two replies. · ButDidIt?",
+    description:
+      "Would your AI chat approve an incomplete search? Compare up to four replies against the same scripted tool record in this browser and download six Python tests.",
+  },
 ];
 
 const subpageSlugs = pages.filter(p => p.slug).map(p => p.slug);
-const homeAnchors = ["playground", "docs", "about", "hidden-backup", "right-count", "your-input", "your-agent"];
+const homeAnchors = ["playground", "docs", "about", "hidden-backup", "right-count", "your-input", "your-agent", "your-chat"];
 
 function escapeHtml(text) {
   return text

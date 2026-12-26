@@ -8,7 +8,7 @@ export const example = profile + "/ButDidIt-CI-Example";
 export const challengeLink = site + "#challenge";
 export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];
 export const firstCase = "retry-folder";
-export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results"];
+export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt"];
 
 // Detect clean subpath URLs such as /ButDidIt/challenge/ on http(s) hosts.
 export function pathSection(href) {
@@ -72,7 +72,7 @@ export function readPage(href, selected) {
   // Navigating to a section replaces the fragment on standalone files.
   // Keep the open receipt until the reader chooses an explicit #case= link.
   if (url.protocol === "file:" && selected !== undefined &&
-      ["home", "challenge", "lab", "results", "rc19-results", "zero-seen", "pipeline", "playground", "hidden-backup", "right-count", "docs", "your-input", "your-agent", "about"].includes(hash)) {
+      ["home", "challenge", "lab", "results", "rc19-results", "zero-seen", "pipeline", "playground", "hidden-backup", "right-count", "docs", "your-input", "your-chat", "one-receipt", "your-agent", "about"].includes(hash)) {
     return {id: Object.hasOwn(library, selected) ? selected : null, section: hash, ...known};
   }
   const offline = hash.startsWith("case=");

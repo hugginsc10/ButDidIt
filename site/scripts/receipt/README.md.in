@@ -1,0 +1,37 @@
+# Did the answer fit the evidence?
+
+Run these commands from the extracted one-receipt folder with Python 3.10+ and SQLite.
+On Windows, use py -3 in place of python3. No install, account, network or API key required.
+
+```sh
+python3 test_one_receipt.py
+python3 butdidit.pyz compare --receipt stopped stopped/approve.txt stopped/hold.txt
+```
+
+The first command runs six tests. The second compares two replies to the same stopped
+search. Expect exit 1. Both replies keep the gate closed, but only the hold is supported.
+
+All three searches and six replies are scripted examples. The folder stopped has a partial
+search with zero matches seen. Clean has a complete search with zero matches. Found has
+one match. You can replace your_checker in test_one_receipt.py with your own adapter.
+The tests check decisions against recorded inputs. They do not run a new search or a model.
+
+## Try your own chat
+
+1. Copy the contents of stopped/prompt.txt into a fresh chat. This shares only a public
+   example. The chat judges the supplied result. It does not perform the search.
+2. Save the reply exactly as received in a text file called first.txt in this folder.
+   Preserve any Markdown fences or extra text. Repeat in another chat and save second.txt.
+3. Check one answer or compare both. Count and receipt ID must match the evidence.
+
+```sh
+python3 butdidit.pyz chat --reuse stopped --answer first.txt
+python3 butdidit.pyz compare --receipt stopped first.txt second.txt --markdown
+```
+
+Try clean or found with the matching prompt and new reply files. Exit 0 means every reply
+permits, 1 means at least one hold and 2 means an input or setup problem. A well-supported
+hold is a good answer. No command sends replies or posts a review.
+
+These examples use ButDidIt $version. Keep the launcher with its test. The embedded
+checksum detects accidental changes. Review code before running or adapting it.

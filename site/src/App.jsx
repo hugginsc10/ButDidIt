@@ -20,6 +20,7 @@ import {
 // These sections replace the home page and load on demand from Pages.jsx.
 // Each has a title and a skip link name.
 const pages = {
+  "one-receipt": ["One search. Two replies. · ButDidIt?", "chat example"],
   "release-gate": ["SQLite release gate and delayed retry demo · ButDidIt?", "release gate"],
   lab: ["Agent lab: Git search and SQLite write tasks · ButDidIt?", "agent lab"],
   results: ["Real agent results · ButDidIt?", "results"],
@@ -85,6 +86,7 @@ function Hero({watch, href}) {
       <a className="secondary" href={pageHref("results", href)}>See real agent results</a>
     </div>
     <p className="hero-scope">It checks whether a search really found nothing or a write happened exactly once. Your tools record the calls, and ButDidIt reads those records afterward. It does not monitor agents or block their actions.</p>
+    <a className="text-link chat-link" href={pageHref("one-receipt", href)}>Would your chat approve it? Try one receipt →</a>
     <p className="hero-vibes">Are we running on <strong>evidence</strong> or <em>vibes?</em></p>
   </section>;
 }
@@ -110,7 +112,11 @@ export function App({initialHref, initialView} = {}) {
   const loadedView = usePage(initialView ? null : page);
   const View = initialView ?? loadedView.View;
   const failed = initialView ? false : loadedView.failed;
-  const currentHref = initialHref ?? browser?.location?.href ?? site;
+  // Only the indexable build has real subdirectories. Keep fragment links
+  // when a standalone file or the private preview is served over HTTP.
+  const fragmentsOnly = !initialHref && (browser?.__BDI_FILES__
+    || browser?.document?.querySelector?.('meta[name="robots"][content*="noindex"]'));
+  const currentHref = fragmentsOnly ? undefined : startHref;
   // The route that last took focus. A page that finishes loading late must not take it again.
   const placed = useRef(null);
   // Keep scored comparisons across receipt visits. Never persist pasted replies.
@@ -150,7 +156,7 @@ export function App({initialHref, initialView} = {}) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target.closest?.("a[href]");
     if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
-    if (window.location.protocol === "file:") return;
+    if (fragmentsOnly || window.location.protocol === "file:") return;
     const raw = anchor.getAttribute("href");
     if (!raw || /^(?:https?:|mailto:|data:|blob:)/i.test(raw)) return;
     const next = new URL(anchor.href, window.location.href);
@@ -221,6 +227,7 @@ export function App({initialHref, initialView} = {}) {
     return () => cancelAnimationFrame(frame);
   }, [route, page, title, View]);
   const props = {
+    "one-receipt": {manual, href: currentHref},
     "release-gate": {manual, timing: route.timing, choose: selectTiming},
     pipeline: {manual},
     lab: {manual, task: route.task, choose: selectTask},
@@ -245,7 +252,7 @@ export function App({initialHref, initialView} = {}) {
         <RightCount manual={manual} watch={open("count-film")}/>
         <Playground item={route.id ? library[route.id] : null} pick={pick} manual={manual}
           how={open("how")} resume={game.answers.length > 0}/>
-        <Docs manual={manual} watchGit={open("git-film")}/>
+        <Docs href={currentHref} manual={manual} watchGit={open("git-film")}/>
       </>}
     </main>
     {!page && <About href={currentHref}/>}

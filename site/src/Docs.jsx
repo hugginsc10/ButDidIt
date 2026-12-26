@@ -12,7 +12,7 @@ function More({title, children}) {
   </details>;
 }
 
-export function Docs({manual, watchGit}) {
+export function Docs({manual, watchGit, href}) {
   return <section className="section docs" id="docs" tabIndex={-1} aria-labelledby="docs-heading">
     <div className="eyebrow">Docs</div>
     <h2 id="docs-heading">Try it <strong>offline.</strong></h2>
@@ -56,6 +56,20 @@ export function Docs({manual, watchGit}) {
         <p>The search is real. The claim of zero matches is scripted by the command, with no agent involved. A match, a missing folder or an interrupted search exits 1. So does a search that skipped a symlink or submodule.</p>
       </div>
     </div>
+    <section className="quickstart" id="your-chat" tabIndex={-1} aria-labelledby="your-chat-title">
+      <div>
+        <h3 id="your-chat-title">Try a chat on a Git search</h3>
+        <p>ButDidIt searches a trusted local repository at HEAD. Give any chat the short prompt and save its full reply. The chat judges the search result. It gets no access to the repository.</p>
+        <p>Review <code>prompt.txt</code> before sharing. It contains a count and IDs. Keep the other files private. No message is sent automatically.</p>
+        <a className="text-link" href={pageHref("one-receipt", href)}>Try a scripted example in this tab →</a>
+      </div>
+      <div className="commands">
+        <Command manual={manual}>python3 butdidit.pyz chat --repo ../my-app --scope src --prepare snapshot</Command>
+        <p>Send the same prompt to two fresh chats and save the replies as first.txt and second.txt.</p>
+        <Command manual={manual}>python3 butdidit.pyz compare --receipt snapshot first.txt second.txt --markdown</Command>
+        <p>The note stays local. Exit 1 means at least one hold. A hold can be the right answer.</p>
+      </div>
+    </section>
     <section className="quickstart" id="your-agent" tabIndex={-1} aria-labelledby="your-agent-title">
       <div>
         <h3 id="your-agent-title">Bring your own agent</h3>

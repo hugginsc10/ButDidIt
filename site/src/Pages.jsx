@@ -3,6 +3,7 @@ import {useEffect, useState} from "react";
 // The home page never needs these files, so each one loads when its page opens. A static import of
 // a page from the home page would pull it back into the first download. See tests/bundle.test.mjs.
 const loaders = {
+  "one-receipt": () => import("./OneReceipt.jsx").then(file => file.OneReceipt),
   "release-gate": () => import("./ReleaseGate.jsx").then(file => file.ReleaseGate),
   lab: () => import("./Lab.jsx").then(file => file.AgentLab),
   results: () => import("./Results.jsx").then(file => file.Results),

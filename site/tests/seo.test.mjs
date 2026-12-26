@@ -72,6 +72,8 @@ test("indexable build emits pre-rendered pages, JSON-LD, robots.txt, and sitemap
   for (const url of [site, ...subpages.map(slug => site + slug + "/")]) {
     assert.ok(sitemap.includes(`<loc>${url}</loc>`), url);
   }
+  const verification = readFileSync(new URL("googlefde7bc56420f6be5.html", indexable), "utf8");
+  assert.equal(verification, "google-site-verification: googlefde7bc56420f6be5.html");
   const home = readFileSync(new URL("index.html", indexable), "utf8");
   assert.doesNotMatch(home, /noindex/);
   assert.match(home, /<h1[^>]*>Check what/);

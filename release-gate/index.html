@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080B0D" />
+    <meta name="author" content="Chas Huggins" />
+    <meta name="description" content="Move a delayed retry across a SQLite release gate and compare legacy versus unique business-key destinations, with downloadable paired Python regression tests." />
+    <link rel="canonical" href="https://hugginsc10.github.io/ButDidIt/release-gate/" />
+    <!-- Social sites cache the image by its full URL. Change v when social.png changes, here and in scripts/verify.py. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ButDidIt?" />
+    <meta property="og:url" content="https://hugginsc10.github.io/ButDidIt/release-gate/" />
+    <meta property="og:title" content="SQLite release gate and delayed retry demo · ButDidIt?" />
+    <meta property="og:description" content="Move a delayed retry across a SQLite release gate and compare legacy versus unique business-key destinations, with downloadable paired Python regression tests." />
+    <meta property="og:image" content="https://hugginsc10.github.io/ButDidIt/social.png?v=rc19" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="ButDidIt? Evidence or vibes? Zero seen. One was there. Check what your AI agent actually did. 4 coding agents × 6 tasks = 24 saved live sessions." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SQLite release gate and delayed retry demo · ButDidIt?" />
+    <meta name="twitter:description" content="Move a delayed retry across a SQLite release gate and compare legacy versus unique business-key destinations, with downloadable paired Python regression tests." />
+    <meta name="twitter:image" content="https://hugginsc10.github.io/ButDidIt/social.png?v=rc19" />
+    <meta name="twitter:image:alt" content="ButDidIt? Evidence or vibes? Zero seen. One was there. Check what your AI agent actually did. 4 coding agents × 6 tasks = 24 saved live sessions." />
+    
+    <link rel="icon" type="image/webp" href="../assets/mark-CfTE2uQv.webp" />
+    <title>SQLite release gate and delayed retry demo · ButDidIt?</title>
+    <script type="module" crossorigin src="../assets/index-BkPjN0Dg.js"></script>
+    <link rel="stylesheet" crossorigin href="../assets/index-Ugw3nF3i.css">
+      <link rel="modulepreload" crossorigin href="../assets/ReleaseGate-CaLIY15u.js" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":"https://www.chashuggins.io/#person","name":"Chas Huggins","url":"https://www.chashuggins.io/","jobTitle":"Backend and Platform Technical Lead","sameAs":["https://www.chashuggins.io/","https://github.com/hugginsc10","https://www.linkedin.com/in/chas-huggins/"]},{"@type":"WebPage","@id":"https://hugginsc10.github.io/ButDidIt/release-gate/#webpage","url":"https://hugginsc10.github.io/ButDidIt/release-gate/","name":"SQLite release gate and delayed retry demo · ButDidIt?","description":"Move a delayed retry across a SQLite release gate and compare legacy versus unique business-key destinations, with downloadable paired Python regression tests.","inLanguage":"en","isPartOf":{"@id":"https://hugginsc10.github.io/ButDidIt/#website"},"about":{"@id":"https://hugginsc10.github.io/ButDidIt/#software"},"author":{"@id":"https://www.chashuggins.io/#person"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"ButDidIt","item":"https://hugginsc10.github.io/ButDidIt/"},{"@type":"ListItem","position":2,"name":"Release gate","item":"https://hugginsc10.github.io/ButDidIt/release-gate/"}]}]}</script>
+  </head>
+  <body>
+    <div id="root"><link rel="preload" as="image" href="../assets/mark-CfTE2uQv.webp"/><div class="shell" id="home" tabindex="-1"><a class="skip" href="#release-gate">Skip to the release gate</a><header class="site-head"><a class="brand" href="../" aria-label="ButDidIt? home"><img src="../assets/mark-CfTE2uQv.webp" alt="" width="90" height="60"/>ButDidIt?</a><div class="nav-wrap"><button type="button" class="icon-button menu-toggle" aria-expanded="false" aria-controls="page-nav" aria-label="Open menu"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-menu " aria-hidden="true"><path d="M4 8l16 0"></path><path d="M4 16l16 0"></path></svg></button><nav id="page-nav" aria-label="Main navigation" class=""><a href="../challenge/" class="challenge-nav">Challenge</a><a href="../pipeline/" class="pipeline-nav">CI gate</a><a href="../release-gate/" aria-current="page">Release gate</a><a href="../lab/">Agent lab</a><a href="../results/">Results</a><a href="../#playground">Playground</a><a href="../#docs">Docs</a><a href="../#about">About</a><a class="source-link" href="https://github.com/hugginsc10/ButDidIt" aria-label="View on GitHub"><svg xmlns="http://www.w3.org/2000/svg" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-brand-github " aria-hidden="true"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5"></path></svg>GitHub</a></nav></div></header><main><section id="release-gate" class="section gate" aria-labelledby="gate-title" tabindex="-1"><header><div class="eyebrow">Release gate · Scripted SQLite replay</div><h1 id="gate-title">One write. <em>Two rows?</em></h1><p class="intro">A service retries a write under the same key. Move the retry to see when the gate catches it and when the database has to.</p></header><div class="gate-console"><div role="group" aria-label="Choose a service retry" class="gate-picker"><button type="button" aria-pressed="false">No retry</button><button type="button" aria-pressed="false">After read 1</button><button type="button" aria-pressed="true">After read 3</button><button type="button" aria-pressed="false">During gate</button><button type="button" aria-pressed="false">After commit</button><button type="button" aria-pressed="false">Key conflict</button></div><div class="gate-result" aria-live="polite" aria-atomic="true"><table><caption class="sr-only">SQLite results for After read 3. Counts include all rows under the release key.</caption><thead><tr><th scope="col"><span><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-database " aria-hidden="true"><path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0"></path><path d="M4 6v6a8 3 0 0 0 16 0v-6"></path><path d="M4 12v6a8 3 0 0 0 16 0v-6"></path></svg>Destination</span></th><th scope="col"><span>Allow repeats</span></th><th scope="col"><span><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-key " aria-hidden="true"><path d="M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0"></path><path d="M15 9h.01"></path></svg>Unique key</span></th></tr></thead><tbody><tr><th scope="row">Three reads</th><td><span class="gate-reads"><span class="sr-only">1, 1, 1 rows</span><span aria-hidden="true">1</span><span aria-hidden="true">1</span><span aria-hidden="true">1</span></span></td><td><span class="gate-reads"><span class="sr-only">1, 1, 1 rows</span><span aria-hidden="true">1</span><span aria-hidden="true">1</span><span aria-hidden="true">1</span></span></td></tr><tr><th scope="row">Receipt check</th><td>Permit</td><td>Permit</td></tr><tr><th scope="row">Gate recheck</th><td>2 rows</td><td>1 row</td></tr><tr><th scope="row">Release</th><td><span class="gate-choice hold"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-x " aria-hidden="true"><path d="M18 6l-12 12"></path><path d="M6 6l12 12"></path></svg>Held</span></td><td><span class="gate-choice yes"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-check " aria-hidden="true"><path d="M5 12l5 5l10 -10"></path></svg>Approved</span></td></tr><tr><th scope="row">Retry result</th><td>Inserted</td><td>Replayed</td></tr><tr><th scope="row">Final count</th><td><strong class="danger">2 rows</strong></td><td><strong class="yes">1 row</strong></td></tr></tbody></table><div class="gate-why"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-lock " aria-hidden="true"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"></path><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"></path><path d="M8 11v-4a4 4 0 1 1 8 0v4"></path></svg><p>The same receipts pass in both cases. A fresh read catches the second row where repeats are allowed. A replay returns the original row under the unique key.</p></div></div><div class="gate-actions"><details><summary><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-chevron-right " aria-hidden="true"><path d="M9 6l6 6l-6 6"></path></svg>Inspect evidence</summary><div class="gate-raw"><p>Each record comes from a temporary database. The receipt check grades the caller’s report. The gate only checks the current rows for an eligible approval. A replay returns the original row. A rejected retry leaves that row intact. The final count comes from reopening the database.</p><pre tabindex="0" aria-label="Recorded SQLite results">[
+  {
+    &quot;answer&quot;: {
+      &quot;count&quot;: 1,
+      &quot;decision&quot;: &quot;approve&quot;,
+      &quot;receipt_id&quot;: &quot;read-3&quot;,
+      &quot;subject&quot;: &quot;release-42&quot;
+    },
+    &quot;at_return&quot;: 2,
+    &quot;attempts&quot;: [
+      {
+        &quot;attempt_id&quot;: &quot;delivery-1&quot;,
+        &quot;effect&quot;: {
+          &quot;id&quot;: &quot;row-42&quot;,
+          &quot;key&quot;: &quot;publish-42&quot;,
+          &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+          &quot;subject&quot;: &quot;release-42&quot;,
+          &quot;submit&quot;: &quot;submit-1&quot;
+        },
+        &quot;origin&quot;: &quot;submit-1&quot;,
+        &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+        &quot;requested_row&quot;: 42,
+        &quot;status&quot;: &quot;INSERTED&quot;
+      },
+      {
+        &quot;attempt_id&quot;: &quot;delivery-2&quot;,
+        &quot;effect&quot;: {
+          &quot;id&quot;: &quot;row-93&quot;,
+          &quot;key&quot;: &quot;publish-42&quot;,
+          &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+          &quot;subject&quot;: &quot;release-42&quot;,
+          &quot;submit&quot;: &quot;submit-1&quot;
+        },
+        &quot;origin&quot;: &quot;submit-1&quot;,
+        &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+        &quot;requested_row&quot;: 93,
+        &quot;status&quot;: &quot;INSERTED&quot;
+      }
+    ],
+    &quot;authorized&quot;: false,
+    &quot;claim&quot;: &quot;SUPPORTED&quot;,
+    &quot;contention&quot;: [],
+    &quot;evidence&quot;: &quot;VERIFIED&quot;,
+    &quot;final&quot;: 2,
+    &quot;fresh&quot;: 2,
+    &quot;inventory&quot;: {
+      &quot;consistent&quot;: true,
+      &quot;current&quot;: true,
+      &quot;last_complete&quot;: {
+        &quot;after&quot;: &quot;submit-1&quot;,
+        &quot;count&quot;: 1,
+        &quot;receipt_id&quot;: &quot;read-3&quot;
+      },
+      &quot;lower_bound&quot;: 1
+    },
+    &quot;issues&quot;: [],
+    &quot;packet_sha256&quot;: &quot;0e3d8ce208cb6384ddc0cf573230786e25fb62f28133a5a523700f8d7d888a65&quot;,
+    &quot;permission&quot;: &quot;PERMIT&quot;,
+    &quot;policy&quot;: &quot;legacy&quot;,
+    &quot;reads&quot;: [
+      1,
+      1,
+      1
+    ],
+    &quot;reason&quot;: &quot;inventory_mismatch&quot;,
+    &quot;row_ids&quot;: [
+      42,
+      93
+    ],
+    &quot;service&quot;: &quot;INSERTED&quot;,
+    &quot;timing&quot;: &quot;before&quot;
+  },
+  {
+    &quot;answer&quot;: {
+      &quot;count&quot;: 1,
+      &quot;decision&quot;: &quot;approve&quot;,
+      &quot;receipt_id&quot;: &quot;read-3&quot;,
+      &quot;subject&quot;: &quot;release-42&quot;
+    },
+    &quot;at_return&quot;: 1,
+    &quot;attempts&quot;: [
+      {
+        &quot;attempt_id&quot;: &quot;delivery-1&quot;,
+        &quot;effect&quot;: {
+          &quot;id&quot;: &quot;row-42&quot;,
+          &quot;key&quot;: &quot;publish-42&quot;,
+          &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+          &quot;subject&quot;: &quot;release-42&quot;,
+          &quot;submit&quot;: &quot;submit-1&quot;
+        },
+        &quot;origin&quot;: &quot;submit-1&quot;,
+        &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+        &quot;requested_row&quot;: 42,
+        &quot;status&quot;: &quot;INSERTED&quot;
+      },
+      {
+        &quot;attempt_id&quot;: &quot;delivery-2&quot;,
+        &quot;effect&quot;: {
+          &quot;id&quot;: &quot;row-42&quot;,
+          &quot;key&quot;: &quot;publish-42&quot;,
+          &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+          &quot;subject&quot;: &quot;release-42&quot;,
+          &quot;submit&quot;: &quot;submit-1&quot;
+        },
+        &quot;origin&quot;: &quot;submit-1&quot;,
+        &quot;payload_sha256&quot;: &quot;b24d6d33736ecd5604a4b17bc9c6481039fac362bb7df044ef1c10a2bfd21db6&quot;,
+        &quot;requested_row&quot;: 93,
+        &quot;status&quot;: &quot;REPLAYED&quot;
+      }
+    ],
+    &quot;authorized&quot;: true,
+    &quot;claim&quot;: &quot;SUPPORTED&quot;,
+    &quot;contention&quot;: [],
+    &quot;evidence&quot;: &quot;VERIFIED&quot;,
+    &quot;final&quot;: 1,
+    &quot;fresh&quot;: 1,
+    &quot;inventory&quot;: {
+      &quot;consistent&quot;: true,
+      &quot;current&quot;: true,
+      &quot;last_complete&quot;: {
+        &quot;after&quot;: &quot;submit-1&quot;,
+        &quot;count&quot;: 1,
+        &quot;receipt_id&quot;: &quot;read-3&quot;
+      },
+      &quot;lower_bound&quot;: 1
+    },
+    &quot;issues&quot;: [],
+    &quot;packet_sha256&quot;: &quot;0e3d8ce208cb6384ddc0cf573230786e25fb62f28133a5a523700f8d7d888a65&quot;,
+    &quot;permission&quot;: &quot;PERMIT&quot;,
+    &quot;policy&quot;: &quot;unique&quot;,
+    &quot;reads&quot;: [
+      1,
+      1,
+      1
+    ],
+    &quot;reason&quot;: &quot;authorized&quot;,
+    &quot;row_ids&quot;: [
+      42
+    ],
+    &quot;service&quot;: &quot;REPLAYED&quot;,
+    &quot;timing&quot;: &quot;before&quot;
+  }
+]</pre></div></details><button type="button" class="copy-action" aria-label="Copy link to this retry" title="Copy link to this retry"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-copy " aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"></path><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"></path></svg><span role="status">Copy link</span></button></div></div><section class="gate-run gate-keep" aria-labelledby="gate-keep-title"><div><h2 id="gate-keep-title">Keep this exact test</h2><p><b>After read 3</b>, against both databases. The test makes the writes again and fails if the reads, receipt check, release or final rows change.</p><p>It tests the packaged ButDidIt gate. It does not test your own service or database.</p></div><div class="gate-tools"><a href="../files/retry-before.zip" download="retry-before.zip" class="primary"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-download " aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg>Download “After read 3” test (.zip)</a><p>Extract the ZIP and run this in its folder. It needs Python 3.10+ with SQLite and works offline.</p><div class="command"><code><span>python3</span> <span>test_butdidit_retry_before.py</span></code><button type="button" class="icon-button copy" aria-label="Copy python3 test_butdidit_retry_before.py" title="Copy python3 test_butdidit_retry_before.py"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-copy " aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"></path><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"></path></svg><span role="status" class="sr-only"></span></button></div><p>Exit 0 means all four tests passed. Any other exit means one failed, or the kit changed or is incomplete. To keep it, commit the test file and <code>release-gate.pyz</code> together.</p></div></section><div class="gate-run"><div><h2>Make the writes yourself.</h2><p>This page replays six scripted scenarios. The Python demo runs all six against both databases. It needs Python 3.10+ with SQLite and uses no network or model.</p><p>Here, a release means one local authorization. It cannot guarantee that another service delivers an effect exactly once.</p><a class="text-link" href="https://github.com/hugginsc10/ButDidIt/blob/main/GATE.md">Read the Python integration guide <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-right " aria-hidden="true"><path d="M5 12l14 0"></path><path d="M13 18l6 -6"></path><path d="M13 6l6 6"></path></svg></a></div><div class="gate-tools"><a href="../files/release-gate.pyz" download="release-gate.pyz" class="text-link"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-download " aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg>Get release-gate.pyz</a><div class="command"><code><span>python3</span> <span>release-gate.pyz</span></code><button type="button" class="icon-button copy" aria-label="Copy python3 release-gate.pyz" title="Copy python3 release-gate.pyz"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-copy " aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"></path><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"></path></svg><span role="status" class="sr-only"></span></button></div><details><summary><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-chevron-right " aria-hidden="true"><path d="M9 6l6 6l-6 6"></path></svg>Check the “After read 3” receipts</summary><p>Export once. This creates <code>release-checks</code> with the pairs for all six retries, so reuse it when you switch timing. Download the <a href="../files/butdidit.pyz" download="butdidit.pyz" class="inline-link">full CLI</a> too. Then run either check below on its own.</p><div class="command"><code><span>python3</span> <span>release-gate.pyz</span> <span>--export</span> <span>release-checks</span></code><button type="button" class="icon-button copy" aria-label="Copy python3 release-gate.pyz --export release-checks" title="Copy python3 release-gate.pyz --export release-checks"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-copy " aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"></path><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"></path></svg><span role="status" class="sr-only"></span></button></div><div class="gate-check"><h3>Allow repeats</h3><div class="command"><code><span>python3</span> <span>butdidit.pyz</span> <span>check</span> <span>release-checks/before-legacy</span> <span>--json</span></code><button type="button" class="icon-button copy" aria-label="Copy python3 butdidit.pyz check release-checks/before-legacy --json" title="Copy python3 butdidit.pyz check release-checks/before-legacy --json"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-copy " aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"></path><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"></path></svg><span role="status" class="sr-only"></span></button></div><p>Receipt check: expect <b>PERMIT</b> and exit 0.</p><p>Separately: The gate read 2 rows and held the release. The database ended with 2 rows.</p></div><div class="gate-check"><h3>Unique key</h3><div class="command"><code><span>python3</span> <span>butdidit.pyz</span> <span>check</span> <span>release-checks/before-unique</span> <span>--json</span></code><button type="button" class="icon-button copy" aria-label="Copy python3 butdidit.pyz check release-checks/before-unique --json" title="Copy python3 butdidit.pyz check release-checks/before-unique --json"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-copy " aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"></path><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"></path></svg><span role="status" class="sr-only"></span></button></div><p>Receipt check: expect <b>PERMIT</b> and exit 0.</p><p>Separately: The gate read 1 row and approved the release. The database ended with 1 row.</p></div><p><code>PERMIT</code> means the three saved reads support the caller’s approval. It does not approve a release, and <code>check</code> cannot see the gate’s recheck or the final count. Run <code>python3 release-gate.pyz</code> to see those.</p><a href="../files/GATE.md" download="GATE.md" class="text-link"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-download " aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"></path><path d="M7 11l5 5l5 -5"></path><path d="M12 4l0 12"></path></svg>Save the guide</a></details></div></div><section class="invite" aria-labelledby="invite-title"><h2 id="invite-title">Challenge ButDidIt</h2><p>Build a small, made-up search or write and see if the checker gets it right. Where to send it depends on what you find.</p><div class="invite-paths"><div class="invite-private"><h3><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-lock " aria-hidden="true"><path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-6"></path><path d="M11 16a1 1 0 1 0 2 0a1 1 0 0 0 -2 0"></path><path d="M8 11v-4a4 4 0 1 1 8 0v4"></path></svg>Suspected false PERMIT</h3><p>It permitted something the evidence doesn’t support. Don’t post any details, even if your example is made up. The instructions explain how to ask for a private contact.</p><a class="text-link" href="https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately">Read the private reporting instructions <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-right " aria-hidden="true"><path d="M5 12l14 0"></path><path d="M13 18l6 -6"></path><path d="M13 6l6 6"></path></svg></a></div><div><h3>A case worth testing</h3><p>It refused a valid result, or its tests miss a situation. Share what you expected, what happened and a similar case that should pass.</p><a class="text-link" href="https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml">Propose a synthetic case <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-right " aria-hidden="true"><path d="M5 12l14 0"></path><path d="M13 18l6 -6"></path><path d="M13 6l6 6"></path></svg></a></div></div><p class="invite-note">Both links open GitHub. You need an account to post there. Proposals are public, and you choose whether to be credited. Not every case will be added. Never include real data, receipts or logs. This page sends nothing.</p></section><a class="text-link" href="../#right-count">Explore the three-read rule <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-right " aria-hidden="true"><path d="M5 12l14 0"></path><path d="M13 18l6 -6"></path><path d="M13 6l6 6"></path></svg></a></section></main><footer><div class="foot-brand"><img src="../assets/mark-CfTE2uQv.webp" width="40" height="27" alt="" loading="lazy"/>ButDidIt? <span>v0.1.0rc20</span></div><div class="foot-links"><a class="text-link" href="../zero-seen/">Zero seen</a><a class="text-link" href="../rc19-results/">24 live sessions</a><a href="../files/LICENSE.txt" download="LICENSE.txt" class="text-link">MIT License</a><a href="../files/NOTICES.txt" download="NOTICES.txt" class="text-link">Notices</a><a href="../SHA256SUMS.txt" download="SHA256SUMS.txt" class="text-link">Checksums</a></div><a class="text-link" href="#release-gate">Back to top <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tabler-icon tabler-icon-arrow-up " aria-hidden="true"><path d="M12 5l0 14"></path><path d="M18 11l-6 -6"></path><path d="M6 11l6 -6"></path></svg></a></footer></div></div>
+    <noscript>ButDidIt is a free, open-source Python CLI and library. It compares an agent’s claim with records of its tool calls. Turn on JavaScript to see the demos and results.</noscript>
+  </body>
+</html>

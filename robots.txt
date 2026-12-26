@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hugginsc10.github.io/ButDidIt/sitemap.xml

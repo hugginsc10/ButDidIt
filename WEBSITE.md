@@ -23,7 +23,7 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 - `site/dist/client/` is the default static preview. `site/ButDidIt.html` is a single-file build with local media, fonts, application code and downloads.
 - `site/public/SHA256SUMS.txt` lists relative hashes for the distributable files. The standalone build also embeds the checksum file itself.
-- The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
+- The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag, pre-rendered static HTML for the home page and each of the seven subpath views (`/zero-seen/`, `/rc19-results/`, `/challenge/`, `/pipeline/`, `/release-gate/`, `/lab/`, `/results/`), JSON-LD structured data, `robots.txt`, and `sitemap.xml`. Hash URLs (`#challenge`, `#results`, etc.) remain supported as aliases online and in the standalone file. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
 
 ## Real agent results

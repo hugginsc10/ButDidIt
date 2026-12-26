@@ -49,3 +49,7 @@ runs:
         BDI_SUBJECT: ${{ inputs.subject }}
       # -I keeps the working folder and PYTHONPATH out of imports. Only this action's code loads.
       run: python3 -IBS -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from butdidit.action import main; sys.exit(main())' "$GITHUB_ACTION_PATH"
+
+branding:
+  icon: shield
+  color: green

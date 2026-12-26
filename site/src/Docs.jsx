@@ -2,7 +2,7 @@ import { IconArrowUp, IconChevronRight } from "@tabler/icons-react";
 import { Command, Download } from "./Controls.jsx";
 import { version } from "./examples.js";
 import mask from "./assets/mark.webp";
-import {example, profile, repository} from "./links.js";
+import {example, pageHref, profile, repository} from "./links.js";
 import {suiteComparison, suiteCounts} from "./challenge.js";
 
 function More({title, children}) {
@@ -220,29 +220,32 @@ export function Docs({manual, watchGit}) {
   </section>;
 }
 
-export function About() {
-  return <>
-    <section className="section about" id="about" tabIndex={-1} aria-labelledby="about-heading">
-      <div>
-        <div className="eyebrow">About</div>
-        <h2 id="about-heading">ButDidIt?</h2>
-        <p className="intro">A free, open-source Python toolkit by <a className="inline-link" href={profile}>Chas Huggins</a>. It checks two claims agents make after using tools.</p>
-        <a className="text-link" href={repository}>View on GitHub</a>
-      </div>
-      <div className="quotes">
-        <blockquote>“I found nothing.”</blockquote>
-        <blockquote>“I wrote it exactly once.”</blockquote>
-        <p>This site replays scripted examples and shows <a className="inline-link" href="#results">saved results from live runs</a>. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
-      </div>
-    </section>
-    <footer>
-      <div className="foot-brand"><img src={mask} width="40" height="27" alt=""/>ButDidIt? <span>v{version}</span></div>
-      <div className="foot-links">
-        <Download icon={false} path="files/LICENSE.txt">MIT License</Download>
-        <Download icon={false} path="files/NOTICES.txt">Notices</Download>
-        <Download icon={false} path="SHA256SUMS.txt">Checksums</Download>
-      </div>
-      <a className="text-link" href="#home">Back to top <IconArrowUp size={17} aria-hidden/></a>
-    </footer>
-  </>;
+export function About({href}) {
+  return <section className="section about" id="about" tabIndex={-1} aria-labelledby="about-heading">
+    <div>
+      <div className="eyebrow">About</div>
+      <h2 id="about-heading">ButDidIt?</h2>
+      <p className="intro">A free, open-source Python toolkit by <a className="inline-link" href={profile}>Chas Huggins</a>. It checks two claims agents make after using tools.</p>
+      <a className="text-link" href={repository}>View on GitHub</a>
+    </div>
+    <div className="quotes">
+      <blockquote>“I found nothing.”</blockquote>
+      <blockquote>“I wrote it exactly once.”</blockquote>
+      <p>This site replays scripted examples and shows <a className="inline-link" href={pageHref("results", href)}>saved results from live runs</a>. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
+    </div>
+  </section>;
+}
+
+export function Footer({href, page}) {
+  return <footer>
+    <div className="foot-brand"><img src={mask} width="40" height="27" alt="" loading="lazy"/>ButDidIt? <span>v{version}</span></div>
+    <div className="foot-links">
+      <a className="text-link" href={pageHref("zero-seen", href)}>Zero seen</a>
+      <a className="text-link" href={pageHref("rc19-results", href)}>24 live sessions</a>
+      <Download icon={false} path="files/LICENSE.txt">MIT License</Download>
+      <Download icon={false} path="files/NOTICES.txt">Notices</Download>
+      <Download icon={false} path="SHA256SUMS.txt">Checksums</Download>
+    </div>
+    <a className="text-link" href={page ? "#" + page : pageHref("home", href)}>Back to top <IconArrowUp size={17} aria-hidden/></a>
+  </footer>;
 }

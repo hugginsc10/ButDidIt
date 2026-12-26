@@ -28,9 +28,51 @@ MACOS_ONLY = [[f"{test} ({owner.format(test)}) ... skipped 'macOS sandbox requir
               for owner in ("test_agent.Versions", "test_agent.Versions.{}")]
 
 
+SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results")
+
+
 def require(condition, label):
     if not condition:
         raise ValueError(label)
+
+
+def verify_indexable_seo(root, home_html):
+    robots = (root / "robots.txt").read_text(encoding="utf-8")
+    require(f"Sitemap: {SITE_URL}sitemap.xml" in robots and "Disallow: /" not in robots, "robots.txt")
+    sitemap = (root / "sitemap.xml").read_text(encoding="utf-8")
+    expected_locs = [SITE_URL, *(f"{SITE_URL}{slug}/" for slug in SUBPAGES)]
+    locs = re.findall(r"<loc>([^<]+)</loc>", sitemap)
+    require(locs == expected_locs, "sitemap.xml URLs")
+    seen_titles = set()
+    for slug in ("", *SUBPAGES):
+        page_path = root / slug / "index.html" if slug else root / "index.html"
+        html = home_html if not slug else page_path.read_text(encoding="utf-8")
+        canonical = f"{SITE_URL}{slug}/" if slug else SITE_URL
+        require("noindex" not in html, f"noindex leaked into {page_path}")
+        require(html.count(f'<link rel="canonical" href="{canonical}"') == 1, f"canonical {slug}")
+        require(html.count(f'<meta property="og:url" content="{canonical}"') == 1, f"og:url {slug}")
+        require('<div id="root"></div>' not in html and "<h1" in html, f"unrendered HTML {slug}")
+        require("/src/assets/" not in html, f"unresolved dev asset path in {slug}")
+        title = re.search(r"<title>([^<]+)</title>", html)
+        require(title and title[1] not in seen_titles, f"missing or duplicate title {slug}")
+        seen_titles.add(title[1])
+        ld_match = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+        require(ld_match, f"missing JSON-LD {slug}")
+        ld = json.loads(ld_match[1])
+        require(ld.get("@context") == "https://schema.org" and isinstance(ld.get("@graph"), list),
+                f"invalid JSON-LD {slug}")
+        if slug:
+            require('"./assets/' not in html and '"./files/' not in html and '"./packets/' not in html,
+                    f"broken relative asset path in subpage {slug}")
+            require('../assets/' in html, f"missing parent assets link in {slug}")
+            require('rel="modulepreload"' in html, f"missing chunk preload in {slug}")
+        else:
+            for sub in SUBPAGES:
+                require(f'href="./{sub}/"' in html, f"home missing crawlable link to {sub}")
+            types = {t for node in ld["@graph"]
+                     for t in (node["@type"] if isinstance(node["@type"], list) else [node["@type"]])}
+            require({"WebSite", "Person", "SoftwareApplication", "SoftwareSourceCode", "FAQPage"} <= types,
+                    "home JSON-LD missing expected schema types")
 
 
 def verify_files(root, offline):
@@ -51,6 +93,8 @@ def verify_files(root, offline):
         if root.name in ("client", "indexable"):
             require(('name="robots" content="noindex,nofollow"' in html) == (root.name == "client"),
                     "Preview and public builds must have distinct indexing policies")
+        if root.name == "indexable":
+            verify_indexable_seo(root, html)
     sums = (root / "SHA256SUMS.txt").read_text().splitlines()
     seen = {"SHA256SUMS.txt"}
     for line in sums:

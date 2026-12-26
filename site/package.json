@@ -10,7 +10,7 @@
     "prebuild": "npm run downloads",
     "build": "vite build && node scripts/prepare-sites-build.mjs",
     "prebuild:indexable": "npm run downloads",
-    "build:indexable": "vite build --mode indexable",
+    "build:indexable": "vite build --mode indexable && node scripts/prerender.mjs",
     "preview": "vite preview",
     "preoffline": "npm run downloads",
     "offline": "node scripts/offline.mjs",

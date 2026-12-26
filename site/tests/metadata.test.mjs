@@ -16,7 +16,8 @@ test("Open Graph and Twitter share one hook, one purpose and one image", () => {
     assert.equal(html.split(`"og:${key}"`).length, 2, key);
   }
   assert.equal(meta["twitter:card"], "summary_large_image");
-  assert.match(meta["og:title"], /^Zero seen\. One was there\. .*AI agent/);
+  assert.equal(meta.author, "Chas Huggins");
+  assert.match(meta["og:title"], /^Zero seen\. One was there\. .*AI agent.*ButDidIt/);
   assert.match(meta["og:description"], /Python CLI and library.*AI agent’s claim.*records of its tool calls/);
   assert.match(meta["og:image"].slice(site.length), /^social\.png\?v=[\w-]+$/);
 });

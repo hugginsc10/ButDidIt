@@ -8,25 +8,28 @@ import { RightCount } from "./RightCount.jsx";
 import { HiddenBackup } from "./HiddenBackup.jsx";
 import { PipelineEntry, ZeroSeenEntry } from "./Entries.jsx";
 import { Playground } from "./Playground.jsx";
-import { About, Docs } from "./Docs.jsx";
+import { About, Docs, Footer } from "./Docs.jsx";
 import { library } from "./examples.js";
 import { PendingPage, usePage } from "./Pages.jsx";
 import { loadProgress, saveProgress } from "./progress.js";
-import { labRoute, localCaseRoute, readPage, repository, resultRoute } from "./links.js";
+import {
+  labRoute, localCaseRoute, pageHref, pathSection, readPage, repository, resultRoute,
+  site, siteRootPrefix, subpages,
+} from "./links.js";
 
 // These sections replace the home page and load on demand from Pages.jsx.
 // Each has a title and a skip link name.
 const pages = {
-  "release-gate": ["Release gate · ButDidIt?", "release gate"],
-  lab: ["Agent lab · ButDidIt?", "agent lab"],
+  "release-gate": ["SQLite release gate and delayed retry demo · ButDidIt?", "release gate"],
+  lab: ["Agent lab: Git search and SQLite write tasks · ButDidIt?", "agent lab"],
   results: ["Real agent results · ButDidIt?", "results"],
-  challenge: ["Would you approve it? · ButDidIt?", "challenge"],
-  pipeline: ["Would you let this agent deploy? · ButDidIt?", "CI gate"],
+  challenge: ["Would you approve it? 10-case AI agent challenge · ButDidIt?", "challenge"],
+  pipeline: ["Would you let this agent deploy? GitHub Actions CI gate · ButDidIt?", "CI gate"],
   "zero-seen": ["Zero seen. One was there. · ButDidIt?", "scan demo"],
-  "rc19-results": ["RC19 agent results · ButDidIt?", "RC19 results"],
+  "rc19-results": ["24 live coding agent sessions · ButDidIt?", "RC19 results"],
 };
 
-function Header({section}) {
+function Header({section, href}) {
   const [menu, setMenu] = useState(false);
   const navRef = useRef(null);
   const trigger = useRef(null);
@@ -44,7 +47,7 @@ function Header({section}) {
     };
   }, [menu]);
   return <header className="site-head">
-    <a className="brand" href="#home" aria-label="ButDidIt? home">
+    <a className="brand" href={pageHref("home", href)} aria-label="ButDidIt? home">
       <img src={mask} alt="" width="90" height="60"/>ButDidIt?
     </a>
     <div ref={navRef} className="nav-wrap">
@@ -53,21 +56,21 @@ function Header({section}) {
         {menu ? <IconX aria-hidden/> : <IconMenu aria-hidden/>}
       </button>
       <nav id="page-nav" aria-label="Main navigation" className={menu ? "open" : ""} onClick={() => setMenu(false)}>
-        <a href="#challenge" className="challenge-nav" aria-current={section === "challenge" ? "page" : undefined}>Challenge</a>
-        <a href="#pipeline" className="pipeline-nav" aria-current={section === "pipeline" ? "page" : undefined}>CI gate</a>
-        <a href="#release-gate" aria-current={section === "release-gate" ? "page" : undefined}>Release gate</a>
-        <a href="#lab" aria-current={section === "lab" ? "page" : undefined}>Agent lab</a>
-        <a href="#results" aria-current={section === "results" ? "page" : undefined}>Results</a>
-        <a href="#playground">Playground</a>
-        <a href="#docs">Docs</a>
-        <a href="#about">About</a>
+        <a href={pageHref("challenge", href)} className="challenge-nav" aria-current={section === "challenge" ? "page" : undefined}>Challenge</a>
+        <a href={pageHref("pipeline", href)} className="pipeline-nav" aria-current={section === "pipeline" ? "page" : undefined}>CI gate</a>
+        <a href={pageHref("release-gate", href)} aria-current={section === "release-gate" ? "page" : undefined}>Release gate</a>
+        <a href={pageHref("lab", href)} aria-current={section === "lab" ? "page" : undefined}>Agent lab</a>
+        <a href={pageHref("results", href)} aria-current={section === "results" ? "page" : undefined}>Results</a>
+        <a href={pageHref("playground", href)}>Playground</a>
+        <a href={pageHref("docs", href)}>Docs</a>
+        <a href={pageHref("about", href)}>About</a>
         <a className="source-link" href={repository} aria-label="View on GitHub"><IconBrandGithub size={21} aria-hidden/>GitHub</a>
       </nav>
     </div>
   </header>;
 }
 
-function Hero({watch}) {
+function Hero({watch, href}) {
   return <section className="hero" aria-labelledby="question">
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
     <h1 id="question">Check what <br className="phone"/>your AI agent <br/><strong>actually did.</strong></h1>
@@ -79,30 +82,35 @@ function Hero({watch}) {
     </dl>
     <div className="actions">
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
-      <a className="secondary" href="#results">See real agent results</a>
+      <a className="secondary" href={pageHref("results", href)}>See real agent results</a>
     </div>
     <p className="hero-scope">It checks whether a search really found nothing or a write happened exactly once. Your tools record the calls, and ButDidIt reads those records afterward. It does not monitor agents or block their actions.</p>
     <p className="hero-vibes">Are we running on <strong>evidence</strong> or <em>vibes?</em></p>
   </section>;
 }
 
-function MoreDemos() {
+function MoreDemos({href}) {
   return <div className="demo-path">
-    <a className="count-jump" href="#hidden-backup">Find the backup <span aria-hidden>↘</span></a>
-    <a className="count-jump" href="#right-count">Count the reads <span aria-hidden>↘</span></a>
-    <a className="gate-jump" href="#challenge">Take the challenge <span aria-hidden>→</span></a>
-    <a className="gate-jump" href="#release-gate">Try the release gate <span aria-hidden>→</span></a>
+    <a className="count-jump" href={pageHref("hidden-backup", href)}>Find the backup <span aria-hidden>↘</span></a>
+    <a className="count-jump" href={pageHref("right-count", href)}>Count the reads <span aria-hidden>↘</span></a>
+    <a className="gate-jump" href={pageHref("challenge", href)}>Take the challenge <span aria-hidden>→</span></a>
+    <a className="gate-jump" href={pageHref("release-gate", href)}>Try the release gate <span aria-hidden>→</span></a>
   </div>;
 }
 
-export function App() {
-  const [route, setRoute] = useState(() => readPage(window.location.href, history.state?.butDidItCase));
-  const [game, setGame] = useState(() => loadProgress());
+export function App({initialHref, initialView} = {}) {
+  const browser = typeof window !== "undefined" ? window : undefined;
+  const startHref = initialHref ?? browser?.location?.href ?? site;
+  const [route, setRoute] = useState(() => readPage(startHref, browser?.history?.state?.butDidItCase));
+  const [game, setGame] = useState(() => (initialHref ? {index: 0, answers: []} : loadProgress()));
   const [saved, setSaved] = useState(true);
   useLayoutEffect(() => { setSaved(saveProgress(game)); }, [game]);
   const page = Object.hasOwn(pages, route.section) ? route.section : null;
   const [title, skip] = page ? pages[page] : ["ButDidIt? · Check what your AI agent actually did", "playground"];
-  const {View, failed} = usePage(page);
+  const loadedView = usePage(initialView ? null : page);
+  const View = initialView ?? loadedView.View;
+  const failed = initialView ? false : loadedView.failed;
+  const currentHref = initialHref ?? browser?.location?.href ?? site;
   // The route that last took focus. A page that finishes loading late must not take it again.
   const placed = useRef(null);
   // Keep scored comparisons across receipt visits. Never persist pasted replies.
@@ -137,6 +145,34 @@ export function App() {
   const selectResult = task => go(resultRoute(task), {task});
   const selectTiming = timing => go("#release-gate/" + timing, {timing});
   const inspect = id => pick(id, true);
+  // Keep internal navigation instant in http(s) builds while preserving real crawlable URLs.
+  const navigate = event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const anchor = event.target.closest?.("a[href]");
+    if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
+    if (window.location.protocol === "file:") return;
+    const raw = anchor.getAttribute("href");
+    if (!raw || /^(?:https?:|mailto:|data:|blob:)/i.test(raw)) return;
+    const next = new URL(anchor.href, window.location.href);
+    if (next.origin !== window.location.origin) return;
+    const rootUrl = new URL(siteRootPrefix(window.location.href), window.location.href);
+    const rawHash = raw.startsWith("#") ? raw.slice(1) : "";
+    let target = next;
+    if (rawHash === "home") {
+      target = rootUrl;
+    } else if (subpages.includes(rawHash)) {
+      target = new URL(rawHash + "/", rootUrl);
+    } else if (rawHash && pathSection(window.location.href)
+      && rawHash !== pathSection(window.location.href)
+      && !rawHash.startsWith(pathSection(window.location.href) + "/")) {
+      target = new URL("#" + rawHash, rootUrl);
+    }
+    if (!pathSection(target) && !target.hash && target.pathname !== rootUrl.pathname) return;
+    event.preventDefault();
+    setDialog(null);
+    if (target.href !== window.location.href) history.pushState(null, "", target);
+    setRoute({...readPage(target.href), jump: true});
+  };
   useLayoutEffect(() => {
     // A standalone file has one fragment for both sections and cases. Keep
     // just the public ID on each entry so Back restores that entry's receipt.
@@ -159,19 +195,27 @@ export function App() {
     };
   }, []);
   useEffect(() => {
+    const icon = document.querySelector?.('link[rel="icon"]');
+    if (icon && window.location.protocol !== "file:") icon.setAttribute("href", mask);
+  }, []);
+  useEffect(() => {
     document.title = title;
-    if (route.jump === false || !route.section) return;
+    const canonical = document.querySelector?.('link[rel="canonical"]');
+    if (canonical && window.location.protocol !== "file:") {
+      canonical.setAttribute("href", page ? site + page + "/" : site);
+    }
+    if (route.jump === false || (!route.section && route.jump !== true)) return;
     // A link to one result opens its calls instead of the page introduction.
     const run = View && page === "results" && route.task;
     const frame = requestAnimationFrame(() => {
-      const target = document.getElementById(run ? "result-run" : route.section);
+      const target = document.getElementById(run ? "result-run" : (route.section || "home"));
       if (!target) return;
       // The loading message held focus until the page replaced it. If the reader has
       // moved to another control since then, leave them there.
       if (placed.current === route && document.activeElement !== document.body) return;
       placed.current = route;
       target.focus({preventScroll: true});
-      if (page && !run) window.scrollTo(0, 0);
+      if ((page && !run) || !route.section || route.section === "home") window.scrollTo(0, 0);
       else target.scrollIntoView({block: "start"});
     });
     return () => cancelAnimationFrame(frame);
@@ -183,20 +227,20 @@ export function App() {
     results: {task: route.task, choose: selectResult},
     challenge: {game, setGame, saved, manual, inspect, entries, setEntries},
   }[page];
-  return <div className="shell" id="home" tabIndex={-1}>
+  return <div className="shell" id="home" tabIndex={-1} onClick={navigate}>
     <a className="skip" href={"#" + (page ?? "playground")} onClick={page ? e => {
       e.preventDefault();
       document.getElementById(page)?.focus();
     } : undefined}>Skip to the {skip}</a>
-    <Header section={route.section}/>
+    <Header section={route.section} href={currentHref}/>
     <main>
       {page && (View ? <View {...props}/> : <PendingPage key={page} page={page} name={skip} failed={failed}/>)}
       {!page && <>
-        <Hero watch={open("film")}/>
+        <Hero watch={open("film")} href={currentHref}/>
         <ZeroSeenEntry/>
         <PipelineEntry/>
         <Trace manual={manual} inspect={inspect}/>
-        <MoreDemos/>
+        <MoreDemos href={currentHref}/>
         <HiddenBackup manual={manual} watch={open("film")}/>
         <RightCount manual={manual} watch={open("count-film")}/>
         <Playground item={route.id ? library[route.id] : null} pick={pick} manual={manual}
@@ -204,7 +248,8 @@ export function App() {
         <Docs manual={manual} watchGit={open("git-film")}/>
       </>}
     </main>
-    {!page && <About/>}
+    {!page && <About href={currentHref}/>}
+    <Footer href={currentHref} page={page}/>
     {dialog?.kind === "how" && <HowItWorks close={close} inspect={() => inspect("retry-folder")}/>}
     {dialog?.kind === "count-film" && <Film count close={close} inspect={() => setDialog(null)}/>}
     {dialog?.kind === "film" && <Film close={close} inspect={() => setDialog(null)}/>}

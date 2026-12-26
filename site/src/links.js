@@ -8,6 +8,34 @@ export const example = profile + "/ButDidIt-CI-Example";
 export const challengeLink = site + "#challenge";
 export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];
 export const firstCase = "retry-folder";
+export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results"];
+
+// Detect clean subpath URLs such as /ButDidIt/challenge/ on http(s) hosts.
+export function pathSection(href) {
+  if (!href) return "";
+  const url = typeof href === "string" ? new URL(href) : href;
+  if (url.protocol === "file:") return "";
+  const trimmed = url.pathname.replace(/\/index\.html$/, "").replace(/\/+$/, "");
+  const last = trimmed.slice(trimmed.lastIndexOf("/") + 1);
+  return subpages.includes(last) ? last : "";
+}
+
+export function siteRootPrefix(href) {
+  if (!href) return "./";
+  const url = typeof href === "string" ? new URL(href) : href;
+  if (!pathSection(url)) return "./";
+  return /\/(?:index\.html)?$/.test(url.pathname) ? "../" : "./";
+}
+
+export function pageHref(target, currentHref) {
+  if (!currentHref) return "#" + target;
+  const url = typeof currentHref === "string" ? new URL(currentHref) : currentHref;
+  if (url.protocol === "file:") return "#" + target;
+  const base = siteRootPrefix(url);
+  if (target === "home") return base;
+  if (subpages.includes(target)) return base + target + "/";
+  return pathSection(url) ? base + "#" + target : "#" + target;
+}
 
 // Only known, synthetic IDs belong in a share URL. Drop local paths, queries and fragments.
 export function caseLink(id) {
@@ -28,6 +56,7 @@ export function resultRoute(task) {
 export function readPage(href, selected) {
   const url = new URL(href);
   const fragment = url.hash.slice(1);
+  const pathPage = pathSection(url);
   const page = ["lab", "results"].find(name => fragment.startsWith(name + "/"));
   const task = page ? fragment.slice(page.length + 1) : "";
   const known = tasks.has(task) ? {task} : {};
@@ -53,6 +82,11 @@ export function readPage(href, selected) {
   if (offline) keys.push(hash.slice(5));
   const id = !keys.length ? firstCase
     : keys.length === 1 && Object.hasOwn(library, keys[0]) ? keys[0] : null;
+  if (!hash && !keys.length && pathPage) {
+    return pathPage === "release-gate"
+      ? {id, section: "release-gate", timing: "before"}
+      : {id, section: pathPage};
+  }
   const section = offline || (keys.length && !hash) ? "playground" : hash;
   return {id, section, ...known};
 }
@@ -62,5 +96,6 @@ export function localCaseRoute(href, id) {
   const publicURL = new URL(caseLink(id));
   // A standalone HTML file can change its hash without navigating to a different file.
   if (url.protocol === "file:") return "#case=" + id;
-  return publicURL.search + publicURL.hash;
+  const base = pathSection(url) ? siteRootPrefix(url) : "";
+  return base + publicURL.search + publicURL.hash;
 }

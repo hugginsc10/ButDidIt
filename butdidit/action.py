@@ -57,7 +57,7 @@ def _review(folder, assigned):
     try:
         inputs = [read_regular(Path(folder) / name, limit)
                   for name, limit in zip(FILES, LIMITS, strict=True)]
-    except (OSError, ValueError):
+    except (OSError, ValueError, OverflowError):
         return _result("invalid_packet"), None
     score = check(*inputs)
     if any(score[field] not in words for field, words in WORDS.items()):

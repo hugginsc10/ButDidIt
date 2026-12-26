@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconBrandGithub, IconMenu, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import mask from "./assets/mark.webp";
 import waves from "./assets/waves.webp";
-import { CopyDialog, Film, HowItWorks } from "./Controls.jsx";
+import { ArrowLink, CopyDialog, Film, HowItWorks } from "./Controls.jsx";
 import { Trace } from "./Trace.jsx";
 import { RightCount } from "./RightCount.jsx";
 import { HiddenBackup } from "./HiddenBackup.jsx";
@@ -86,7 +86,7 @@ function Hero({watch, href}) {
       <a className="secondary" href={pageHref("results", href)}>See real agent results</a>
     </div>
     <p className="hero-scope">It checks whether a search really found nothing or a write happened exactly once. Your tools record the calls, and ButDidIt reads those records afterward. It does not monitor agents or block their actions.</p>
-    <a className="text-link chat-link" href={pageHref("one-receipt", href)}>Would your chat approve it? Try one receipt →</a>
+    <ArrowLink className="text-link chat-link" href={pageHref("one-receipt", href)}>Would your chat approve it? Try one receipt</ArrowLink>
     <p className="hero-vibes">Are we running on <strong>evidence</strong> or <em>vibes?</em></p>
   </section>;
 }

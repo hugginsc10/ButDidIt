@@ -1,6 +1,6 @@
 import {useRef, useState} from "react";
 import {IconArrowLeft, IconCheck, IconX, IconFileSearch} from "@tabler/icons-react";
-import {Command, CopyButton, Download} from "./Controls.jsx";
+import {ArrowLink, Command, CopyButton, Download} from "./Controls.jsx";
 import {matchReceipt, sampleReplies, describeReply, comparisonNote} from "./receipt.js";
 import {pageHref} from "./links.js";
 import cards from "../.generated/receipt.json";
@@ -133,6 +133,6 @@ export function OneReceipt({manual, href}) {
         <Command manual={manual}>{"python3 butdidit.pyz chat --reuse " + sample.key + " --answer answer.txt"}</Command>
       </div>
     </div>
-    <a className="text-link" href={pageHref("your-chat", href)}>Try a real Git search with your chat →</a>
+    <ArrowLink href={pageHref("your-chat", href)}>Try a real Git search with your chat</ArrowLink>
   </section>;
 }

@@ -111,6 +111,8 @@ def _problem(exc):
         return "The output folder already exists. Choose a new one."
     if isinstance(exc, FileNotFoundError):
         return "A file, a parent folder or Git itself was not found."
+    if isinstance(exc, OverflowError):
+        return "An input is outside the supported range."
     if isinstance(exc, OSError):
         return exc.strerror or "A file could not be read or written."
     if isinstance(exc, subprocess.SubprocessError):
@@ -156,7 +158,7 @@ def main(argv=None):
             finish_search(args.evidence, read_regular(args.answer, LIMITS[2]), args.out)
             data = dict(saved=True)
             lines = ["Saved the packet with the answer unchanged. Nothing is graded yet."]
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+    except (OSError, ValueError, OverflowError, subprocess.SubprocessError) as exc:
         code = 2
         data = dict(error=type(exc).__name__, message=_problem(exc))
         lines = ["Error " + data["message"]]

@@ -123,6 +123,22 @@ class CollectTests(Repository, unittest.TestCase):
                 self.assertEqual(source.read_bytes(), raw)
                 self.assertEqual(grade(folder)["permission"], permission)
 
+    def test_finish_read_overflow_never_saves_a_packet_or_repeats_exception_text(self):
+        evidence, source, out = self.root / "evidence", self.root / "reply", self.root / "packet"
+        source.write_bytes(claim(self.start("clean")))
+        for target in (source, evidence / "plan.json", evidence / "events.jsonl"):
+            def read(path, limit):
+                if path == target:
+                    raise OverflowError("private detail")
+                return read_regular(path, limit)
+
+            with self.subTest(file=target.name), patch("butdidit.collect.read_regular", read):
+                code, text = self.cli("finish", evidence, "--answer", source, "--out", out, "--json")
+                self.assertEqual(code, 2)
+                self.assertEqual(json.loads(text)["error"], "OverflowError")
+                self.assertNotIn("private detail", text)
+                self.assertFalse(out.exists())
+
     def test_refuses_oversized_linked_or_missing_answers(self):
         self.start("clean")
         big = self.root / "big"

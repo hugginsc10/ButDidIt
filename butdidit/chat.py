@@ -138,7 +138,8 @@ def _arguments(argv):
     parser = argparse.ArgumentParser(
         prog="butdidit chat", description=__doc__, allow_abbrev=False,
         epilog="Default is a disposable example. Exit 0 for a permit or successful demo or "
-               "preparation, 1 for a hold, 2 for invalid input or setup. A hold can be correct.")
+               "preparation, 1 for a hold, 2 for invalid input or setup. A hold can be correct. "
+               "Ctrl-C while pasting exits 2 without a verdict.")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--demo", action="store_true", help="compare two scripted replies offline")
     mode.add_argument("--repo", type=Path, help="search the committed HEAD of a trusted Git repo")
@@ -202,7 +203,7 @@ def main(argv=None):
             print("Could not validate the saved search. Use the original evidence folder.")
         else:
             print("Could not start the search.", exc)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, OverflowError, subprocess.SubprocessError):
         print("Could not finish. Check Git, the repository and the input and output files.")
     except (ValueError, RuntimeError) as exc:
         print("Could not finish.", exc)

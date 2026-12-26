@@ -12,6 +12,8 @@ import unittest
 from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
+from _kit_loader import load_test_module
+
 SITE = Path(__file__).resolve().parents[1]
 build = runpy.run_path(str(SITE / "scripts/package.py"))
 VERSION = re.search(r'^__version__ = "(.+)"$',
@@ -87,16 +89,16 @@ class RetryKits(unittest.TestCase):
         self.assertEqual(set(changes), TESTS)
         for name, members in self.kits().items():
             test = self.save(self.root / ("changed-" + name), members)
-            code = runpy.run_path(str(test))
-            actual = code["replay"]()
+            module = load_test_module(test)
+            actual = module.replay()
             for policy in ("legacy", "unique"):
                 for expected, change in changes.items():
                     runs = deepcopy(actual)
                     runs[policy].update(change)
                     replay = Mock(return_value=runs)
-                    suite = unittest.defaultTestLoader.loadTestsFromTestCase(code["RetryRegression"])
+                    suite = unittest.defaultTestLoader.loadTestsFromTestCase(module.RetryRegression)
                     with self.subTest(kit=name, database=policy, change=expected), \
-                            patch.dict(code["run_gate"].__globals__, replay=replay):
+                            patch.object(module, "replay", replay):
                         result = suite.run(unittest.TestResult())
                         # One replay, so no test can grade a different run from the others.
                         replay.assert_called_once_with()

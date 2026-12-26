@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import cards from "../.generated/receipt.json" with {type:"json"};
 import {matchReceipt, sampleReplies, describeReply} from "../src/receipt.js";
-import {readPage} from "../src/links.js";
+import {readPage, site} from "../src/links.js";
 import {openPages, text} from "./render.mjs";
 
 function* orders(items, start = []) {
@@ -11,6 +11,41 @@ function* orders(items, start = []) {
     yield* orders(items.filter((_, k) => k !== i), [...start, items[i]]);
   }
 }
+
+test("chat links keep decorative arrows with the last word and out of the accessible name", async () => {
+  const pages = await openPages();
+  try {
+    const app = await pages.load("App.jsx", "App");
+    const chat = await pages.load("OneReceipt.jsx", "OneReceipt");
+    const home = app({initialHref: site});
+    const example = chat({href: site + "one-receipt/"});
+    for (const [html, label] of [
+      [home, "Would your chat approve it? Try one receipt"],
+      [home, "Try a scripted example in this tab"],
+      [example, "Try a real Git search with your chat"],
+    ]) {
+      assert.ok(html.includes(label + '\u00a0<span aria-hidden="true">→</span>'), label);
+    }
+  } finally { await pages.close(); }
+});
+
+test("the exit-code FAQ separates chat and compare decisions from setup and demos", async () => {
+  const pages = await openPages();
+  try {
+    const docs = await pages.load("Docs.jsx", "Docs");
+    const question = "What do the exit codes mean?";
+    const section = docs({}).split("</details>").find(block => block.includes(question));
+    assert.ok(section);
+    const faq = text(section);
+    assert.match(faq, /chat checks a reply, it exits 0 for a permit and 1 for a hold/);
+    assert.match(faq, /compare exits 0 if every reply earns a permit and 1 if at least one gets a hold/);
+    assert.match(faq, /A supported hold still exits 1/);
+    assert.match(faq, /Both commands exit 2 for invalid input or setup errors/);
+    assert.match(faq, /different evidence also exits 2/);
+    assert.match(faq, /chat --prepare and chat --demo exit 0 on success\. That grants no permission/);
+    assert.match(faq, /Ctrl-C while pasting a reply into chat, it exits 2 without a verdict/);
+  } finally { await pages.close(); }
+});
 
 test("the six examples demonstrate that a supported reply can still hold", () => {
   assert.deepEqual(cards.map(card => card.key), ["stopped", "clean", "found"]);

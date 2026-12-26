@@ -1,5 +1,5 @@
 import { IconArrowUp, IconChevronRight } from "@tabler/icons-react";
-import { Command, Download } from "./Controls.jsx";
+import { ArrowLink, Command, Download } from "./Controls.jsx";
 import { version } from "./examples.js";
 import mask from "./assets/mark.webp";
 import {example, pageHref, profile, repository} from "./links.js";
@@ -61,7 +61,7 @@ export function Docs({manual, watchGit, href}) {
         <h3 id="your-chat-title">Try a chat on a Git search</h3>
         <p>ButDidIt searches a trusted local repository at HEAD. Give any chat the short prompt and save its full reply. The chat judges the search result. It gets no access to the repository.</p>
         <p>Review <code>prompt.txt</code> before sharing. It contains a count and IDs. Keep the other files private. No message is sent automatically.</p>
-        <a className="text-link" href={pageHref("one-receipt", href)}>Try a scripted example in this tab →</a>
+        <ArrowLink href={pageHref("one-receipt", href)}>Try a scripted example in this tab</ArrowLink>
       </div>
       <div className="commands">
         <Command manual={manual}>python3 butdidit.pyz chat --repo ../my-app --scope src --prepare snapshot</Command>
@@ -207,6 +207,8 @@ export function Docs({manual, watchGit, href}) {
       </More>
       <More title="What do the exit codes mean?">
         <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
+        <p>When <code>chat</code> checks a reply, it exits 0 for a permit and 1 for a hold. <code>compare</code> exits 0 if every reply earns a permit and 1 if at least one gets a hold. A supported hold still exits 1. Both commands exit 2 for invalid input or setup errors. Comparing replies to different evidence also exits 2.</p>
+        <p><code>chat --prepare</code> and <code>chat --demo</code> exit 0 on success. That grants no permission to act. If you press Ctrl-C while pasting a reply into <code>chat</code>, it exits 2 without a verdict.</p>
         <p>For <code>scan</code>, 0 means the receipt supports the scripted zero, 1 means it was withheld and 2 means a setup error. An <code>audit</code> returns 0 when all ten records match and 1 on a mismatch.</p>
         <p>For <code>collect</code>, 0 means the folder was saved, whatever the search found. Exit 1 means <code>start</code> ended without a receipt, and 2 means a setup or input error.</p>
         <p>For <code>lab run</code> and <code>lab verify</code>, 0 means permitted and 1 means withheld. An intact run with a malformed answer exits 1. A damaged packet, usage error or environment failure exits 2.</p>
@@ -214,7 +216,7 @@ export function Docs({manual, watchGit, href}) {
         <p>For <code>agent run</code>, 0 means permitted, 1 means an answer was withheld and 2 means a command, local setup or file error. Exit 3 means the session stopped, no final answer arrived or evidence is missing. Check <code>adapter.problem</code> and <code>result.stop</code> before interpreting the result. If the offline check rejects the client version, it exits 2 before creating the folder, so you can reuse the name. A version or sign-in problem found during a live session can exit 3 and leave a packet with zero calls. Use a new folder after that.</p>
         <p>For <code>verify</code>, 0 means the preview is ready or the live answer is permitted. Exit 1 means the agent answered and permission was withheld, 2 means a setup or file problem, and 3 means the session stopped or gave no answer. Read <code>outcome</code> to tell a supported hold from an unsupported approval.</p>
         <p>For <code>pilot run</code>, <code>pilot resume</code> and <code>pilot report</code>, 0 means every assignment has a supported answer, including a supported hold. Exit 1 means an answer is unsupported or malformed. Exit 2 means the study or client setup is not valid. Exit 3 means a run is missing, changed, stopped, has no answer or has a client status that does not match its assignment or replay. The <code>pilot demo</code> exits 0 when every planted fault is caught.</p>
-        <p>Ctrl-C exits 130. If you stopped between calls, replay the saved work with <code>lab verify DIR --case CASE</code>. A replay that confirms a hold exits 1.</p>
+        <p>Interrupting a lab, agent, verification or pilot run with Ctrl-C exits 130. If you stopped between calls, replay the saved work with <code>lab verify DIR --case CASE</code>. A replay that confirms a hold exits 1.</p>
         <p>If your Python 3 launcher is <code>python</code>, use it in place of <code>python3</code>.</p>
       </More>
       <More title="What if a lab run stops early?">

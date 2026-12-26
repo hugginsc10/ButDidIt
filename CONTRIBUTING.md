@@ -62,6 +62,8 @@ python3 dist/butdidit.pyz suite
 
 If you change the release gate, also run `python3 -m unittest discover -s site/tests -v`. It rebuilds the six downloadable retry tests and runs each one. Their expected results in `site/scripts/retries.json` are written by hand. Change them only when the intended behavior changes, never to match a new recording.
 
+To run just the generated policy tests from the checkout root, use `python3 -m unittest discover -s site/tests -p test_keep.py -v`. Discovery starts inside the test directory so Python does not mistake the website folder for its own `site` module.
+
 Website changes and deliberate updates to the recorded cases are covered in `WEBSITE.md` in the GitHub checkout.
 
 ## Optional local packaging

@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "butdidit"
-version = "0.1.0rc21"
+version = "0.1.0rc22"
 description = "Compare an AI agent's search and write claims with records of its tool calls"
 readme = "README.md"
 requires-python = ">=3.10"

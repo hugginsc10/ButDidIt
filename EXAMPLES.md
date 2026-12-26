@@ -7,7 +7,7 @@ Every example here is scripted and works offline in temporary folders. Commands 
 You need Python 3.10+ with SQLite. Git searches, `audit` and the lab also need Git 2.29+.
 
 - **Single file.** Download [butdidit.pyz](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) and run it with `python3`.
-- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc21` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
+- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc22` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
 - **Source checkout.** Run `python3 -m butdidit` from the root. No install is needed.
 - **Another Python project.** Run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. The `examples/` and demo scripts stay in the source tree.
 
@@ -84,6 +84,7 @@ when comparing packet folders. Use the same prompt for all participants.
 - `check`, `chat` with a reply and `compare` exit 0 only when all replies permit.
   Exit 1 means at least one hold. Exit 2 indicates invalid input, different evidence or
   a setup problem. A reply can be supported even when the gate withholds permission.
+- Pressing Ctrl-C while pasting into `chat` exits 2 without a verdict or a saved packet.
 - `compare` accepts two to eight inputs. It preserves their order. `--json` prints
   summaries. `--markdown` drafts a note. Neither mode authenticates who supplied
   an answer. Keep any identity labels separately.

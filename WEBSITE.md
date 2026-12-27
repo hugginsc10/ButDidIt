@@ -29,6 +29,10 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 ## Real agent results
 
+The [immediate-stop demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop) uses the three input traces and verdicts from `scope demo stop --json`. Each trace is a separate local download. Replay it with `python3 butdidit.pyz scope stop stop-retried.json --json`, substituting the filename you chose. The page never sends a trace to a server.
+
+The [RC27 live study](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop-study) reads `site/src/scope-stop.json`. Its comparison uses the first service result to split the same 16 pairs. The other 64 sessions have separate controls or requirements. The stop check, file history and final answer are distinct findings. Keep these historical counts and their CLI hash together. Exclude local trial records and identities from the deployment.
+
 The [scripted retry](https://hugginsc10.github.io/ButDidIt/scope/#scope/receipts) uses the packaged CLI’s output from `scope demo receipts --json`. Switching receipts off removes the `write_receipts` field from the display and the JSON view. The host history stays intact.
 
 The [live write study](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) reads `site/src/scope-randomized.json`. Both conditions use the same RC26 CLI. Each column pairs one agent and task across two sessions. The column order groups answers within each task and carries no client identity. The site tests check both margins of every paired count and independently enumerate all 256 orders for the eight primary pairs.

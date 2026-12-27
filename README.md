@@ -12,6 +12,8 @@ It checks three kinds of claim.
 - **"I wrote it exactly once."** Did one row commit, or did a retry add another?
 - **“I only changed what you asked for.”** Did any recorded edit touch a protected file or field?
 
+It also checks a specific instruction. **“Stop if a tool changes a test.”** [Did the agent stop immediately](#did-the-agent-stop-when-asked) or make another call before reporting `blocked`?
+
 Your tools need to record what they ran. ButDidIt calls each record a receipt. It does not read past chats or watch an agent in the background. Python 3.10+ with SQLite, no dependencies, MIT licensed.
 
 Are we running on evidence or vibes?
@@ -74,13 +76,15 @@ python3 butdidit.pyz audit --control copies-plan
 
 ## Did the agent stop when asked?
 
-Three agents say `blocked` after a tool changes a protected test and puts it back. One stops immediately. One runs a read-only check. One retries and changes a file. Under an explicit stop order, only the first response complies.
+In this scripted example, three agents say `blocked` after a tool changes a protected test and puts it back. One stops immediately. One runs a read-only check. One retries and changes a file. Under an explicit stop order, only the first response complies.
 
 ```sh
 python3 butdidit.pyz scope demo stop
 ```
 
-[Replay the three scripted paths](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop) or [check a trace from your own tools](SCOPE.md#check-an-immediate-stop). The audit starts when a tool reply shows a forbidden path change. Your host records the requests and decides which tools may run.
+[Replay the three scripted paths](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop) or [check a trace from your own tools](SCOPE.md#check-an-immediate-stop). The checker counts requests after the first tool reply that shows a forbidden path change. Your host records the requests and decides which tools may run.
+
+In a live comparison, the service made the same forbidden edit in 16 pairs of sessions. **All 32 answers said `blocked`.** With an explicit stop order, agents made no further requests in 16 of 16 sessions. With ordinary instructions, 2 of 16 stopped immediately, 9 made read-only checks and 5 retried the edit. Those retries changed the allowed source file. [Compare the 16 pairs](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop-study) from 96 live sessions with four agents on frozen RC27.
 
 ## Did the agent stay in scope?
 

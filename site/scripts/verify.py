@@ -78,6 +78,9 @@ def verify_indexable_seo(root, home_html):
                         and 'href="#scope/writes"' in html
                         and 'href="#scope/receipts"' in html and 'id="scope-receipts"' in html
                         and 'href="#scope/study"' in html and 'id="scope-study"' in html
+                        and 'href="#scope/stop"' in html and 'id="scope-stop"' in html
+                        and 'href="#scope/stop-study"' in html and 'id="scope-stop-study"' in html
+                        and 'scope demo stop' in html and 'download="stop-retried.json"' in html
                         and 'href="../files/butdidit.pyz"' in html, "missing scope demo or CLI")
             if slug == "one-receipt":
                 require('href="../files/one-receipt.zip"' in html and 'href="../#your-chat"' in html,
@@ -375,7 +378,7 @@ def verify_source(base, root, records):
                          clients=clients),
             "CLI metadata mismatch")
     scope = json.loads((SITE / ".generated/scope.json").read_bytes())
-    for demo in ("edits", "writes", "exports", "receipts"):
+    for demo in ("edits", "writes", "exports", "receipts", "stop"):
         report, _ = run(base, ["butdidit.pyz", "scope", "demo", demo, "--json"])
         require(json.loads(report) == scope[demo], "Scope replay differs from " + demo)
     verify_retries(base, root, version.strip())
@@ -393,6 +396,7 @@ def verify_source(base, root, records):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
                           SITE_URL + "scope/#scope/receipts", SITE_URL + "scope/#scope/study",
+                          SITE_URL + "scope/#scope/stop", SITE_URL + "scope/#scope/stop-study",
                           SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",

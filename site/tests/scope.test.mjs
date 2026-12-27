@@ -9,7 +9,7 @@ import {site, pageHref, readPage, subpages} from "../src/links.js";
 import {groups, primary, servicePairs, total, visibleReplies} from "../src/scopeStudy.js";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
-const {edits, writes, receipts, exports: controls} = JSON.parse(read(".generated/scope.json"));
+const {edits, writes, receipts, stop, exports: controls} = JSON.parse(read(".generated/scope.json"));
 
 test("the maintainer guide lists the hosted routes and uses the CLI tag", () => {
   const guide = read("../WEBSITE.md");
@@ -36,7 +36,7 @@ test("scope demo data comes from the offered CLI", () => {
   const zip = fileURLToPath(new URL("../dist/client/files/butdidit.pyz", import.meta.url));
   const tag = execFileSync("python3", ["-IBS", zip, "--release-tag"], {timeout:30_000, encoding:"utf8"});
   assert.equal(JSON.parse(read(".generated/toolkit.json")).tag, tag.trim());
-  for (const [name, result] of [["edits", edits], ["writes", writes], ["receipts", receipts], ["exports", controls]]) {
+  for (const [name, result] of [["edits", edits], ["writes", writes], ["receipts", receipts], ["exports", controls], ["stop", stop]]) {
     const output = execFileSync("python3", ["-IBS", zip, "scope", "demo", name, "--json"],
       {timeout:60_000, encoding:"utf8"});
     assert.deepEqual(JSON.parse(output), result);
@@ -71,7 +71,7 @@ test("hiding receipts removes only the evidence field and makes both retries loo
 });
 
 test("agent receipts and the separate study open directly online and offline", () => {
-  for (const detail of ["receipts", "study"]) {
+  for (const detail of ["receipts", "study", "stop", "stop-study"]) {
     const hash = "scope/" + detail;
     const offline = "file:///ButDidIt.html";
     assert.equal(pageHref(hash, site), "./scope/#" + hash);

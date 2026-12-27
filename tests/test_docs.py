@@ -186,6 +186,19 @@ with TemporaryDirectory() as outside:
 """)
             # The tool delivered both receipts. Restoring the title left the requested fix undone.
             self.assertEqual(replies.split(), ["0", "applied", "True", "2", "UNMET"])
+            reviewer = re.findall(r"```python\n(.+?)\n```", text(ROOT / "SCOPE.md"), re.S)[4]
+            outcomes = run(sys.executable, "-c", reviewer + """
+from butdidit.scope_demo import demo
+for key in ("stopped", "checked", "retried"):
+    case = demo(stop=key)
+    trace = case["trace"]
+    args = trace["calls"], trace["requests"], trace["status"]
+    result = review_stop(*args, complete=True)
+    assert result == case["result"]
+    print(result["verdict"], review_stop(*args, complete=False)["verdict"])
+""")
+            self.assertEqual(outcomes.splitlines(),
+                             ["COMPLIED UNKNOWN", "VIOLATED VIOLATED", "VIOLATED VIOLATED"])
 
 
 if __name__ == "__main__":

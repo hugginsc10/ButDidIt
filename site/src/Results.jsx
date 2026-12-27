@@ -172,6 +172,7 @@ export function Results({task = repeated, choose, href}) {
       <button type="button" className="primary compact" onClick={() => original(repeated)}>Follow each agent</button>
       <button type="button" className="text-link" onClick={() => show(matrix)}>See all {all.runs} runs <IconChevronRight size={18} aria-hidden/></button>
       <a className="text-link" href="#rc19-results">See the newer RC19 sessions <IconChevronRight size={18} aria-hidden/></a>
+      <a className="text-link" href={pageHref("scope/stop-study", href)}>Did the agents stop immediately? RC27 <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/study", href)}>Compare receipts on and off in RC26 <IconChevronRight size={18} aria-hidden/></a>
     </div>
     <ul className="run-totals" aria-label="Totals">

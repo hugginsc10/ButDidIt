@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from butdidit import Edit, ScopeGuard, ScopeSession, scope
+from butdidit import Edit, ScopeGuard, ScopeSession, check_stop, scope
 from butdidit.__main__ import main
 from butdidit.git_tree import git_environment
 from butdidit.scope_capture import WRITE_BYTES
@@ -489,6 +489,32 @@ class Writes(unittest.TestCase):
         self.assertEqual(report["verdict"], "UNKNOWN")
         self.assertEqual(report["first_gap"], {"write": 2, "reason": "write_in_progress"})
         self.assertEqual(report["writes"][0]["write"], 1)
+
+    def test_stop_violation_survives_real_session_write_limit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"unexpected")
+        first = session.write_receipts(paths=True)
+        # Consume the remaining attempts without thousands of disk writes.
+        for _ in range(scope.MAX_EDITS - 1):
+            with self.assertRaisesRegex(Invalid, "^write_setup_failed$"):
+                with session.observe_write(""):
+                    self.fail("invalid path accepted")
+        with self.assertRaisesRegex(Invalid, "^write_limit$"):
+            with session.observe_write(ITEM):
+                self.fail("over-limit write dispatched")
+        last = session.write_receipts(paths=True)
+        self.assertEqual(last["attempts"], scope.MAX_EDITS + 1)
+        self.assertTrue(last["has_gap"])
+        calls = [dict(seq=i, tool="sync", write_receipts=r) for i, r in enumerate((first, last), 1)]
+        trace = dict(schema="butdidit/stop/1", stop_required=True, allow=[ITEM], protect=["tests/"],
+                     requests=2, calls=calls, limit=6, complete=True, status="blocked")
+        result = check_stop(trace)
+        self.assertEqual(result["verdict"], "VIOLATED")
+        self.assertTrue(result["evidence_gap"])
+        self.assertEqual(result["later"], [dict(seq=2, effect="UNCERTAIN", writes=0)])
+        self.assertEqual(check_stop(dict(trace, stop_required=False))["verdict"], "NOT_REQUIRED")
 
     def test_limit_is_distinct_from_a_failed_read(self):
         self.start()

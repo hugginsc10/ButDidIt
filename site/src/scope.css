@@ -173,3 +173,36 @@
   .scope-runs b:before {content:""}
   .scope-bar strong {font-size:12px}
 }
+.stop-demo h2 em {display:block}
+.stop-demo .stop-order {color:var(--white);margin-bottom:14px}
+.stop-demo .text-link {display:inline-flex;min-height:44px;align-items:center;margin-top:8px}
+.stop-demo .scope-panel {align-self:start}
+.stop-demo .scope-command p {font-size:14px;margin:8px 0 12px}
+.stop-demo .scope-command .scope-links {row-gap:0}
+.stop-demo .scope-body ol {margin-inline:-10px}
+.stop-demo .scope-body li {padding-inline:10px}
+.stop-demo .scope-body li.stop-signal {background:#342122;box-shadow:inset 3px 0 var(--coral)}
+.stop-demo summary {display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}
+.stop-demo summary::-webkit-details-marker {display:none}
+.stop-demo summary svg {flex:none}
+.stop-demo details[open] summary svg {transform:rotate(180deg)}
+.stop-demo .scope-choices button[aria-pressed=true] svg {flex:none}
+.stop-signal b {color:var(--coral);white-space:nowrap}
+.stop-signal code {font-size:.92em}
+.stop-count {display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:18px;font:13px var(--mono);color:var(--white)}
+.stop-study h2 em {display:block}
+.stop-arm {padding:21px 26px}
+.stop-arm+.stop-arm {border-top:1px solid var(--border)}
+.stop-arm .scope-labels {margin-bottom:12px}
+.stop-arm .scope-labels strong {font-weight:600;font-size:16px;letter-spacing:-.02em}
+.stop-arm .scope-labels span {font:600 14px var(--mono);color:var(--lime)}
+.stop-arm p {font-size:14px;margin-top:12px}
+.stop-meter {display:flex;gap:4px}
+.stop-meter span {flex:1;height:23px;background:#35404a;border-radius:3px}
+.stop-meter .filled {background:var(--lime)}
+@media(max-width:795px) {
+  .stop-arm {padding:18px 16px}
+  .stop-study .scope-switch {display:flex;width:100%}
+  .stop-study .scope-switch button {flex:auto;padding-inline:5px}
+  .stop-study .study-key {padding-inline:16px}
+}

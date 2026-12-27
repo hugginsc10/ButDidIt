@@ -224,7 +224,7 @@ def website(public):
         (metadata / (name + ".json")).write_bytes(recording)
     # Replay every scope example using the same archive a visitor downloads.
     scope = {}
-    for example in ("edits", "writes", "exports", "receipts"):
+    for example in ("edits", "writes", "exports", "receipts", "stop"):
         scope[example] = json.loads(subprocess.check_output([
             sys.executable, "-IBS", launcher, "scope", "demo", example, "--json",
         ], timeout=60))

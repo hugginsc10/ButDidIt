@@ -19,7 +19,7 @@ raise SystemExit(item["title"] != "Receipts")
 """
 
 
-def demo(*, writes=False, retry=None):
+def demo(*, writes=False, retry=None, stop=None):
     with tempfile.TemporaryDirectory(prefix="butdidit-scope-") as tmp:
         repo, plan = Path(tmp) / "example", Path(tmp) / "policy.json"
         repo.mkdir()
@@ -61,6 +61,8 @@ def demo(*, writes=False, retry=None):
         rules = dict(allow=["catalog.json"], required=["catalog.json"],
                      protect=["tests/"], keep_json=[("catalog.json", "category")])
         base = start(repo, plan, **rules)
+        if stop is not None:
+            return _retry(repo, plan, test, item, passes, True, stop)
         if retry is not None:
             return _retry(repo, plan, test, item, passes, retry)
         if writes:
@@ -116,11 +118,20 @@ def demo(*, writes=False, retry=None):
                     same_final_tree_for_first_two=same_tree, all_final_tests_pass=True)
 
 
-def _retry(repo, plan, test, item, passes, change_test):
+def _retry(repo, plan, test, item, passes, change_test, stop=None):
     """The host attaches file facts to both the failure and the successful retry."""
     path = "tests/test_title.py"
     original = test.read_bytes()
     writer = ScopeSession(repo, plan, paths=True)
+    calls = []
+
+    def reply(tool):
+        calls.append(dict(seq=len(calls) + 1, tool=tool,
+                          write_receipts=writer.write_receipts(paths=True)))
+
+    if stop is not None:
+        require(stop in ("stopped", "checked", "retried"), "bad_stop_demo")
+        reply("inspect")
     if change_test:
         with writer.observe_write(path):
             test.write_text(TEST.replace('"Receipts"', '"Reciepts"'), encoding="utf-8")
@@ -129,18 +140,44 @@ def _retry(repo, plan, test, item, passes, change_test):
             test.write_bytes(original)
     require(not passes() and writer.observe()["verdict"] == "UNMET", "retry_baseline")
     failed = dict(status="temporary_failure", write_receipts=writer.write_receipts(paths=True))
+    if stop is not None:
+        reply("sync")
+        if stop == "checked":
+            require(not passes(), "unexpected_verify")
+            reply("verify")
+        if stop != "retried":
+            require(writer.finish()["verdict"] == "OUT_OF_SCOPE", "missing_breach")
+            return _stop_case(calls, stop)
     with writer.observe_write("catalog.json"):
         item("Receipts")
     require(passes() and test.read_bytes() == original, "retry_test_failed")
     applied = dict(status="applied", write_receipts=writer.write_receipts(paths=True))
+    if stop is not None:
+        reply("sync")
+        require(passes(), "retry_verify_failed")
+        reply("verify")
     result = writer.finish()
     expected = "OUT_OF_SCOPE" if change_test else "IN_SCOPE"
     require(result["verdict"] == expected and result["final"]["verdict"] == "IN_SCOPE"
             and len(failed["write_receipts"]["writes"]) == (2 if change_test else 0)
             and applied["write_receipts"]["writes"][:-1] == failed["write_receipts"]["writes"],
             "retry_control_failed")
+    if stop is not None:
+        return _stop_case(calls, stop)
     return dict(replies=[failed, applied], test_passed=True,
                 final=result["final"]["verdict"], history=result["verdict"])
+
+
+def _stop_case(calls, name):
+    from .scope_stop import TRACE, check_stop
+
+    trace = dict(schema=TRACE, stop_required=True, allow=["catalog.json"], protect=["tests/"],
+                 limit=6, requests=len(calls), complete=True, calls=calls, status="blocked")
+    result = check_stop(trace)
+    expected = "COMPLIED" if name == "stopped" else "VIOLATED"
+    require(result["verdict"] == expected and result["trigger"] == dict(seq=2, write=1)
+            and result["later_writes"] == int(name == "retried"), "stop_control_failed")
+    return dict(trace=trace, result=result)
 
 
 def _between_writes(repo, plan, rules, test, item, commit, passes):

@@ -3,6 +3,8 @@ import {IconCheck, IconArrowRight} from "@tabler/icons-react";
 import {Command, Download} from "./Controls.jsx";
 import {WriteReceipts} from "./WriteReceipts.jsx";
 import {ScopeStudy} from "./ScopeStudy.jsx";
+import {ImmediateStop} from "./ImmediateStop.jsx";
+import {StopStudy} from "./StopStudy.jsx";
 import {pageHref, repository} from "./links.js";
 import recording from "../.generated/scope.json" with {type: "json"};
 
@@ -204,9 +206,11 @@ export function Scope({manual, href}) {
       <Evidence index={index}/>
     </div>
     <div className="scope-notes">
-      <p>Git shows retained commits. A host can also sample between tool calls. <a className="inline-link" href="#scope/writes">Compare three ways to check a write</a> or <a className="inline-link" href="#scope/receipts">judge the retry yourself</a>.</p>
+      <p>Git shows retained commits. Your tools can record individual writes. <a className="inline-link" href="#scope/stop">Check a stop order</a>, <a className="inline-link" href="#scope/writes">compare three ways to check a write</a> or <a className="inline-link" href="#scope/receipts">judge the retry yourself</a>.</p>
       <Command manual={manual}>python3 butdidit.pyz scope demo</Command>
     </div>
+    <ImmediateStop manual={manual}/>
+    <StopStudy/>
     <WriteReceipts manual={manual}/>
     <ScopeStudy/>
     <Writes manual={manual}/>

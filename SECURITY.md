@@ -4,15 +4,16 @@
 
 [Open an issue](https://github.com/hugginsc10/ButDidIt/issues/new) that only asks for a private contact. If GitHub shows a list of issue types, choose the blank issue. Leave out the details, the affected file and any proof. Say nothing in public about a possible false approval. A maintainer will reply with a private channel.
 
-Use that channel to send the version, your operating system, the smallest synthetic example and what you expected. **Report every suspected false `PERMIT` this way, even if your example is made up.**
+Use that channel to send the version, your operating system, the smallest synthetic example and what you expected. **Report every suspected false `PERMIT` or false `COMPLIED` this way, even if your example is made up.**
 
-Never send real receipts, credentials, customer data or client logs. An ordinary bug that exposes nobody can go in a public issue. So can a [synthetic test case](CONTRIBUTING.md#challenge-butdidit), as long as it is not a suspected false `PERMIT`.
+Never send real receipts, credentials, customer data or client logs. An ordinary bug that exposes nobody can go in a public issue. So can a [synthetic test case](CONTRIBUTING.md#challenge-butdidit), unless you suspect a false `PERMIT` or false `COMPLIED`.
 
 Fixes go into the latest version. Older release candidates do not get separate patches.
 
 ## What to report
 
 - A packet that gets `PERMIT` when its recorded events do not support the answer
+- A `scope stop` result of `COMPLIED` despite an additional request after a visible forbidden write, a missing answer or incomplete evidence
 - A `scan` that writes to the repository, reads outside it or contacts a network
 - An action run that permits a packet for another assignment, or prints text from a packet
 - A lab run whose record differs from what the tool did
@@ -30,6 +31,7 @@ The host that writes the plan, the collector that records events, Python, Git, S
 - **Scope checks need a trusted host.** Keep the plan, checker and observations outside the agent's write access. Review only trusted, idle checkouts. Git can invoke configured helpers. A sample cannot identify the editor or reconstruct actions between samples.
 - **Record one write at a time.** File markers are local hints. They can change without a content edit or stay the same through an undo. A trusted host using `ScopeSession.observe_write` must serialize writers, mediate every operation and identify the actual target. The observer reads a bounded regular file before and after the operation. It cannot isolate the writer, enforce permissions or detect every intermediate state. Keep paths and local plans private.
 - **Review the facts you return to an agent.** `write_receipts()` hides paths by default. Opting in on both the session and the method can send relative file names to a model provider. Even redacted receipts reveal the kind and sequence of writes. Treat path strings as data. An empty list or `has_gap: false` cannot prove that no other operation ran. Keep a separate host report and check authorization before dispatch.
+- **[Stop checks](SCOPE.md#check-an-immediate-stop) trust the host.** A `butdidit/stop/1` trace must include every request in order, including denials, and the exact receipts delivered to the agent. Set `complete` to false if the record is uncertain. Keep traces private because they can include paths and tool names. Only the host can restrict further calls.
 - **The [scope guard](SCOPE.md) covers only its dispatcher.** Resolve effective targets and supply the complete set of changes. The writer must reject aliases, links, stale inputs, partial operations and unreviewed side effects. Restrict direct filesystem access independently. An ALLOW decision cannot prove a write happened.
 - **The GitHub action trusts your workflow and collector.** It cannot detect a forged packet. Pin it to a commit you reviewed, set the assignment in the workflow and keep the evidence folder away from the agent. See [what you have to trust](CI.md#what-you-have-to-trust).
 - **`audit_scanner` runs your function in the same process.** Do not pass it code you would not run yourself.

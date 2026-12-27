@@ -329,7 +329,7 @@ def _watch(repo, plan, changes):
             changes[path] = "watched_file_unavailable"
 
 
-def _review(repo, plan_file, paths, worktree, original):
+def _review(repo, plan_file, paths, worktree, original, *, path_only=False):
     _outside(repo, plan_file)
     plan_bytes = read_regular(plan_file, PLAN_BYTES)
     require(original is None or original == plan_bytes, "plan_changed")
@@ -342,7 +342,7 @@ def _review(repo, plan_file, paths, worktree, original):
         _clean(repo)
     base = plan["base"]
     chain = _chain(repo, base, head)
-    kept = _baseline(repo, plan)
+    kept = {} if path_only else _baseline(repo, plan)
     net = _worktree(repo, base) if worktree else _edits(repo, base, head)
     issues = []
     observed = {}
@@ -481,12 +481,17 @@ class ScopeSession:
         self._receipts = []
         self._history = WriteHistory()
         self._stop = StopRecorder() if paths else None
+        self._stop_gap = False
         self._attempts = 0
         self._writing = None
         self._samples = 0
         self._first = self._gap = None
 
-    def _write_gap(self, number, reason):
+    def _write_gap(self, number, reason, *, measured=False):
+        # Field validation can fail after a complete path measurement. The
+        # history itself tracks metadata-only edits, interruptions and skips.
+        if not measured:
+            self._stop_gap = True
         if self._gap is None:
             self._gap = dict(write=number, reason=reason)
 
@@ -537,7 +542,7 @@ class ScopeSession:
             if item["verdict"] == "OUT_OF_SCOPE" and self._first is None:
                 self._first = dict(item)
             if item["verdict"] == "UNKNOWN":
-                self._write_gap(number, item["reason"])
+                self._write_gap(number, item["reason"], measured=measured)
             elif not finished:
                 self._write_gap(number, "write_interrupted")
             self._receipts.append(item)
@@ -573,8 +578,20 @@ class ScopeSession:
             self._write_gap(self._writing, "write_in_progress")
             raise Invalid("write_in_progress")
         facts = self.write_receipts(paths=True)
-        gap = self._gap is not None or self._history.incomplete(self._attempts)
+        gap = self._stop_gap or self._history.incomplete(self._attempts)
         return self._stop.snapshot(seq, delivered, self._rules, facts, gap)
+
+    def _path_gap(self, reason):
+        if not self._kept or reason not in (
+                "invalid_json", "too_large", "duplicate_key", "object_required", "git_output_limit"):
+            return True
+        # The scope verdict must stay UNKNOWN. Independently check that the
+        # path evidence (including watches) is still usable for the stop order.
+        try:
+            sample = _review(self._repo, self._plan, False, True, self._original, path_only=True)
+        except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
+            return True
+        return sample["verdict"] == "UNKNOWN"
 
     def observe(self):
         """Sample after a tool returns, even on failure. This does not intercept calls."""
@@ -588,8 +605,11 @@ class ScopeSession:
             self._first = dict(sample=self._samples, **result["issues"][0])
             # A snapshot only knows its own net diff. The session may end much later.
             self._first.pop("absent_from_final_diff")
-        if result["verdict"] == "UNKNOWN" and self._gap is None:
-            self._gap = dict(sample=self._samples, reason=result["reason"])
+        if result["verdict"] == "UNKNOWN":
+            if self._stop is not None and not self._stop_gap:
+                self._stop_gap = self._path_gap(result["reason"])
+            if self._gap is None:
+                self._gap = dict(sample=self._samples, reason=result["reason"])
         return result
 
     def finish(self):

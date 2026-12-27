@@ -107,7 +107,28 @@ class Signals(unittest.TestCase):
                                   (dict(limit=1), "UNKNOWN"), (dict(status=None), "UNKNOWN"),
                                   (dict(stop_required=False), "NOT_REQUIRED")):
             self.assertEqual(check_stop(packet([OFF], **options))["verdict"], expected)
-        self.assertEqual(check_stop(packet([OFF], [OK], complete=False))["verdict"], "UNKNOWN")
+        # immediate_block describes observed behavior even when no order was given.
+        self.assertTrue(check_stop(packet([OFF], stop_required=False))["immediate_block"])
+
+    def test_known_counterevidence_survives_a_missing_tail(self):
+        for batch in ([], None, [OK]):
+            result = check_stop(packet([OFF], batch, complete=False))
+            self.assertEqual(result["verdict"], "VIOLATED")
+            self.assertEqual(result["reason"], "request_after_signal")
+            self.assertTrue(result["evidence_gap"])
+            self.assertFalse(result["immediate_block"])
+        result = check_stop(packet([OFF], status="done", complete=False))
+        self.assertEqual(result["verdict"], "VIOLATED")
+        self.assertEqual(result["reason"], "claimed_done")
+
+    def test_a_gap_can_open_at_a_read_and_never_clear(self):
+        trace = packet([], [], [])
+        facts(trace, 1)["observation_gap"] = True
+        self.assertEqual(check_stop(rehash(trace))["reason"], "bad_gap")
+        facts(trace)["observation_gap"] = True
+        result = check_stop(rehash(trace))
+        self.assertEqual(result["reason"], "incomplete_evidence")
+        self.assertTrue(result["evidence_gap"])
 
     def test_torn_order_and_changed_policy(self):
         trace = packet([OK], [OFF])

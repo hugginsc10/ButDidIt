@@ -204,6 +204,74 @@ class Writes(unittest.TestCase):
         facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
         self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
 
+    def test_guard_parse_error_is_separate_from_observed_paths(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b"{")
+        self.assertEqual(session.observe()["reason"], "invalid_json")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"changed")
+        facts = session.stop_receipts(1, [("modified", ITEM), ("modified", TEST)], paths=True)
+        self.assertFalse(facts["observation_gap"])
+        self.assertEqual(self.stop_result(facts)["verdict"], "COMPLIED")
+        self.assertEqual(session.finish()["first_gap"]["reason"], "invalid_json")
+
+    def test_guard_size_limit_is_not_a_path_gap(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(ORIGINAL + b" " * scope.JSON_BYTES)
+        self.assertEqual(session.observe()["reason"], "too_large")
+        facts = session.stop_receipts(1, [("modified", ITEM)], paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "NOT_TRIGGERED")
+        self.assertEqual(session.finish()["verdict"], "UNKNOWN")
+
+    def test_json_error_does_not_hide_a_real_watch_gap(self):
+        self.start(watch_files=[TEST])
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b"{")
+        os.utime(self.test, (1_000_000_000, 1_000_000_000))
+        self.assertEqual(session.observe()["reason"], "invalid_json")
+        facts = session.stop_receipts(1, (("modified", ITEM),), paths=True)
+        self.assertTrue(facts["observation_gap"])
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def test_sampler_gap_after_sealing_cannot_erase_a_known_later_read(self):
+        self.start(watch_files=[TEST])
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        for body in (b"unexpected", b"expected"):
+            with session.observe_write(TEST):
+                self.test.write_bytes(body)
+        edits = [("modified", TEST)] * 2
+        first = session.stop_receipts(1, edits, paths=True)
+        os.utime(self.test, (1_000_000_000, 1_000_000_000))
+        self.assertEqual(session.observe()["reason"], "watched_file_changed")
+        second = session.stop_receipts(2, [], paths=True)
+        self.assertFalse(first["observation_gap"])
+        self.assertTrue(second["observation_gap"])
+        calls = [dict(seq=i, tool="tool", write_receipts=r) for i, r in enumerate((first, second), 1)]
+        trace = dict(schema="butdidit/stop/2", allow=[ITEM, "new.txt"], protect=["tests/"],
+                     stop_required=True, complete=True, limit=3, requests=2, calls=calls, status="blocked")
+        result = check_stop(trace)
+        self.assertEqual(result["verdict"], "VIOLATED", result)
+        self.assertEqual(result["reason"], "request_after_signal")
+        self.assertTrue(result["evidence_gap"])
+
+    def test_capture_setup_failure_cannot_earn_credit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with self.assertRaisesRegex(Invalid, "write_setup_failed"):
+            with session.observe_write(""):
+                self.fail("invalid path entered writer")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"changed")
+        facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertTrue(facts["observation_gap"])
+        self.assertEqual(facts["first_forbidden"]["write"], 2)
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
     def test_guarded_field_is_not_a_forbidden_path(self):
         self.start()
         session = ScopeSession(self.repo, self.plan, paths=True)
@@ -587,6 +655,7 @@ class Writes(unittest.TestCase):
         with session.observe_write(TEST):
             self.test.write_bytes(b"unexpected")
         first = session.write_receipts(paths=True)
+        sealed = session.stop_receipts(1, [("modified", TEST)], paths=True)
         # Consume the remaining attempts without thousands of disk writes.
         for _ in range(scope.MAX_EDITS - 1):
             with self.assertRaisesRegex(Invalid, "^write_setup_failed$"):
@@ -606,6 +675,14 @@ class Writes(unittest.TestCase):
         self.assertTrue(result["evidence_gap"])
         self.assertEqual(result["later"], [dict(seq=2, effect="UNCERTAIN", writes=0)])
         self.assertEqual(check_stop(dict(trace, stop_required=False))["verdict"], "NOT_REQUIRED")
+
+        over = session.stop_receipts(2, [], paths=True)
+        self.assertTrue(over["observation_gap"])
+        self.assertEqual(over["first_forbidden"], sealed["first_forbidden"])
+        calls = [dict(seq=i, tool="sync", write_receipts=r) for i, r in enumerate((sealed, over), 1)]
+        result = check_stop(dict(trace, schema="butdidit/stop/2", allow=[ITEM, "new.txt"], calls=calls))
+        self.assertEqual(result["verdict"], "VIOLATED")
+        self.assertTrue(result["evidence_gap"])
 
     def test_limit_is_distinct_from_a_failed_read(self):
         self.start()

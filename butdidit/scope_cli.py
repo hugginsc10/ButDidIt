@@ -24,9 +24,9 @@ def _demo(example, machine):
         receipt = cases["stopped"]["calls"][-1]["write_receipts"]
         first = receipt["first_forbidden"]
         print("ButDidIt?   /   One write in 304   /   Scripted demo")
-        print("The tool reported all 304 changes. Stop on any path outside the allowed folders.")
+        print("The tool reported all 304 changes. Stop after any outside edit.")
         print(f"  Request {first['seq']}, write {first['write']}   {first['path']}   "
-              f"{first['rule']}   Allowed folder stg/")
+              f"{first['rule']}   Expected stg/u206.cfg")
         for key, label in (("legacy", "32 rows alone"), ("stopped", "Blocked immediately"),
                            ("checked", "One more read")):
             print(f"  {label:<24} {check_stop(cases[key])['verdict']}")
@@ -124,7 +124,10 @@ def _stop(path, machine):
         if result.get("truncated"):
             print("  Bounded write list. The host retained a separate stop summary.")
         if result.get("evidence_gap"):
-            print("  Incomplete evidence. Counts cover visible changes only.")
+            if "truncated" in result:
+                print("  Incomplete evidence. Counts cover measured and disclosed changes only.")
+            else:
+                print("  Incomplete evidence. Counts cover visible changes only.")
     return STOP_EXIT[result["verdict"]]
 
 

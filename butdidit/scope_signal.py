@@ -39,7 +39,7 @@ class StopRecorder:
         require(not self._failed, "stop_capture_failed")
         self._failed = True
         require(type(seq) is int and self._seq < seq <= MAX_REQUESTS, "invalid_request")
-        require(type(delivered) is list and len(delivered) == len(self._pending),
+        require(type(delivered) in (list, tuple) and len(delivered) == len(self._pending),
                 "delivery_mismatch")
         for pair, actual in zip(delivered, self._pending):
             require(type(pair) in (list, tuple) and len(pair) == 2

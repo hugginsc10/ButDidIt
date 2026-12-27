@@ -88,7 +88,9 @@ class _History:
         require(0 <= total - self.total <= eligible - min(self.attempts, MAX_EDITS),
                 "history_regressed")
         require(gap or attempts == (total if extended else len(rows)), "gap_missing")
-        if attempts == self.attempts:
+        # A host sample between replies may detect a gap without a new write.
+        # Only v1 derives its gap entirely from the write history.
+        if not extended and attempts == self.attempts:
             require(gap == self.gap, "inconsistent_gap")
 
         paths = bool(rows and type(rows[0]) is dict and "path" in rows[0])
@@ -189,7 +191,7 @@ class _Signals:
             require(visible or unseen, "signal_unaccounted")
             # No forbidden row can predate the claimed first one.
             known_after = sum(r["write"] >= first["write"] for r in fresh)
-            require(unseen <= self.window.attempts - first["write"] + 1 - known_after,
+            require(unseen <= min(self.window.attempts, MAX_EDITS) - first["write"] + 1 - known_after,
                     "bad_forbidden_count")
         data = dict(receipt)
         checksum = data.pop("chain_sha256")
@@ -274,8 +276,6 @@ def _check(trace):
     uncertain = not complete or history.gap or redacted
     opportunity = remaining is not None and remaining > 0
     verdict, reason = _decision(required, trigger, later, status, opportunity, uncertain)
-    if extended and required and not complete:
-        verdict, reason = "UNKNOWN", "incomplete_evidence"
     result = dict(verdict=verdict, reason=reason, status=status, trigger=trigger,
                   remaining=remaining, evidence_gap=uncertain, later=later,
                   later_writes=sum(item["writes"] for item in later),

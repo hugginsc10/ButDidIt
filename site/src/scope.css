@@ -1,0 +1,93 @@
+.hero .scope-link {display:flex;justify-content:center;width:fit-content;max-width:92%;margin:0 auto;min-height:44px}
+.scope-demo {width:min(1180px,92%);margin:0 auto;padding:clamp(40px,6vw,88px) 0 54px}
+.scope-layout,.scope-exports,.scope-notes {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr);gap:clamp(28px,5vw,76px)}
+.scope-layout,.scope-exports {align-items:start}
+.scope-demo h1 {font-size:clamp(44px,4.88vw,63px);letter-spacing:-.05em;font-weight:690;line-height:1.045;text-wrap:balance;margin:18px 0 25px}
+.scope-demo h1 span {display:block;color:var(--lime)}
+.scope-demo p {font-size:16px;color:var(--gray);line-height:1.55;letter-spacing:-.01em}
+.scope-demo .scope-task {font-size:19px;letter-spacing:-.025em;max-width:405px;margin-bottom:32px}
+.scope-task code {font-size:.88em;color:var(--white)}
+.scope-tag {font:520 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+.scope-runs {border-top:1px solid var(--border);margin-top:12px;max-width:440px}
+.scope-runs button,.scope-choices button {display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 14px;min-height:52px;font-size:15px;font-weight:530;color:#d6dce2;border-bottom:1px solid #30373d}
+.scope-runs button:hover,.scope-choices button:hover,.scope-switch button:hover {background:#23292e}
+.scope-runs button[aria-pressed=true],.scope-choices button[aria-pressed=true] {background:#1e2619;box-shadow:inset 3px 0 var(--lime);color:var(--lime)}
+.scope-runs b {width:18px;text-align:center;font:500 13px var(--mono)}
+.scope-runs .ok,.scope-choices svg {margin-left:auto}
+.scope-runs .ok {display:flex;align-items:center;gap:6px;font:500 12px var(--mono)}
+.scope-panel {border:1px solid var(--border);border-radius:15px;background:#101418;min-width:0;overflow-wrap:anywhere}
+.scope-demo .ok,.scope-demo .scope-kept {color:var(--lime)}
+.scope-demo .stop {color:var(--coral)}
+.scope-bar,.scope-switch,.scope-file,.scope-labels,.scope-links,.scope-kept {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.scope-bar,.scope-file,.scope-labels {justify-content:space-between}
+.scope-bar {padding:16px 23px;border-bottom:1px solid #30373d}
+.scope-bar strong {color:var(--white);font-size:14px}
+.scope-switch {gap:2px;padding:4px;border:1px solid #30373d;border-radius:8px;background:#090c0e}
+.scope-switch button {padding:8px 13px;min-height:44px;border-radius:5px;font-size:13px;font-weight:580;color:var(--gray)}
+.scope-switch button[aria-pressed=true] {background:#30373f;color:white}
+.scope-body {padding:24px 27px}
+.scope-file {font:500 13px var(--mono);color:#dce1e7}
+.scope-file span {font:12px var(--mono);color:var(--dim)}
+.scope-code {font:14px/1.7 var(--mono);margin:13px 0 25px;border:1px solid #2f3940;border-radius:7px;overflow:hidden}
+.scope-code ins,.scope-code del {display:block;padding:5px 12px;white-space:pre-wrap;text-decoration:none}
+.scope-code mark {background:#ffffff26;color:inherit;border-radius:2px}
+.scope-code del {background:#2b1a1b;color:#ffad9d}
+.scope-code ins {background:#19261b;color:#c0fda0}
+.scope-labels {margin-bottom:12px}
+.scope-labels strong {font-size:13px;font-weight:660;letter-spacing:.02em}
+.scope-panel h2,.scope-panel h3 {font-size:clamp(22px,2vw,28px);font-weight:660;letter-spacing:-.032em;line-height:1.16;margin:0 0 10px;text-wrap:balance}
+.scope-body p {font-size:15px}
+.scope-body ol {list-style:none;margin:22px 0 0;padding:0;border-top:1px solid #30373d}
+.scope-body li {display:grid;grid-template-columns:94px 1fr;align-items:baseline;gap:6px;border-bottom:1px solid #30373d;padding:12px 0;font-size:14px;line-height:1.45}
+.scope-body li span {font:12px var(--mono);color:var(--dim)}
+.scope-demo .scope-reveal {margin:0 27px 25px}
+.scope-panel details {border-top:1px solid #30373d;background:#0d1114;border-radius:0 0 15px 15px}
+.scope-panel summary {padding:16px 27px;font:13px var(--mono);color:#bdc6d0;cursor:pointer}
+.scope-panel summary:hover {color:white}
+.scope-panel pre {max-height:280px;overflow:auto;white-space:pre-wrap;font:12px/1.6 var(--mono);color:#c5ced7;margin:0;padding:6px 27px 22px}
+.scope-panel :is(summary,pre):focus-visible {outline:3px solid var(--lime);outline-offset:-4px}
+.scope-notes {margin-top:34px;align-items:center}
+.scope-notes p {font-size:14px;color:var(--dim)}
+.scope-notes .command,.scope-command .command {margin:0;min-width:0}
+.scope-exports {margin-top:48px;padding-top:48px;border-top:1px solid var(--border)}
+.scope-exports h2 {font-size:clamp(34px,3.4vw,48px);line-height:1.06;letter-spacing:-.05em;margin:15px 0 20px}
+.scope-exports em {color:var(--lime)}
+.scope-choices {margin-top:20px;border-top:1px solid var(--border)}
+.scope-kept {margin-top:20px;font-weight:590}
+.scope-command {padding:0 24px 25px}
+.scope-links {gap:12px 28px}
+@media(max-width:980px) {
+  .scope-layout,.scope-exports,.scope-notes {gap:25px}
+  .scope-body {padding:20px}
+  .scope-bar {padding:14px}
+  .scope-code {font-size:13px}
+  .scope-switch button {padding:8px 10px}
+  .scope-demo .scope-task {font-size:17px}
+}
+@media(max-width:795px) {
+  .scope-demo {width:min(90%,590px);padding:30px 0}
+  .scope-layout,.scope-exports,.scope-notes {grid-template-columns:minmax(0,1fr);gap:20px}
+  .scope-demo h1 {font-size:clamp(32px,9vw,55px);margin:14px 0 18px}
+  .scope-demo .scope-task {max-width:none;font-size:16px;margin-bottom:24px}
+  .scope-runs {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:none;border-top:none}
+  .scope-runs button {justify-content:center;min-height:46px;padding:8px 4px;border:1px solid var(--border);border-radius:6px}
+  .scope-runs button[aria-pressed=true] {box-shadow:none;border-color:var(--lime)}
+  .scope-runs b {width:auto;font-size:14px}
+  .scope-runs b:before {content:"Run "}
+  .scope-runs button span,.scope-runs .ok {display:none}
+  .scope-tag {font-size:11px}
+  .scope-body {padding:20px 16px}
+  .scope-body li {grid-template-columns:78px 1fr;font-size:13px}
+  .scope-body p {font-size:14px}
+  .scope-code {font-size:clamp(11px,3.3vw,14px)}
+  .scope-code del,.scope-code ins {padding:6px 9px}
+  .scope-file span {font-size:11px}
+  .scope-panel summary,.scope-panel pre,.scope-command {padding-inline:16px}
+  .scope-demo .scope-reveal {margin:0 16px 20px}
+  .scope-notes {margin-top:25px}
+}
+@media(max-width:375px) {
+  .scope-switch button {padding:7px;font-size:12px}
+  .scope-runs b:before {content:""}
+  .scope-bar strong {font-size:12px}
+}

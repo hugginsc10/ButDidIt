@@ -132,6 +132,15 @@ const pages = [
     description:
       "Would your AI chat approve an incomplete search? Compare up to four replies against the same scripted tool record in this browser and download six Python tests.",
   },
+  {
+    slug: "scope",
+    component: ["Scope.jsx", "Scope"],
+    chunkPrefix: "Scope-",
+    name: "Check the scope of AI agent edits",
+    title: "Did your AI agent stay in scope? · ButDidIt?",
+    description:
+      "Compare four passing fixes against the files and fields a user authorized. See how a host can block a proposed deletion before dispatching a file edit.",
+  },
 ];
 
 const subpageSlugs = pages.filter(p => p.slug).map(p => p.slug);

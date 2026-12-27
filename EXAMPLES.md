@@ -7,7 +7,7 @@ Every example here is scripted and works offline in temporary folders. Commands 
 You need Python 3.10+ with SQLite. Git searches, `audit` and the lab also need Git 2.29+.
 
 - **Single file.** Download [butdidit.pyz](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) and run it with `python3`.
-- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc22` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
+- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc23` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
 - **Source checkout.** Run `python3 -m butdidit` from the root. No install is needed.
 - **Another Python project.** Run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. The `examples/` and demo scripts stay in the source tree.
 

@@ -6,10 +6,11 @@
 
 ButDidIt is a free, open-source Python CLI and library. It compares an agent's claim with records of its tool calls. An agent can report no backups after a search that stopped early. ButDidIt shows that the search never finished.
 
-It checks two kinds of claim.
+It checks three kinds of claim.
 
 - **"I found nothing."** Did the search finish, in the right folder, on the right revision?
 - **"I wrote it exactly once."** Did one row commit, or did a retry add another?
+- **“I only changed what you asked for.”** Did any recorded edit touch a protected file or field?
 
 Your tools need to record what they ran. ButDidIt calls each record a receipt. It does not read past chats or watch an agent in the background. Python 3.10+ with SQLite, no dependencies, MIT licensed.
 
@@ -41,19 +42,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc22. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc23. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc22 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc23 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc22/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc22/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc23/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc23/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc22 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0rc22) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc23 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0rc23) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -70,6 +71,19 @@ python3 butdidit.pyz check my-receipt --json
 python3 butdidit.pyz audit
 python3 butdidit.pyz audit --control copies-plan
 ```
+
+## Did the agent stay in scope?
+
+The test passed in all four runs. In one run, a tool weakened the test and restored it before committing. Even the final commit looks identical to the clean fix. A snapshot between tool calls caught the edit.
+
+[Compare the four scripted runs](https://hugginsc10.github.io/ButDidIt/scope/) or run them locally with Git. The second command shows how a host can refuse an export-folder cleanup before a file writer runs. It needs no Git repository.
+
+```sh
+python3 butdidit.pyz scope demo
+python3 butdidit.pyz scope demo exports
+```
+
+[Set the limits before editing](SCOPE.md). The host decides what files and fields may change. A passing check covers only the evidence captured. Only tools connected to the guard can be stopped by it.
 
 ## One search, two replies
 
@@ -154,7 +168,7 @@ There are two separate studies with the same four clients. Their sessions are co
 
 **An earlier pilot of 40 sessions with an rc14 candidate, December 24, 2026.** Each client ran ten lab tasks once. All 40 answers were supported, with 24 approvals and 16 holds. In one task the first search stopped early and the lab sent the retry to the wrong folder. All four held the release. Only one asked for another search and found the backup. [Follow every call](https://hugginsc10.github.io/ButDidIt/#results).
 
-Both samples are small and controlled, with one session per client and task. They are not a ranking and cannot tell you how often an agent fails. Version 0.1.0rc22 adds no live sessions.
+Both samples are small and controlled, with one session per client and task. They are not a ranking and cannot tell you how often an agent fails. The scope demos are scripted and separate from these studies.
 
 ## Run your own pilot
 
@@ -188,6 +202,7 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | Guide | Use it to |
 | --- | --- |
 | [Scanner](SCANNER.md) | Collect search receipts and audit your own tool |
+| [Scope](SCOPE.md) | Review Git edits or check a proposed file operation before dispatch |
 | [CI](CI.md) | Hold a GitHub Actions step until the evidence supports the claim |
 | [Examples](EXAMPLES.md) | Run the Git, SQLite, release gate and film examples |
 | [Cases](CASES.md) | Test a checker, read results and exit codes |
@@ -197,6 +212,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc22 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc23 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

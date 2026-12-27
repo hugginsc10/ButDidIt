@@ -128,7 +128,8 @@ class Bridge:
             self.listed = True
             body = dict(tools=[
                 dict(name=n, description=d, inputSchema=SCHEMA,
-                     annotations=dict(readOnlyHint=n != "submit", openWorldHint=False))
+                     annotations=dict(readOnlyHint=n in {"scan", "check", "inspect"},
+                                      openWorldHint=False))
                 for n, d in self.s.tools.items()
             ])
         elif method in ("resources/list", "resources/templates/list", "prompts/list"):

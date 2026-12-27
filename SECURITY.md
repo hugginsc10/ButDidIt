@@ -27,6 +27,8 @@ The host that writes the plan, the collector that records events, Python, Git, S
 - **The checker reads only what it is given.** It cannot notice an operation nobody recorded or a write that commits later.
 - **Never copy the plan into a receipt.** Record the folder, revision and pattern that ran. [Audit your recorder](SCANNER.md#audit-your-recorder) on the ten fixed cases, then test your real tool.
 - **`scan` expects a repository you trust.** It ignores your Git settings and never checks out files, but it still runs your installed Git on that repository's data. Symlinks and submodules are never followed or fetched. Skipping one never leads to a `PERMIT`.
+- **Scope checks need a trusted host.** Keep the plan, checker and observations outside the agent's write access. Review only trusted, idle checkouts. Git can invoke configured helpers. A sample cannot identify the editor or reconstruct actions between samples.
+- **The [scope guard](SCOPE.md) covers only its dispatcher.** Resolve effective targets and supply the complete set of changes. The writer must reject aliases, links, stale inputs, partial operations and unreviewed side effects. Restrict direct filesystem access independently. An ALLOW decision cannot prove a write happened.
 - **The GitHub action trusts your workflow and collector.** It cannot detect a forged packet. Pin it to a commit you reviewed, set the assignment in the workflow and keep the evidence folder away from the agent. See [what you have to trust](CI.md#what-you-have-to-trust).
 - **`audit_scanner` runs your function in the same process.** Do not pass it code you would not run yourself.
 - **The release gate covers one local SQLite database.** It cannot make another service act once. See [its limits](GATE.md).

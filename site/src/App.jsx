@@ -20,6 +20,7 @@ import {
 // These sections replace the home page and load on demand from Pages.jsx.
 // Each has a title and a skip link name.
 const pages = {
+  scope: ["Did your AI agent stay in scope? · ButDidIt?", "scope check"],
   "one-receipt": ["One search. Two replies. · ButDidIt?", "chat example"],
   "release-gate": ["SQLite release gate and delayed retry demo · ButDidIt?", "release gate"],
   lab: ["Agent lab: Git search and SQLite write tasks · ButDidIt?", "agent lab"],
@@ -85,8 +86,9 @@ function Hero({watch, href}) {
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
       <a className="secondary" href={pageHref("results", href)}>See real agent results</a>
     </div>
-    <p className="hero-scope">It checks whether a search really found nothing or a write happened exactly once. Your tools record the calls, and ButDidIt reads those records afterward. It does not monitor agents or block their actions.</p>
+    <p className="hero-scope">Check a search, a write or the limits you set on file edits. Your tools supply the evidence. A host can also check a proposed edit before it runs.</p>
     <ArrowLink className="text-link chat-link" href={pageHref("one-receipt", href)}>Would your chat approve it? Try one receipt</ArrowLink>
+    <ArrowLink className="text-link scope-link" href={pageHref("scope", href)}>The test passed. What else changed?</ArrowLink>
     <p className="hero-vibes">Are we running on <strong>evidence</strong> or <em>vibes?</em></p>
   </section>;
 }
@@ -227,6 +229,7 @@ export function App({initialHref, initialView} = {}) {
     return () => cancelAnimationFrame(frame);
   }, [route, page, title, View]);
   const props = {
+    scope: {manual, href: currentHref},
     "one-receipt": {manual, href: currentHref},
     "release-gate": {manual, timing: route.timing, choose: selectTiming},
     pipeline: {manual},

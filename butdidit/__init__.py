@@ -4,13 +4,16 @@ from .audit import audit_scanner
 from .checker import check
 from .collect import finish_search, start_search
 from .git_tree import git_head, search_git
+from .scope import ScopeSession
+from .scope_guard import Edit, ScopeGuard
 from .search import SearchCollector, SearchPacket, SearchPlan, SearchResult, collect_search
 from .suite import CASE_IDS, Case, case, run_suite, summarize
 from .wire import seal
 
 __all__ = [
+    "Edit", "ScopeGuard", "ScopeSession",
     "CASE_IDS", "Case", "SearchCollector", "SearchPacket", "SearchPlan", "SearchResult",
     "audit_scanner", "case", "check", "collect_search", "finish_search", "git_head", "run_suite",
     "seal", "search_git", "start_search", "summarize",
 ]
-__version__ = "0.1.0rc22"
+__version__ = "0.1.0rc23"

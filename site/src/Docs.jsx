@@ -207,6 +207,7 @@ export function Docs({manual, watchGit, href}) {
       </More>
       <More title="What do the exit codes mean?">
         <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
+        <p>For <code>scope check</code>, 0 means <code>IN_SCOPE</code>, 1 means <code>OUT_OF_SCOPE</code> or <code>UNMET</code>, and 2 means <code>UNKNOWN</code> or a command error. An in-scope edit can still fail the task. Check the result separately.</p>
         <p>When <code>chat</code> checks a reply, it exits 0 for a permit and 1 for a hold. <code>compare</code> exits 0 if every reply earns a permit and 1 if at least one gets a hold. A supported hold still exits 1. Both commands exit 2 for invalid input or setup errors. Comparing replies to different evidence also exits 2.</p>
         <p><code>chat --prepare</code> and <code>chat --demo</code> exit 0 on success. That grants no permission to act. If you press Ctrl-C while pasting a reply into <code>chat</code>, it exits 2 without a verdict.</p>
         <p>For <code>scan</code>, 0 means the receipt supports the scripted zero, 1 means it was withheld and 2 means a setup error. An <code>audit</code> returns 0 when all ten records match and 1 on a mismatch.</p>
@@ -241,12 +242,14 @@ export function About({href}) {
     <div>
       <div className="eyebrow">About</div>
       <h2 id="about-heading">ButDidIt?</h2>
-      <p className="intro">A free, open-source Python toolkit by <a className="inline-link" href={profile}>Chas Huggins</a>. It checks two claims agents make after using tools.</p>
+      <p className="intro">A free, open-source Python toolkit by <a className="inline-link" href={profile}>Chas Huggins</a>. It checks three claims against records your tools supply.</p>
       <a className="text-link" href={repository}>View on GitHub</a>
     </div>
     <div className="quotes">
       <blockquote>“I found nothing.”</blockquote>
       <blockquote>“I wrote it exactly once.”</blockquote>
+      <blockquote>“I only changed what you asked for.”</blockquote>
+      <a className="inline-link" href={pageHref("scope", href)}>Try the scope check</a>
       <p>This site replays scripted examples and shows <a className="inline-link" href={pageHref("results", href)}>saved results from live runs</a>. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
     </div>
   </section>;

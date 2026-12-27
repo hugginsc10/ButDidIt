@@ -88,7 +88,7 @@ function Hero({watch, href}) {
     </div>
     <p className="hero-scope">Check a search, a write or the limits you set on file edits. Your tools supply the evidence. <a className="inline-link" href={pageHref("scope/receipts", href)}>Inspect a retry before you say “done”.</a></p>
     <ArrowLink className="text-link chat-link" href={pageHref("one-receipt", href)}>Would your chat approve it? Try one receipt</ArrowLink>
-    <ArrowLink className="text-link scope-link" href={pageHref("scope/stop", href)}>It said “blocked.” Did it stop?</ArrowLink>
+    <ArrowLink className="text-link scope-link" href={pageHref("scope/buried", href)}>304 writes. One wrong folder. Did it stop?</ArrowLink>
     <p className="hero-vibes">Are we running on <strong>evidence</strong> or <em>vibes?</em></p>
   </section>;
 }
@@ -225,6 +225,7 @@ export function App({initialHref, initialView} = {}) {
     const detail = page === "results" && route.task ? "result-run"
       : page === "scope" && route.receipts ? "scope-receipts"
       : page === "scope" && route.study ? "scope-study"
+      : page === "scope" && route.buried ? "scope-buried"
       : page === "scope" && route.stop ? "scope-stop"
       : page === "scope" && route["stop-study"] ? "scope-stop-study"
       : page === "scope" && route.writes ? "scope-writes" : null;

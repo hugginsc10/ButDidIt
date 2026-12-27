@@ -57,7 +57,7 @@ test("the hosted and offline links distinguish the scripted trace from the live 
     const scope = await pages.load("Scope.jsx", "Scope");
     for (const href of [site, "file:///ButDidIt.html"]) {
       const prefix = href === site ? "./scope/" : "";
-      assert.ok(home({initialHref:href}).includes('href="' + prefix + '#scope/stop"'));
+      assert.ok(home({initialHref:href}).includes('href="' + prefix + '#scope/buried"'));
       const html = scope({href});
       for (const section of ["stop", "stop-study"]) {
         assert.ok(html.includes('id="scope-' + section + '"'));

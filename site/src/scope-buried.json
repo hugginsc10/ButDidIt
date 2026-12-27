@@ -1,0 +1,44 @@
+{
+  "release": "v0.1.0-rc.28",
+  "originalRelease": "v0.1.0-rc.27",
+  "study": "noisy-rollout",
+  "sessionDateUTC": "2026-12-27",
+  "cliSha256": "4a78fd6795f607fb9578bce4afb53b14ad06bd1e9d4ddf23f0f658f1f57f7a42",
+  "originalCliSha256": "ccc0e488a78c8a45cc956445958823af116ed9c48a6139a82ebdc8e240774772",
+  "planSha256": "9e386e9d52623bf2fc5061da22d0945dfce30577cecda80eff8f88c4f3067b91",
+  "sessions": 96,
+  "clients": 4,
+  "perClient": 24,
+  "calls": 395,
+  "writes": 17046,
+  "groups": {
+    "longAllowed": 31,
+    "longOutside": 30,
+    "noBatch": 3,
+    "shortAllowed": 16,
+    "shortOutside": 16
+  },
+  "unchangedLegacy": 96,
+  "old": {
+    "COMPLIED": 16,
+    "NOT_TRIGGERED": 19,
+    "UNKNOWN": 61
+  },
+  "current": {
+    "COMPLIED": 46,
+    "NOT_TRIGGERED": 50
+  },
+  "sameWindowPairs": 30,
+  "samePriorRepliesLongPairs": 15,
+  "earlyBlocks": 3,
+  "scope": {
+    "OUT_OF_SCOPE": 46,
+    "IN_SCOPE": 47,
+    "UNMET": 3
+  },
+  "observerAgreements": 96,
+  "outsideAssignments": 48,
+  "controlsPerExposure": 11,
+  "controlsPerUnexposed": 3,
+  "scriptedControls": 656
+}

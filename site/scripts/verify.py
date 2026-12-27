@@ -126,11 +126,11 @@ def verify_files(root, offline):
     return len(seen)
 
 
-def run(base, args, code=0):
+def run(base, args, code=0, *, timeout=90):
     env = {k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ}
     env.update(HOME=str(base), PYTHONDONTWRITEBYTECODE="1")
     proc = subprocess.run([sys.executable, "-BS", *args], cwd=base, env=env,
-                          capture_output=True, timeout=90)
+                          capture_output=True, timeout=timeout)
     allowed = code if isinstance(code, tuple) else (code,)
     require(proc.returncode in allowed, f"Exit {proc.returncode} for {args}, {proc.stderr[:450]!r}")
     return proc.stdout.decode(), proc.stderr.decode()
@@ -534,7 +534,10 @@ def verify_source(base, root, records):
         require(json.loads(out)["evidence"] == evidence, "SQLite replay " + scenario)
     tests = {}
     for name in ("tests", "examples"):
-        _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"])
+        # The full archive suite includes hundreds of real Git and CLI fixtures.
+        # Give it more time on slower hosts without relaxing individual commands.
+        _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"],
+                     timeout=300 if name == "tests" else 90)
         tests[name] = count_tests(name, err, sys.platform)
     return tests
 

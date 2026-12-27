@@ -206,6 +206,9 @@ class ScopeTests(unittest.TestCase):
 
     def test_plan_must_be_outside_and_exclusive(self):
         with self.assertRaisesRegex(Invalid, "plan_inside_repo"):
+            scope.start(self.repo, self.repo, allow=["src/"])
+        self.assertEqual(scope.check(self.repo, self.repo)["reason"], "plan_inside_repo")
+        with self.assertRaisesRegex(Invalid, "plan_inside_repo"):
             scope.start(self.repo, self.repo / "plan.json", allow=["src/"])
         self.start()
         before = self.plan.read_bytes()
@@ -240,6 +243,18 @@ class ScopeTests(unittest.TestCase):
         self.put("_tools/_private/file", "outside the rules")
         self.commit()
         self.assertEqual(self.review("OUT_OF_SCOPE")["issues"][0]["reason"], "protected_path")
+
+    def test_protected_underscore_field_is_a_single_literal_key(self):
+        self.put("src/item.json", '{"_meta.id":"keep","_meta":{"id":"first"}}')
+        self.commit()
+        self.start(keep_json=[("src/item.json", "_meta.id")], required=[])
+        self.put("src/item.json", '{"_meta.id":"keep","_meta":{"id":"second"}}')
+        self.review("IN_SCOPE", working=True)
+        self.put("src/item.json", '{"_meta.id":"\\ud800"}')
+        self.assertEqual(self.review("UNKNOWN", working=True)["reason"], "invalid_json")
+        self.put("src/item.json", '{"_meta.id":"other","_meta":{"id":"first"}}')
+        self.commit()
+        self.assertEqual(self.review("OUT_OF_SCOPE")["issues"][0]["reason"], "changed_field")
 
     def test_json_document_can_contain_unrelated_valid_numbers(self):
         self.put("src/item.json", '{"category":"book","factor":-0.5,"offset":-4}')

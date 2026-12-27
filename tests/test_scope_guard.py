@@ -78,6 +78,22 @@ class GuardTests(unittest.TestCase):
             self.assertEqual(self.guard.dispatch((edit,), self.sent.append).decision, verdict)
         self.assertFalse(self.sent)
 
+    def test_guard_handles_literal_underscore_keys_and_unpaired_surrogates(self):
+        guard = ScopeGuard(allow=["item.json"], keep_json=[("item.json", "_id")])
+        def decision(after):
+            edit = Edit("replace", "item.json", b'{"_id":"1"}', after)
+            return guard.dispatch((edit,), self.sent.append)
+
+        self.assertEqual(decision(b'{"_id":"2"}').decision, "BLOCK")
+        malformed = decision(b'{"_id":"\\udfff"}')
+        self.assertEqual((malformed.decision, malformed.reason), ("UNKNOWN", "invalid_json"))
+        self.assertFalse(self.sent)
+        self.assertEqual(decision(b'{"_id":"1","title":"fix"}').decision, "ALLOW")
+        self.assertEqual(len(self.sent), 1)
+        for field in ("", "-id", ".id", "_a/b", "_" * 129):
+            with self.assertRaisesRegex(Invalid, "bad_id"):
+                ScopeGuard(allow=["item.json"], keep_json=[("item.json", field)])
+
     def test_python_files_follow_the_same_rules_as_other_edits(self):
         guard = ScopeGuard(allow=["project/", "_tools/"], protect=["project/__main__.py"])
         for name in ("project/__init__.py", "_tools/_redirects"):

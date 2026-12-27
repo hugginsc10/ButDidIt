@@ -45,7 +45,7 @@ Use the same commands with `python3 -IBS butdidit.pyz` in place of `python3 -m b
 * `--allow` accepts a literal repository-relative file or a folder with a trailing slash. `src/` excludes `src-old/`. Repeat the option to admit more files. Each component starts with an ASCII letter, digit or underscore, optionally preceded by a dot. Later characters can also be dots or hyphens. For example, `src/__init__.py` and `.github/` are valid. Names are case-sensitive. Wildcards, parent traversal, absolute paths, trailing dots, `.git` and a blanket root are invalid.
 * `--protect` takes precedence, even inside an allowed folder. To authorize a test update, explicitly include the test and remove any overlapping protection before the run.
 * `--require` names a specific file that must differ from the starting version at the end. An unrelated edit in the same allowed folder cannot fulfill this requirement. A change alone says nothing about whether the fix works.
-* `--keep-json FILE FIELD` compares a named top-level string with its original value at each observed edit. Other fields may contain valid JSON numbers, including negative and decimal values. Duplicate keys, malformed JSON, `NaN` and infinity make the evidence inconclusive. Removing the protected field or replacing its string with another type violates the rule. Evidence packets retain their own numeric restrictions.
+* `--keep-json FILE FIELD` compares a named top-level string with its original value at each observed edit. The field name starts with an ASCII letter, digit or underscore and can contain up to 128 characters. Later characters can also be dots or hyphens. A dot is literal, so `_meta.id` refers to a single key. Other fields may contain valid JSON numbers, including negative and decimal values. Duplicate keys, malformed JSON, `NaN` and infinity make the evidence inconclusive. Removing the protected field or replacing its string with another type violates the rule. Evidence packets retain their own numeric restrictions.
 * Ordinary file edits and additions of regular non-executable files are supported. Deletion, renaming (delete plus add), changing mode, and switching to symlinks or submodules exceed these limits. An incomplete read may instead yield `UNKNOWN`.
 * Each check covers every retained commit since the recorded base. The default requires a clean checkout. `--worktree` also reviews the current index and working directory, including non-ignored untracked files. An edit visible in both places can produce two observations. Do not interpret observations as a count of tool calls.
 * Paths, field values and commit messages are omitted by default. `--paths` includes paths and commit IDs for local debugging. Filenames are quoted. `--json` emits a machine-readable result. Keep local reports private if paths are sensitive.
@@ -57,7 +57,7 @@ Use the same commands with `python3 -IBS butdidit.pyz` in place of `python3 -m b
 | 1 | `UNMET` | No net edit, or a required file did not change |
 | 2 | `UNKNOWN` | Missing, malformed, unsupported or incomplete evidence |
 
-`start` returns 0 on successful setup. `demo` returns 0 only after validating all four controls. None of these results authorizes a release.
+`start` returns 0 on successful setup. `scope demo` and `scope demo edits` return 0 after validating all four Git examples. `scope demo exports` returns 0 after validating three guard decisions and checking the exported files and new note. None of these results authorizes a release.
 
 ## Stop an edit before dispatch
 

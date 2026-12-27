@@ -11,7 +11,7 @@ import tempfile
 from .collect import read_regular
 from .git_tree import TREE, git_environment, pin_head
 from .search_cli import _inside
-from .wire import Invalid, _unique, decode, encode, identifier, require, shape
+from .wire import Invalid, _unique, decode, encode, require, shape
 
 SCHEMA = "butdidit/scope/1"
 PLAN_BYTES = 16384
@@ -21,6 +21,7 @@ MAX_EDITS = 4096
 INDEX_BYTES = 16 * 1024 * 1024
 REGULAR = {"100644", "100755"}
 PATH_PART = re.compile(r"\.?[A-Za-z0-9_][A-Za-z0-9_.-]*")
+FIELD_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
 
 def _git(repo, *args, limit=1048576):
@@ -105,7 +106,7 @@ def _validate_rules(plan):
         require(type(pair) is list and len(pair) == 2, "bad_guard")
         path, key = pair
         _path(path)
-        identifier(key)
+        require(type(key) is str and FIELD_NAME.fullmatch(key), "bad_id")
         require(_editable(path, plan), "guard_path_blocked")
     require(len(set(map(tuple, guards))) == len(guards), "duplicate_guard")
 
@@ -131,12 +132,12 @@ def _field(raw, key):
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique,
                           parse_int=lambda _: None, parse_float=lambda _: None,
                           parse_constant=_reject_constant)
+        require(type(data) is dict, "object_required")
+        value = data.get(key)
+        require(type(value) is str, "missing_string_field")
+        value.encode("utf-8")  # Reject unpaired surrogates in the protected value.
     except (UnicodeError, json.JSONDecodeError, RecursionError):
         raise Invalid("invalid_json") from None
-    require(type(data) is dict, "object_required")
-    value = data.get(key)
-    require(type(value) is str, "missing_string_field")
-    value.encode("utf-8")  # Reject unpaired surrogates.
     return value
 
 
@@ -154,7 +155,9 @@ def _baseline(repo, plan):
 def _outside(repo, plan_file):
     # Compare directory identities so that aliases, including different case
     # or normalization on macOS, cannot put the plan inside the checkout.
-    require(not _inside(Path(plan_file), Path(repo)), "plan_inside_repo")
+    plan = Path(plan_file)
+    require(not (plan.is_dir() and plan.samefile(repo)) and not _inside(plan, Path(repo)),
+            "plan_inside_repo")
 
 
 def start(repo, plan_file, *, allow=(), protect=(), required=(), keep_json=(), review_only=False):

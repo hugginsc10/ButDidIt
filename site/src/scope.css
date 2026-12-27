@@ -97,7 +97,6 @@
 .study-method h3 {font-size:25px;letter-spacing:-.03em;margin:0 0 14px}
 .study-method details {margin-top:16px;padding-top:4px;border-top:1px solid var(--border)}
 .study-method summary {cursor:pointer;min-height:44px;padding:12px 0;font-weight:570}
-.study-method summary:focus-visible {outline:2px solid var(--lime);outline-offset:3px}
 .study-method details p {font-size:15px}
 .study-method details a {display:inline-block;margin-top:12px}
 .study-cases .scope-body p {font-size:14px}

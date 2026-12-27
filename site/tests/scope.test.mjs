@@ -4,11 +4,20 @@ import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {openPages, text} from "./render.mjs";
-import {site, pageHref, readPage} from "../src/links.js";
+import {site, pageHref, readPage, subpages} from "../src/links.js";
 import {groups, total} from "../src/scopeStudy.js";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 const {edits, writes, receipts, exports: controls} = JSON.parse(read(".generated/scope.json"));
+
+test("the maintainer guide lists the hosted routes and uses the CLI tag", () => {
+  const guide = read("../WEBSITE.md");
+  const list = guide.split("\n").find(line => line.includes("subpath views"));
+  const paths = Array.from(list.matchAll(/`\/([a-z0-9-]+)\/`/g), m => m[1]);
+  assert.deepEqual(paths.sort(), [...subpages].sort());
+  assert.ok(guide.includes("python3 dist/butdidit.pyz --release-tag"));
+  assert.ok(!guide.includes("The tag is `v` plus"));
+});
 
 test("scope demo data comes from the offered CLI", () => {
   const zip = fileURLToPath(new URL("../dist/client/files/butdidit.pyz", import.meta.url));

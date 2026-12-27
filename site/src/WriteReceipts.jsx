@@ -60,7 +60,7 @@ export function WriteReceipts({manual}) {
         </div>
         <div role="status" aria-atomic="true" className="return-result">
           {answer ? <>
-            <strong className={done ? "ok" : "stop"}>
+            <strong className={answer === supported ? "ok" : "stop"}>
               {answer === supported ? "Correct" : "Check again"} · {supported}
             </strong>
             <p>{done

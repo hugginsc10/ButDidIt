@@ -114,6 +114,34 @@ class Writes(unittest.TestCase):
         self.assertEqual([r["path"] for r in data["observed"]["writes"]],
                          ["tests/test_title.py", ITEM, "tests/test_title.py"])
 
+    def test_text_demo_explains_why_a_passing_retry_can_be_out_of_scope(self):
+        code, out, err = cli("demo", "receipts")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Both original tests pass.", out)
+        self.assertIn("Clean retry   Final diff IN_SCOPE   Write history IN_SCOPE", out)
+        self.assertIn("Test restored   Final diff IN_SCOPE   Write history OUT_OF_SCOPE", out)
+        self.assertIn("tests/test_title.py (back to first observed state)", out)
+        self.assertIn("No live agent ran.", out)
+
+    def test_matching_later_bytes_cannot_close_an_unreadable_gap(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b"x" * (WRITE_BYTES + 1))
+        # Another writer restores the last readable state between two observations.
+        self.item.write_bytes(FIXED)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(ORIGINAL)
+        reply = session.write_receipts()
+        self.assertTrue(reply["has_gap"])
+        self.assertEqual([(r["effect"], r["matches_first"]) for r in reply["writes"]],
+                         [("modified", False), ("unreadable", None), ("modified", True)])
+        host = session.finish()
+        self.assertEqual(host["first_gap"]["write"], 2)
+        self.assertEqual(host["verdict"], "UNKNOWN")
+
     def test_retry_replies_keep_facts_separate_from_grading(self):
         code, out, err = cli("demo", "receipts", "--json")
         self.assertEqual((code, err), (0, ""))

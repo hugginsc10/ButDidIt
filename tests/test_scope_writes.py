@@ -172,6 +172,18 @@ class Writes(unittest.TestCase):
         self.assertEqual([r["reason"] for r in report["writes"]],
                          ["invalid_json", "changed_field", "changed_field", "invalid_json"])
 
+    def test_different_parse_errors_keep_the_first_endpoint_reason(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        self.item.write_bytes(b"{")
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b'{"category":"a","category":"b"}')
+        self.item.write_bytes(FIXED)
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], {"write": 1, "reason": "invalid_json"})
+        self.assertEqual(report["writes"][0]["reason"], "invalid_json")
+
     def test_allowed_change_creation_and_noop(self):
         self.start()
         session = ScopeSession(self.repo, self.plan)
@@ -251,19 +263,31 @@ class Writes(unittest.TestCase):
         self.assertEqual(result["first_gap"]["reason"], "metadata_only")
         self.assertEqual(result["verdict"], "UNKNOWN")
 
-    def test_nested_call_and_receipt_overflow_are_incomplete(self):
+    def test_nested_call_keeps_outer_receipt_and_inner_gap(self):
         self.start()
         session = ScopeSession(self.repo, self.plan)
         with session.observe_write(ITEM):
-            with self.assertRaises(Invalid):
+            with self.assertRaisesRegex(Invalid, "^write_in_progress$"):
                 with session.observe_write(ITEM):
                     self.fail("nested operation entered")
             self.item.write_bytes(FIXED)
-        self.assertEqual(session.finish()["verdict"], "UNKNOWN")
-        with patch.object(scope, "MAX_EDITS", 1), self.assertRaises(Invalid):
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], {"write": 2, "reason": "write_in_progress"})
+        self.assertEqual(report["writes"][0]["write"], 1)
+
+    def test_limit_is_distinct_from_a_failed_read(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        with patch.object(scope, "MAX_EDITS", 1), self.assertRaisesRegex(Invalid, "^write_limit$"):
             with session.observe_write(TEST):
                 self.fail("unrecordable operation entered")
-        self.assertEqual(len(session.finish()["writes"]), 1)
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], {"write": 2, "reason": "write_limit"})
+        self.assertEqual(len(report["writes"]), 1)
 
     def test_setup_gap_and_subsequent_edit_have_distinct_positions(self):
         self.start()

@@ -424,7 +424,8 @@ def _write_guard_reason(path, left, right, kept):
                 if _field_changed(raw, key, expected):
                     return "changed_field"
             except Invalid as error:
-                gap = str(error)
+                if gap is None:
+                    gap = str(error)
     if gap:
         raise Invalid(gap)
     return None
@@ -475,9 +476,11 @@ class ScopeSession:
         # A failed setup has no effect receipt. Keep its gap distinct from the next write.
         self._attempts += 1
         number = self._attempts
+        if self._writing or number > MAX_EDITS:
+            reason = "write_in_progress" if self._writing else "write_limit"
+            self._write_gap(number, reason)
+            raise Invalid(reason)
         try:
-            require(not self._writing, "write_in_progress")
-            require(number <= MAX_EDITS, "write_limit")
             _path(path)
             before = read_state(self._repo, path)
         except (OSError, ValueError, RuntimeError, OverflowError):

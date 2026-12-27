@@ -77,6 +77,7 @@ test("scope is linked in both builds and the standalone file preserves the selec
     assert.ok(markup.includes('aria-label="Run A, One commit, PASS"'));
     assert.ok(markup.includes('href="#scope/writes"'));
     assert.ok(markup.includes('id="scope-writes"'));
+    assert.ok(markup.replace(/<[^>]*>/g, "").includes("Before and after IN SCOPE"));
     const page = text(markup);
     for (const label of ["4 scripted runs", "OUT OF SCOPE", "The test was weakened",
       "Before and after", "File metadata", "Each write", "UNKNOWN", "scope demo writes",

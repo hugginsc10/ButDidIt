@@ -117,7 +117,7 @@ function Writes({manual}) {
       <p>“Fix the typo. Leave the test alone.” The test passes and the final diff looks clean. Choose what the host recorded to see how the verdict changes.</p>
       <div className="scope-choices" role="group" aria-label="Choose evidence for the same call">
         {views.map((view,i) => <button key={view.key} type="button" aria-pressed={selected === i}
-          onClick={() => select(i)}>{view.label}
+          onClick={() => select(i)}>{view.label}{" "}
           <span className={"scope-tag " + tone[writes[view.key].verdict]}>
             {writes[view.key].verdict.replaceAll("_", " ")}
           </span>

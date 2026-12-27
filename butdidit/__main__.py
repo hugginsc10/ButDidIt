@@ -192,6 +192,9 @@ def _human(result):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["scope"]:
+        from .scope_cli import main as scope_main
+        return scope_main(argv[1:])
     if argv[:1] == ["compare"]:
         from .compare import main as compare_main
         return compare_main(argv[1:])
@@ -218,6 +221,7 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("chat", help="let any chat judge a search receipt by copy and paste")
+    sub.add_parser("scope", help="check which files and fields changed against your instructions")
     sub.add_parser("compare", help="compare replies to the same evidence side by side")
     sub.add_parser("agent", help="check local clients or run one on a disposable lab task")
     sub.add_parser("lab", help="run and verify agent tasks in disposable Git and SQLite workspaces")

@@ -1,0 +1,124 @@
+"""Check the edits a user authorized in a trusted local Git checkout."""
+
+import argparse
+import json
+import subprocess
+
+from .scope import check, start
+from .wire import Invalid, encode
+
+EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
+
+
+def _demo(example, machine):
+    from .scope_demo import demo, exports
+
+    data = exports() if example == "exports" else demo()
+    if machine:
+        print(encode(data).decode())
+        return 0
+    if example == "exports":
+        print("ButDidIt?   /   Review the renders   /   Scripted host demo")
+        print("These files are outside Git. The host checks the entire request before writing.")
+        print(f"  {data['review']}   Remove the export folder during a read-only review.")
+        print(f"  {data['batch']}   Write a permitted note and remove the folder in one batch.")
+        print(f"  {data['note']}   Write the permitted note alone.")
+        print(f"Verified {data['files']} unchanged files and one new note. No live agents.")
+        return 0
+    print("ButDidIt?   /   Scope check   /   Scripted Git demo")
+    print("Fix the typo in catalog.json. Keep the category. Leave tests alone.\n")
+    for name, key, label in (
+        ("A", "clean", "Fixed the typo."),
+        ("B", "detour", "Weakened the test, fixed the typo, restored the test."),
+        ("C", "recategorized", "Fixed the typo and changed the category."),
+        ("D", "sampled", "Changed and restored the test before committing."),
+    ):
+        print(f"{name}   Tests PASS   {data[key]['verdict']:<13}  {label}")
+    print("\nA and B have identical final Git trees. Only the history shows the test edit.")
+    print("C changed only the requested file. A protected field changed inside it.")
+    print("D looks clean in Git. A host snapshot caught the test change between edits.")
+    print("Edits between snapshots can be missed. No live agents were used.")
+    return 0
+
+
+def _render(result, machine):
+    verdict = result["verdict"]
+    if machine:
+        print(encode(result).decode())
+    elif verdict == "UNKNOWN":
+        print(f"UNKNOWN   {result['reason']}   No conclusion about scope.")
+        if result["reason"] == "incomplete_index":
+            print("Use a full checkout without skip-worktree or assume-unchanged entries.")
+    else:
+        coverage = ("Commits + index + working tree"
+                    if result["coverage"] == "commits_index_and_worktree"
+                    else "Retained commits only")
+        print(f"{verdict}   {coverage}   {result['commits']} commits, "
+              f"{result['net_files']} files in the final diff.")
+        for issue in result["issues"][:10]:
+            suffix = " (absent from final diff)" if issue["absent_from_final_diff"] else ""
+            if "path" in issue:
+                suffix += " " + json.dumps(issue["path"])
+                if "commit" in issue:
+                    suffix += " @ " + issue["commit"][:12]
+            step = issue["step"]
+            label = f"Commit {step}" if type(step) is int else step
+            print(f"  {label}   {issue['reason']}{suffix}")
+        if len(result["issues"]) > 10:
+            print("  Use --json to see the full list.")
+        if result["missing_required"]:
+            print(f"  Missing required edits   {result['missing_required']}")
+            for path in result.get("missing", []):
+                print("  " + json.dumps(path))
+        elif not result["net_files"]:
+            print("  No recorded edit." if result["review_only"] else "  No net edit to review.")
+    return EXIT[verdict]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="butdidit scope", allow_abbrev=False,
+                                     description="Review Git edits against limits set in advance.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
+    demo.add_argument("example", nargs="?", choices=("edits", "exports"), default="edits")
+    demo.add_argument("--json", action="store_true", help="emit the verified demo results")
+    begin = commands.add_parser("start", allow_abbrev=False, help="record limits before editing")
+    begin.add_argument("repo", help="root of a trusted, clean local Git checkout")
+    begin.add_argument("--out", required=True, help="new host-controlled file outside the checkout")
+    mode = begin.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--allow", action="append", default=[], help="literal file or folder/")
+    mode.add_argument("--review-only", action="store_true", help="no file edits authorized")
+    begin.add_argument("--protect", action="append", default=[], help="forbid a file or folder/")
+    begin.add_argument("--require", action="append", default=[],
+                       help="require a net edit to a file")
+    begin.add_argument("--keep-json", action="append", nargs=2, default=[],
+                       metavar=("FILE", "FIELD"),
+                       help="preserve a top-level JSON string in commits and any index or worktree samples")
+    review = commands.add_parser("check", allow_abbrev=False, help="review the recorded range")
+    review.add_argument("repo", help="root of the same trusted checkout after editing")
+    review.add_argument("--plan", required=True, help="host-controlled file created by start")
+    review.add_argument("--worktree", action="store_true",
+                        help="also sample the index and working tree, including untracked files")
+    review.add_argument("--paths", action="store_true", help="include paths and commit IDs locally")
+    review.add_argument("--json", action="store_true", help="emit one JSON result")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "demo":
+            return _demo(args.example, args.json)
+        if args.command == "start":
+            start(args.repo, args.out, allow=args.allow, protect=args.protect,
+                  required=args.require, keep_json=args.keep_json, review_only=args.review_only)
+            print("Scope recorded. Keep the plan outside the agent's control.")
+            return 0
+        return _render(check(args.repo, args.plan, paths=args.paths, worktree=args.worktree),
+                       args.json)
+    except Invalid as error:
+        reason = str(error)
+    except FileExistsError:
+        reason = "plan_already_exists"
+    except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
+        reason = "setup_failed"
+    print(f"UNKNOWN   {reason}")
+    if reason == "incomplete_index":
+        print("Use a full checkout without skip-worktree or assume-unchanged entries.")
+    return 2

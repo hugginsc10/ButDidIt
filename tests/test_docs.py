@@ -15,7 +15,7 @@ from butdidit.agent_host import CANDIDATES, TESTED
 from butdidit.audit import CASES, CONTROLS
 
 ROOT = Path(__file__).resolve().parents[1]
-GUIDES = ("README", "SCANNER", "EXAMPLES", "CASES", "SECURITY", "LAB", "ADAPTERS", "GATE", "FORMAT",
+GUIDES = ("SCOPE", "README", "SCANNER", "EXAMPLES", "CASES", "SECURITY", "LAB", "ADAPTERS", "GATE", "FORMAT",
           "CONTRIBUTING", "PILOT", "CI", "RELEASE_NOTES")
 REPOSITORY = "https://github.com/hugginsc10/ButDidIt"
 ASSETS = {"butdidit.pyz", "release-gate.pyz", "right-count.pyz", "ButDidIt-source.zip", "SHA256SUMS.txt"}
@@ -128,7 +128,7 @@ class GuideTests(unittest.TestCase):
             run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "fixture")
             output = {}
-            for name, count in (("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
+            for name, count in (("SCOPE", 2), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
                                 ("CI", 1)):
                 blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
                 self.assertEqual(len(blocks), count, name)

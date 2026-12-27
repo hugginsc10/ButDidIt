@@ -28,7 +28,7 @@ MACOS_ONLY = [[f"{test} ({owner.format(test)}) ... skipped 'macOS sandbox requir
               for owner in ("test_agent.Versions", "test_agent.Versions.{}")]
 
 
-SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt")
+SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt", "scope")
 
 
 def require(condition, label):
@@ -66,6 +66,9 @@ def verify_indexable_seo(root, home_html):
                     f"broken relative asset path in subpage {slug}")
             require('../assets/' in html, f"missing parent assets link in {slug}")
             require('rel="modulepreload"' in html, f"missing chunk preload in {slug}")
+            if slug == "scope":
+                require("scope-demo-title" in html and "scope demo exports" in html
+                        and 'href="../files/butdidit.pyz"' in html, "missing scope demo or CLI")
             if slug == "one-receipt":
                 require('href="../files/one-receipt.zip"' in html and 'href="../#your-chat"' in html,
                         "chat demo links must resolve outside the subpage")
@@ -123,11 +126,11 @@ def verify_files(root, offline):
     return len(seen)
 
 
-def run(base, args, code=0):
+def run(base, args, code=0, *, timeout=90):
     env = {k: os.environ[k] for k in ("PATH", "SystemRoot") if k in os.environ}
     env.update(HOME=str(base), PYTHONDONTWRITEBYTECODE="1")
     proc = subprocess.run([sys.executable, "-BS", *args], cwd=base, env=env,
-                          capture_output=True, timeout=90)
+                          capture_output=True, timeout=timeout)
     allowed = code if isinstance(code, tuple) else (code,)
     require(proc.returncode in allowed, f"Exit {proc.returncode} for {args}, {proc.stderr[:450]!r}")
     return proc.stdout.decode(), proc.stderr.decode()
@@ -360,6 +363,10 @@ def verify_source(base, root, records):
     require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest(),
                          clients=clients),
             "CLI metadata mismatch")
+    scope = json.loads((SITE / ".generated/scope.json").read_bytes())
+    for demo in ("edits", "exports"):
+        report, _ = run(base, ["butdidit.pyz", "scope", "demo", demo, "--json"])
+        require(json.loads(report) == scope[demo], "Scope replay differs from " + demo)
     verify_retries(base, root, version.strip())
     verify_receipt(base, root, version.strip())
     # A tag's notes and install command must name the version we are shipping.
@@ -370,18 +377,18 @@ def verify_source(base, root, records):
     for path in [src / "README.md", src / "RELEASE_NOTES.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
                  src / "demo/right-count.md", src / "GATE.md",
                  src / "CONTRIBUTING.md", src / "LAB.md", src / "ADAPTERS.md",
-                 src / "SCANNER.md", src / "EXAMPLES.md", src / "CASES.md", src / "SECURITY.md",
+                 src / "SCANNER.md", src / "SCOPE.md", src / "EXAMPLES.md", src / "CASES.md", src / "SECURITY.md",
                  src / "PILOT.md", src / "CI.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
-                          SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
+                          SITE_URL + "scope/", SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
                           release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
-                              "CONTRIBUTING.md", "GATE.md", "README.md", "EXAMPLES.md", "SECURITY.md")),
+                              "CONTRIBUTING.md", "GATE.md", "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md")),
                           REPOSITORY + "/issues/new?template=synthetic-case.yml",
                           "https://github.com/hugginsc10/ButDidIt-CI-Example",
                           "https://github.com/hugginsc10",
@@ -527,7 +534,10 @@ def verify_source(base, root, records):
         require(json.loads(out)["evidence"] == evidence, "SQLite replay " + scenario)
     tests = {}
     for name in ("tests", "examples"):
-        _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"])
+        # The full archive suite includes hundreds of real Git and CLI fixtures.
+        # Give it more time on slower hosts without relaxing individual commands.
+        _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"],
+                     timeout=300 if name == "tests" else 90)
         tests[name] = count_tests(name, err, sys.platform)
     return tests
 

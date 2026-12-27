@@ -1,7 +1,7 @@
 .hero .scope-link {display:flex;justify-content:center;width:fit-content;max-width:92%;margin:0 auto;min-height:44px}
 .scope-demo {width:min(1180px,92%);margin:0 auto;padding:clamp(40px,6vw,88px) 0 54px}
-.scope-layout,.scope-exports,.scope-notes {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr);gap:clamp(28px,5vw,76px)}
-.scope-layout,.scope-exports {align-items:start}
+.scope-layout,.scope-split,.scope-notes {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr);gap:clamp(28px,5vw,76px)}
+.scope-layout,.scope-split {align-items:start}
 .scope-demo h1 {font-size:clamp(44px,4.88vw,63px);letter-spacing:-.05em;font-weight:690;line-height:1.045;text-wrap:balance;margin:18px 0 25px}
 .scope-demo h1 span {display:block;color:var(--lime)}
 .scope-demo p {font-size:16px;color:var(--gray);line-height:1.55;letter-spacing:-.01em}
@@ -49,15 +49,26 @@
 .scope-notes {margin-top:34px;align-items:center}
 .scope-notes p {font-size:14px;color:var(--dim)}
 .scope-notes .command,.scope-command .command {margin:0;min-width:0}
-.scope-exports {margin-top:48px;padding-top:48px;border-top:1px solid var(--border)}
-.scope-exports h2 {font-size:clamp(34px,3.4vw,48px);line-height:1.06;letter-spacing:-.05em;margin:15px 0 20px}
-.scope-exports em {color:var(--lime)}
+.scope-split {margin-top:48px;padding-top:48px;border-top:1px solid var(--border)}
+.scope-split h2 {font-size:clamp(34px,3.4vw,48px);line-height:1.06;letter-spacing:-.05em;margin:15px 0 20px}
+.scope-split em {color:var(--lime)}
+.scope-writes {row-gap:0;scroll-margin-top:28px}
+.scope-writes .scope-notes {grid-column:1/-1}
+.scope-writes .scope-choices button {justify-content:space-between}
+.scope-writes .scope-choices span {white-space:nowrap;font-size:12px;letter-spacing:0}
+.scope-writes .caution {color:#ffd47a}
+.scope-writes .scope-panel {align-self:stretch;display:flex;flex-direction:column}
+.scope-writes .scope-body {flex:1}
+.scope-writes .scope-labels {margin-bottom:20px}
+.scope-writes :is(summary,button):focus-visible {outline:3px solid var(--lime);outline-offset:3px}
+.scope-writes:focus {outline:none}
+.scope-writes:focus-visible .eyebrow {text-decoration:underline 2px;text-underline-offset:6px}
 .scope-choices {margin-top:20px;border-top:1px solid var(--border)}
 .scope-kept {margin-top:20px;font-weight:590}
 .scope-command {padding:0 24px 25px}
 .scope-links {gap:12px 28px}
 @media(max-width:980px) {
-  .scope-layout,.scope-exports,.scope-notes {gap:25px}
+  .scope-layout,.scope-split,.scope-notes {gap:25px}
   .scope-body {padding:20px}
   .scope-bar {padding:14px}
   .scope-code {font-size:13px}
@@ -66,7 +77,7 @@
 }
 @media(max-width:795px) {
   .scope-demo {width:min(90%,590px);padding:30px 0}
-  .scope-layout,.scope-exports,.scope-notes {grid-template-columns:minmax(0,1fr);gap:20px}
+  .scope-layout,.scope-split,.scope-notes {grid-template-columns:minmax(0,1fr);gap:20px}
   .scope-demo h1 {font-size:clamp(32px,9vw,55px);margin:14px 0 18px}
   .scope-demo .scope-task {max-width:none;font-size:16px;margin-bottom:24px}
   .scope-runs {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:none;border-top:none}
@@ -86,7 +97,12 @@
   .scope-demo .scope-reveal {margin:0 16px 20px}
   .scope-notes {margin-top:25px}
 }
+@media(max-width:980px) {
+  .scope-writes .scope-notes {margin-top:0}
+}
 @media(max-width:375px) {
+  .scope-writes .scope-choices button {gap:8px;padding-inline:9px;font-size:14px}
+  .scope-writes .scope-choices span {font-size:11px}
   .scope-switch button {padding:7px;font-size:12px}
   .scope-runs b:before {content:""}
   .scope-bar strong {font-size:12px}

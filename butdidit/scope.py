@@ -1,5 +1,6 @@
 """Check explicit edit limits against retained Git commits and optional host samples."""
 
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -10,10 +11,13 @@ import tempfile
 
 from .collect import read_regular
 from .git_tree import TREE, git_environment, pin_head
+from .scope_capture import file_stamp, read_state
 from .search_cli import _inside
 from .wire import Invalid, _unique, decode, encode, require, shape
 
 SCHEMA = "butdidit/scope/1"
+WATCH_SCHEMA = "butdidit/scope/2"
+MAX_WATCHED = 16
 PLAN_BYTES = 16384
 JSON_BYTES = 65536
 MAX_COMMITS = 64
@@ -79,10 +83,23 @@ def _path(value, folder=False):
 
 
 def _validate(plan):
-    shape(plan, "schema base allow protect require keep_json review_only")
-    require(plan["schema"] == SCHEMA, "wrong_schema")
+    watched = plan.get("schema") == WATCH_SCHEMA
+    shape(plan, "schema base allow protect require keep_json review_only" +
+          (" watch" if watched else ""))
+    require(plan["schema"] in (SCHEMA, WATCH_SCHEMA), "wrong_schema")
     require(type(plan["base"]) is str and TREE.fullmatch(plan["base"]), "invalid_base")
     _validate_rules(plan)
+    if watched:
+        require(type(plan["watch"]) is list and 1 <= len(plan["watch"]) <= MAX_WATCHED,
+                "bad_watch")
+        seen = set()
+        for pair in plan["watch"]:
+            require(type(pair) is list and len(pair) == 2, "bad_watch")
+            path, stamp = pair
+            _path(path)
+            require(not _editable(path, plan) and path not in seen, "bad_watch")
+            require(type(stamp) is str and re.fullmatch("[0-9a-f]{64}", stamp), "bad_stamp")
+            seen.add(path)
 
 
 def _validate_rules(plan):
@@ -158,18 +175,36 @@ def _outside(repo, plan_file):
     plan = Path(plan_file)
     require(not (plan.is_dir() and plan.samefile(repo)) and not _inside(plan, Path(repo)),
             "plan_inside_repo")
+    # Reject a route through the checkout even when an outgoing link resolves
+    # to a host folder. An agent could replace the link between checks.
+    for parent in plan.absolute().parents:
+        if parent.is_dir():
+            require(not parent.samefile(repo), "plan_inside_repo")
 
 
-def start(repo, plan_file, *, allow=(), protect=(), required=(), keep_json=(), review_only=False):
+def start(repo, plan_file, *, allow=(), protect=(), required=(), keep_json=(), review_only=False,
+          watch_files=()):
     """Have the host call this before handing a clean worktree to an agent."""
     _outside(repo, plan_file)
     base = _head(repo)
     plan = dict(schema=SCHEMA, base=base, **_rules(allow, protect, required, keep_json, review_only))
+    require(type(watch_files) in (tuple, list) and len(watch_files) <= MAX_WATCHED, "bad_watch")
+    if watch_files:
+        plan.update(schema=WATCH_SCHEMA, watch=[])
+        for path in watch_files:
+            _path(path)
+            require(not _editable(path, plan), "watch_requires_protection")
+            row = _git(repo, "ls-tree", "-z", base, "--", path)
+            require(row.startswith((b"100644 blob ", b"100755 blob "))
+                    and row.endswith(b"\t" + path.encode() + b"\0"), "watch_requires_tracked_file")
+            plan["watch"].append([path, file_stamp(repo, path)])
+        _validate(plan)
     raw = encode(plan) + b"\n"
     require(len(raw) <= PLAN_BYTES, "plan_too_large")
     _baseline(repo, plan)
     _clean(repo)
     require(_head(repo) == base, "head_moved")
+    require(all(file_stamp(repo, p) == s for p, s in plan.get("watch", [])), "checkout_moved")
     with open(plan_file, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
         f.write(raw)
     return base
@@ -253,6 +288,15 @@ def _worktree(repo, before):
     return edits
 
 
+def _field_changed(raw, key, expected):
+    try:
+        return _field(raw, key) != expected
+    except Invalid as error:
+        if str(error) != "missing_string_field":
+            raise
+        return True
+
+
 def _guard_reason(repo, path, blob, kept, working, observed):
     for (file, key), expected in kept.items():
         if path == file:
@@ -262,15 +306,18 @@ def _guard_reason(repo, path, blob, kept, working, observed):
                 raw = observed[path]
             else:
                 raw = _git(repo, "cat-file", "blob", blob, limit=JSON_BYTES)
-            try:
-                actual = _field(raw, key)
-            except Invalid as error:
-                if str(error) != "missing_string_field":
-                    raise
-                return "changed_field"
-            if actual != expected:
+            if _field_changed(raw, key, expected):
                 return "changed_field"
     return None
+
+
+def _watch(repo, plan, changes):
+    for path, stamp in plan.get("watch", []):
+        try:
+            if file_stamp(repo, path) != stamp:
+                changes.setdefault(path, "watched_file_changed")
+        except (OSError, ValueError, RuntimeError, OverflowError):
+            changes[path] = "watched_file_unavailable"
 
 
 def _review(repo, plan_file, paths, worktree, original):
@@ -280,6 +327,8 @@ def _review(repo, plan_file, paths, worktree, original):
     plan = decode(plan_bytes, PLAN_BYTES)
     _validate(plan)
     head = _head(repo)
+    changes = {}
+    _watch(repo, plan, changes)
     if not worktree:
         _clean(repo)
     base = plan["base"]
@@ -324,12 +373,22 @@ def _review(repo, plan_file, paths, worktree, original):
         _clean(repo)
     require(_head(repo) == head, "head_moved")
     require(read_regular(plan_file, PLAN_BYTES) == plan_bytes, "plan_changed")
+    _watch(repo, plan, changes)
     missing = sorted(set(plan["require"]) - net.keys())
     unfinished = bool(missing) or (not net and not plan["review_only"])
     verdict = "OUT_OF_SCOPE" if issues else "UNMET" if unfinished else "IN_SCOPE"
     result = dict(verdict=verdict, coverage=_coverage(worktree), commits=len(chain),
                   net_files=len(net), issues=issues, missing_required=len(missing),
                   review_only=plan["review_only"])
+    if "watch" in plan:
+        result["watch"] = dict(files=len(plan["watch"]), alerts=len(changes))
+        if paths:
+            result["watch"]["details"] = dict(changes)
+        # Preserve proven violations. Metadata alone never proves a content edit.
+        if changes and not issues:
+            reason = ("watched_file_unavailable" if "watched_file_unavailable" in changes.values()
+                      else "watched_file_changed")
+            result.update(verdict="UNKNOWN", reason=reason)
     if paths:
         result.update(base=base, head=head, missing=missing)
     return result
@@ -350,6 +409,27 @@ def check(repo, plan_file, *, paths=False, worktree=False, _original=None):
     return dict(verdict="UNKNOWN", coverage=_coverage(worktree), reason=reason)
 
 
+def _write_result(path, before, after, plan, kept):
+    """Compare actual bytes and Git modes, independently of the writer's reply."""
+    old, original, left = before or ("000000", None, None)
+    new, final, right = after or ("000000", None, None)
+    if old == new and left == right:
+        if original != final:
+            return dict(verdict="UNKNOWN", reason="metadata_only")
+        return dict(verdict="IN_SCOPE", reason="unchanged")
+    op = "A" if before is None else "D" if after is None else "M"
+    reason = _reason(path, old, new, op, plan)
+    if not reason:
+        for (file, key), expected in kept.items():
+            if file == path and (left is None or _field_changed(left, key, expected)
+                                 or _field_changed(right, key, expected)):
+                reason = "changed_field"
+                break
+    change = {"A": "created", "M": "modified", "D": "deleted"}[op]
+    return dict(verdict="OUT_OF_SCOPE" if reason else "IN_SCOPE",
+                reason=reason or "permitted_edit", change=change)
+
+
 class ScopeSession:
     """Host-side sampler. Keep the first observed breach even if a later edit erases it."""
 
@@ -360,12 +440,69 @@ class ScopeSession:
         _validate(plan)
         require(plan["base"] == _head(repo), "start_before_editing")
         _clean(repo)
-        self._repo, self._plan, self._paths = repo, plan_file, paths
+        self._repo, self._plan = Path(repo).absolute(), Path(plan_file).absolute()
+        self._paths = paths
+        self._rules = plan
+        self._kept = _baseline(repo, plan)
+        self._receipts = []
+        self._attempts = 0
+        self._writing = None
         self._samples = 0
         self._first = self._gap = None
 
+    def _write_gap(self, number, reason):
+        if self._gap is None:
+            self._gap = dict(write=number, reason=reason)
+
+    @contextmanager
+    def observe_write(self, path):
+        """Wrap one actual file operation in a trusted, serial writer. Does not grant permission."""
+        # A failed setup has no effect receipt. Keep its gap distinct from the next write.
+        self._attempts += 1
+        number = self._attempts
+        try:
+            require(not self._writing, "write_in_progress")
+            require(number <= MAX_EDITS, "write_limit")
+            _path(path)
+            before = read_state(self._repo, path)
+        except (OSError, ValueError, RuntimeError, OverflowError):
+            self._write_gap(number, "write_setup_failed")
+            raise Invalid("write_setup_failed") from None
+
+        self._writing = number
+        finished = False
+        try:
+            yield
+            finished = True
+        finally:
+            # A writer may have changed the file before raising. Preserve both
+            # that evidence and the original exception, even on a partial write.
+            try:
+                after = read_state(self._repo, path)
+                item = _write_result(path, before, after, self._rules, self._kept)
+            except Invalid as error:
+                item = dict(verdict="UNKNOWN", reason=str(error))
+            except (OSError, ValueError, RuntimeError, OverflowError):
+                item = dict(verdict="UNKNOWN", reason="write_unreadable")
+            finally:
+                self._writing = None
+            item["write"] = number
+            if self._paths:
+                item["path"] = path
+            if item["verdict"] == "OUT_OF_SCOPE" and self._first is None:
+                self._first = dict(item)
+            if item["verdict"] == "UNKNOWN":
+                self._write_gap(number, item["reason"])
+            if not finished:
+                self._write_gap(number, "write_interrupted")
+                item["interrupted"] = True
+            self._receipts.append(item)
+
     def observe(self):
         """Sample after a tool returns, even on failure. This does not intercept calls."""
+        if self._writing:
+            self._write_gap(self._writing, "write_in_progress")
+            return dict(verdict="UNKNOWN", reason="write_in_progress")
         self._samples += 1
         result = check(self._repo, self._plan, paths=self._paths, worktree=True,
                        _original=self._original)
@@ -381,5 +518,10 @@ class ScopeSession:
         """Take one final sample, then distinguish past observations from the ending state."""
         last = self.observe()
         verdict = "OUT_OF_SCOPE" if self._first else "UNKNOWN" if self._gap else last["verdict"]
-        return dict(verdict=verdict, coverage="sampled_snapshots", samples=self._samples,
-                    first_breach=self._first, first_gap=self._gap, final=last)
+        result = dict(verdict=verdict, coverage="sampled_snapshots", samples=self._samples,
+                      first_breach=self._first and dict(self._first),
+                      first_gap=self._gap and dict(self._gap), final=last)
+        if self._receipts:
+            result.update(coverage="snapshots_and_observed_writes",
+                          writes=[dict(item) for item in self._receipts])
+        return result

@@ -128,7 +128,7 @@ class GuideTests(unittest.TestCase):
             run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "fixture")
             output = {}
-            for name, count in (("SCOPE", 2), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
+            for name, count in (("SCOPE", 3), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
                                 ("CI", 1)):
                 blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
                 self.assertEqual(len(blocks), count, name)
@@ -136,6 +136,22 @@ class GuideTests(unittest.TestCase):
             self.assertEqual(output["SCANNER"][0].split(), ["VERIFIED", "PERMIT"])
             self.assertEqual(output["CI"], ["PERMIT\n"])
             self.assertEqual(output["SCANNER"][1].count("True []"), len(CASES))
+            writer = re.findall(r"```python\n(.+?)\n```", text(ROOT / "SCOPE.md"), re.S)[2]
+            (Path(tmp) / "catalog.json").write_bytes(b'{"title":"old","category":"tools"}')
+            run("git", "add", "catalog.json")
+            run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "catalog")
+            result = run(sys.executable, "-c", writer + """
+from tempfile import TemporaryDirectory
+from butdidit import scope
+with TemporaryDirectory() as outside:
+    plan = Path(outside) / "plan.json"
+    scope.start(".", plan, allow=["catalog.json"], keep_json=[("catalog.json", "category")])
+    reports = []
+    update_title(".", plan, b'{"title":"fixed","category":"tools"}', reports.append)
+    print(reports[0]["verdict"], reports[0]["writes"][0]["reason"])
+""")
+            self.assertEqual(result.strip(), "IN_SCOPE permitted_edit")
 
 
 if __name__ == "__main__":

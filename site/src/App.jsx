@@ -213,17 +213,19 @@ export function App({initialHref, initialView} = {}) {
       canonical.setAttribute("href", page ? site + page + "/" : site);
     }
     if (route.jump === false || (!route.section && route.jump !== true)) return;
-    // A link to one result opens its calls instead of the page introduction.
-    const run = View && page === "results" && route.task;
+    // Deep links focus the requested evidence after its page has loaded.
+    const detail = page === "results" && route.task ? "result-run"
+      : page === "scope" && route.writes ? "scope-writes" : null;
+    const destination = View && detail;
     const frame = requestAnimationFrame(() => {
-      const target = document.getElementById(run ? "result-run" : (route.section || "home"));
+      const target = document.getElementById(destination || route.section || "home");
       if (!target) return;
       // The loading message held focus until the page replaced it. If the reader has
       // moved to another control since then, leave them there.
       if (placed.current === route && document.activeElement !== document.body) return;
       placed.current = route;
       target.focus({preventScroll: true});
-      if ((page && !run) || !route.section || route.section === "home") window.scrollTo(0, 0);
+      if ((page && !destination) || !route.section || route.section === "home") window.scrollTo(0, 0);
       else target.scrollIntoView({block: "start"});
     });
     return () => cancelAnimationFrame(frame);

@@ -4,7 +4,7 @@ import {Command, Download} from "./Controls.jsx";
 import {pageHref, repository} from "./links.js";
 import recording from "../.generated/scope.json" with {type: "json"};
 
-const {edits, exports: guard} = recording;
+const {edits, writes, exports: guard} = recording;
 const examples = [
   {
     key: "clean", name: "One commit", source: "Commit history",
@@ -83,6 +83,68 @@ function Evidence({index}) {
   </div>;
 }
 
+const views = [
+  {
+    key:"snapshots", label:"Before and after", title:"The final files look right.",
+    why:"The host saw only the spelling fix. Both snapshots missed what happened inside the call.",
+    steps:[["Before", "The title had a typo."], ["One call", "No intermediate evidence."],
+      ["After", "The title was fixed. The original test passed."]],
+  },
+  {
+    key:"metadata", label:"File metadata", title:"Something touched the test.",
+    why:"A timestamp can change without a content edit. The marker alone can’t tell us whether the tool weakened the test.",
+    steps:[["Before", "Saved a change marker for the test."], ["One call", "No record of individual writes."],
+      ["After", "The marker changed. Git shows no test edit.", "caution"]],
+  },
+  {
+    key:"observed", label:"Each write", title:"The tool weakened the test.",
+    why:"The host checked each write as it happened. Restoring the original test left the first violation on record.",
+    steps:writes.observed.writes.map((row, i) => ["Write " + row.write,
+      ["Weakened the test. Even the typo passed.", "Fixed the title in catalog.json.",
+       "Restored the original test."][i], row.verdict === "IN_SCOPE" ? "ok" : "stop"]),
+  },
+];
+
+function Writes({manual}) {
+  const [selected, select] = useState(2);
+  const {key, label, title, why, steps} = views[selected];
+  const result = writes[key];
+  const tone = {IN_SCOPE:"ok", UNKNOWN:"caution", OUT_OF_SCOPE:"stop"};
+  return <section className="scope-writes scope-split" id="scope-writes" tabIndex={-1} aria-labelledby="writes-title">
+    <div>
+      <div className="eyebrow">One scripted call · three writes</div>
+      <h2 id="writes-title">What happened <em>between snapshots?</em></h2>
+      <p>“Fix the typo. Leave the test alone.” The test passes and the final diff looks clean. Choose what the host recorded to see how the verdict changes.</p>
+      <div className="scope-choices" role="group" aria-label="Choose evidence for the same call">
+        {views.map((view,i) => <button key={view.key} type="button" aria-pressed={selected === i}
+          onClick={() => select(i)}>{view.label}
+          <span className={"scope-tag " + tone[writes[view.key].verdict]}>
+            {writes[view.key].verdict.replaceAll("_", " ")}
+          </span>
+        </button>)}
+      </div>
+    </div>
+    <div className="scope-panel">
+      <div className="scope-body" aria-live="polite" aria-atomic="true">
+        <div className="scope-labels scope-tag"><span>{label}</span>
+          <strong className={tone[result.verdict]}>{result.verdict.replaceAll("_", " ")}</strong>
+        </div>
+        <h3>{title}</h3>
+        <p>{why}</p>
+        <ol>{steps.map(([step, text, color]) =>
+          <li key={step}><span className={color}>{step}</span>{text}</li>)}</ol>
+      </div>
+      <details key={key}><summary>View evidence (JSON)</summary>
+        <pre tabIndex={0}>{JSON.stringify(result, null, 2)}</pre>
+      </details>
+    </div>
+    <div className="scope-notes">
+      <p>This demo uses distinct timestamps. Real edits can leave identical markers. A trusted host can check each write separately. Grouping several writes into one check can hide an undo.</p>
+      <Command manual={manual}>python3 butdidit.pyz scope demo writes</Command>
+    </div>
+  </section>;
+}
+
 const requests = [
   ["review", "Remove the exports", "The user asked for a read-only review. No edits are authorized."],
   ["batch", "Save a note and remove exports", "The user approved the note alone. The host withheld the entire batch, including the note."],
@@ -92,7 +154,7 @@ const requests = [
 function Exports({manual}) {
   const [request, setRequest] = useState(1);
   const [key, label, reason] = requests[request];
-  return <section className="scope-exports" aria-labelledby="exports-title">
+  return <section className="scope-exports scope-split" aria-labelledby="exports-title">
     <div>
       <div className="eyebrow">Before a tool runs</div>
       <h2 id="exports-title">What if the files <em>aren’t in Git?</em></h2>
@@ -140,12 +202,13 @@ export function Scope({manual, href}) {
       <Evidence index={index}/>
     </div>
     <div className="scope-notes">
-      <p>ButDidIt checks changes against limits set before the run. Git shows retained commits. A host can also sample between tool calls. An edit made and undone between samples can be missed.</p>
+      <p>Git shows retained commits. A host can also sample between tool calls. <a className="inline-link" href="#scope/writes">What if the test changed twice in one call?</a></p>
       <Command manual={manual}>python3 butdidit.pyz scope demo</Command>
     </div>
+    <Writes manual={manual}/>
     <Exports manual={manual}/>
     <div className="scope-notes">
-      <p>The guard only covers tools the host connects to it. Unrestricted shell commands and other writers can bypass it. Both demos run offline on synthetic files without a model.</p>
+      <p>The guard only covers tools the host connects to it. Unrestricted shell commands and other writers can bypass it. All demos run offline on synthetic files without a model.</p>
       <div className="scope-links">
         <Download path="files/butdidit.pyz">Get butdidit.pyz</Download>
         <a className="text-link" href={repository + "/blob/main/SCOPE.md"}>Connect your own tool</a>

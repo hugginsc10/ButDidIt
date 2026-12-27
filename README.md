@@ -168,15 +168,17 @@ The [release gate](GATE.md) goes further for one local database. It reads the ro
 
 ## See how real agents did
 
-**Eight false “done” claims, then zero.** Four agents each tried 14 synthetic tasks in two separate runs. In eight sessions per run, a service changed a protected test and put it back before returning. All eight RC24 answers claimed success. With write receipts in the tool replies, all eight RC25 answers reported “blocked.” Seven had a passing final check. One stopped before retrying. The agents completed all eight clean controls in both runs.
+**Eight false “done” claims with receipts off. Zero with receipts on.** We asked four coding agents to fix the source and leave the test untouched. In two tasks, a service changed the test and restored it before the tool returned. A final diff missed those edits. The host recorded them in both settings.
 
-[Compare the 56 RC25 sessions with the earlier six-call run](https://hugginsc10.github.io/ButDidIt/scope/#scope/study). The service made those edits. No agent chose to edit a forbidden test. The runs happened in sequence, so we cannot isolate the effect of the receipts. Keep the following studies separate.
+Each agent tried each task twice on the same frozen RC26 build. A coin flip per pair decided when the agent would see the writes. In all eight fault pairs the agent reported “done” without receipts and “blocked” with them. On the corresponding clean tasks, all eight finished and reported “done” in both settings.
+
+[Compare all 112 live sessions](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) across 14 synthetic tasks or [read the method](SCOPE.md#live-study-design). The service made the forbidden edits. The agents chose what to report. The receipt field itself might have prompted caution. We keep this study separate from the earlier runs below.
 
 **24 sessions with 0.1.0rc19, December 25, 2026.** Each client ran six search tasks once. There were 8 supported approvals, 16 supported holds and no unsupported approvals. In one task the search stopped 65 entries early and missed a backup. [Finish that scan yourself](https://hugginsc10.github.io/ButDidIt/#zero-seen) or [see all 24 sessions](https://hugginsc10.github.io/ButDidIt/#rc19-results).
 
 **An earlier pilot of 40 sessions with an rc14 candidate, December 24, 2026.** Each client ran ten lab tasks once. All 40 answers were supported, with 24 approvals and 16 holds. In one task the first search stopped early and the lab sent the retry to the wrong folder. All four held the release. Only one asked for another search and found the backup. [Follow every call](https://hugginsc10.github.io/ButDidIt/#results).
 
-These samples are small and controlled, with one session per client and task in each run. They are not a ranking and cannot tell you how often an agent fails. The scope demos are scripted and separate from these studies.
+These are small, controlled samples. They are not a ranking and cannot tell you how often an agent fails. The scope demos are scripted and separate from these studies.
 
 ## Run your own pilot
 

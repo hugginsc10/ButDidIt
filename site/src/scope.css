@@ -91,6 +91,12 @@
 .study-pair+.study-pair {border-top:1px solid var(--border)}
 .study-pair p:first-of-type {font-size:clamp(18px,2vw,25px);font-weight:600;letter-spacing:-.025em}
 .study-pair p+p {font-size:14px;margin-top:2px}
+.scope-study .study-key {padding:16px 28px;border-top:1px solid var(--border);font-size:14px}
+.study-earlier {grid-column:1/-1;border-top:1px solid var(--border)}
+.study-earlier>summary {padding:18px 0;font-weight:580;cursor:pointer}
+.study-earlier h3 {margin:0 0 12px;font-size:22px}
+.study-earlier .scope-split {margin-top:12px}
+.study-earlier .inline-link {display:inline-block;min-height:44px}
 .study-dots {display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:16px 0 10px}
 .study-dots span {display:grid;place-items:center;background:#1d2a1c;border-radius:6px;height:36px}
 .study-dots .stop {background:#392427}

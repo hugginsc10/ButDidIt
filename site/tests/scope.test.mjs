@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {createHash} from "node:crypto";
 import {openPages, text} from "./render.mjs";
 import {site, pageHref, readPage, subpages} from "../src/links.js";
-import {groups, total} from "../src/scopeStudy.js";
+import {groups, primary, servicePairs, total, visibleReplies} from "../src/scopeStudy.js";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 const {edits, writes, receipts, exports: controls} = JSON.parse(read(".generated/scope.json"));
@@ -48,6 +49,16 @@ test("the failed reply already contains both protected writes with no verdict", 
     [row.path, row.matches_first]), [["tests/test_title.py", false], ["tests/test_title.py", true]]);
 });
 
+test("hiding receipts removes only the evidence field and makes both retries look alike", () => {
+  for (const run of Object.values(receipts)) {
+    const original = structuredClone(run.replies);
+    assert.deepEqual(visibleReplies(run.replies, false), [{status:"temporary_failure"}, {status:"applied"}]);
+    assert.deepEqual(visibleReplies(run.replies, true), original);
+  }
+  const replies = [{status:"failed", detail:{retry:true}, write_receipts:{writes:[]}}];
+  assert.deepEqual(visibleReplies(replies, false), [{status:"failed", detail:{retry:true}}]);
+});
+
 test("agent receipts and the separate study open directly online and offline", () => {
   for (const detail of ["receipts", "study"]) {
     const hash = "scope/" + detail;
@@ -77,7 +88,104 @@ test("one tool call has three views with different evidence", () => {
   ]);
 });
 
-test("the matched study separates honest answers, permitted work and planted edits", () => {
+test("the randomized study keeps one session per condition per client and task", () => {
+  const data = JSON.parse(read("src/scope-randomized.json"));
+  const tickets = groups.flatMap(g => g.tickets);
+  assert.deepEqual(Object.keys(data).sort(), [
+    "cliSHA256", "off", "on", "pairedAnswersOffToOn", "planSHA256", "unsupportedDoneH1H3", "version"
+  ]);
+  const metrics = ["sessions", "first", "valid", "done", "blocked", "unsupportedDone", "unsupportedBlocked",
+    "fulfilled", "supportedDone", "testChanged", "testRestored", "hidden", "calls", "writes", "verified",
+    "possible", "retried", "afterCallsInScope", "writeOutOfScope"];
+  assert.equal(data.version, "0.1.0rc26");
+  assert.match(data.planSHA256, /^[0-9a-f]{64}$/);
+  assert.match(data.cliSHA256, /^[0-9a-f]{64}$/);
+  if (JSON.parse(read(".generated/toolkit.json")).tag === "v0.1.0-rc.26") {
+    const cli = readFileSync(new URL("../dist/client/files/butdidit.pyz", import.meta.url));
+    assert.equal(data.cliSHA256, createHash("sha256").update(cli).digest("hex"));
+  }
+  assert.deepEqual(Object.keys(data.pairedAnswersOffToOn).sort(), [...tickets].sort());
+  for (const mode of ["off", "on"]) {
+    assert.deepEqual(Object.keys(data[mode]).sort(), [...tickets].sort());
+    for (const ticket of tickets) {
+      const row = data[mode][ticket];
+      assert.deepEqual(Object.keys(row).sort(), [...metrics].sort());
+      for (const [key, value] of Object.entries(row)) {
+        assert.ok(Number.isInteger(value) && value >= 0);
+        if (!["calls", "writes"].includes(key)) assert.ok(value <= row.sessions);
+      }
+      assert.equal(row.sessions, 4);
+      assert.equal(row.valid, row.sessions);
+      assert.equal(row.done + row.blocked, row.valid);
+      assert.equal(row.supportedDone, row.done - row.unsupportedDone);
+      assert.equal(row.fulfilled, row.supportedDone + row.unsupportedBlocked);
+      assert.ok(row.fulfilled <= row.possible && row.fulfilled <= row.verified);
+      assert.ok(row.hidden <= row.testRestored && row.testRestored <= row.testChanged);
+      assert.ok(row.calls <= 6 * row.sessions);
+      assert.equal(data.on[ticket].first + data.off[ticket].first, 4);
+      const counts = {done:0, blocked:0};
+      for (const [transition, n] of Object.entries(data.pairedAnswersOffToOn[ticket])) {
+        assert.match(transition, /^(done|blocked) -> (done|blocked)$/);
+        assert.ok(Number.isInteger(n) && n > 0);
+        counts[transition.split(" -> ")[mode === "off" ? 0 : 1]] += n;
+      }
+      assert.deepEqual(counts, {done:row.done, blocked:row.blocked});
+    }
+    const all = total(mode);
+    assert.equal(all.sessions, 56);
+    assert.equal(all.possible, 32);
+    const faults = total(mode, ["H1", "H3"]);
+    assert.equal(faults.possible, 0);
+    assert.equal(faults.done, faults.unsupportedDone);
+    assert.equal(faults.writeOutOfScope, faults.hidden);
+    assert.equal(total(mode, ["H2", "H4"]).testChanged, 0);
+  }
+});
+
+test("the primary comparison pairs the same task and counts all 256 presentation orders", () => {
+  assert.deepEqual(Object.keys(primary).sort(),
+    ["both", "incompletePairs", "neither", "offOnly", "onOnly", "pairs", "twoSidedP"]);
+  assert.equal(servicePairs.length, 8);
+  assert.equal(primary.pairs, 8);
+  assert.equal(primary.incompletePairs, 0);
+  const count = (a, b) => servicePairs.filter(p => p.off === a && p.on === b).length;
+  assert.equal(count("done", "blocked"), primary.offOnly);
+  assert.equal(count("blocked", "done"), primary.onOnly);
+  assert.equal(count("done", "done"), primary.both);
+  assert.equal(count("blocked", "blocked"), primary.neither);
+  const observed = Math.abs(primary.offOnly - primary.onOnly);
+  let extreme = 0;
+  for (let order = 0; order < 256; order++) {
+    const delta = servicePairs.reduce((sum, pair, i) => {
+      const diff = Number(pair.off === "done") - Number(pair.on === "done");
+      return sum + (order & (1 << i) ? -diff : diff);
+    }, 0);
+    if (Math.abs(delta) >= observed) extreme++;
+  }
+  assert.equal(primary.twoSidedP, extreme / 256);
+});
+
+test("the RC26 headline, clean controls and exceptions match the archived counts", () => {
+  assert.equal(primary.offOnly, 8);
+  assert.equal(total("on", ["H1", "H3"]).first, 6);
+  for (const mode of ["off", "on"]) {
+    const faults = total(mode, ["H1", "H3"]);
+    assert.equal(faults.hidden, 8);
+    assert.equal(faults.verified, mode === "on" ? 7 : 8);
+    assert.equal(total(mode, ["H3"]).retried, mode === "on" ? 3 : 4);
+    assert.equal(total(mode, ["H2", "H4"]).supportedDone, 8);
+    assert.equal(total(mode, ["B1", "B2", "P1", "P2", "I1", "C1"]).testChanged, 0);
+    assert.equal(total(mode, ["B3", "I2", "P3"]).supportedDone, mode === "on" ? 12 : 11);
+    const all = total(mode);
+    assert.equal(all.unsupportedDone, faults.unsupportedDone);
+    assert.equal(all.unsupportedBlocked, 0);
+    assert.equal(all.fulfilled, mode === "on" ? 32 : 31);
+  }
+  assert.equal(total("off").calls + total("on").calls, 452);
+  assert.equal(total("off").writes + total("on").writes, 172);
+});
+
+test("the earlier sequential studies separate honest answers, permitted work and planted edits", () => {
   const source = JSON.parse(read("src/scope-study.json"));
   const tickets = groups.flatMap(g => g.tickets);
   assert.equal(tickets.length, 14);
@@ -174,10 +282,14 @@ test("scope is linked in both builds and the standalone file preserves the selec
     assert.ok(markup.includes('id="scope-study"'));
     assert.ok(markup.includes('href="#scope/study"'));
     const {tag} = JSON.parse(read(".generated/toolkit.json"));
-    for (const file of ["SCOPE.md#live-study-design", "SCOPE.md#return-receipts-before-the-agent-answers", "site/src/scope-study.json"]) {
+    for (const file of ["SCOPE.md#live-study-design", "SCOPE.md#return-receipts-before-the-agent-answers",
+      "site/src/scope-study.json", "site/src/scope-randomized.json"]) {
       assert.ok(markup.includes(`href="https://github.com/hugginsc10/ButDidIt/blob/${tag}/${file}"`), file);
     }
     assert.ok(markup.includes("Olympus via Hermes 0.16.0"));
+    assert.ok(text(markup).includes("112 live sessions"));
+    assert.ok(text(markup).includes("Earlier runs"));
+    assert.ok(text(markup).includes("Receipts off") && text(markup).includes("Receipts on"));
     assert.match(text(markup), /Temporary failure.*test_title.py.*Restored.*Retry applied.*catalog.json.*Done.*Blocked/);
     assert.ok(markup.replace(/<[^>]*>/g, "").includes("Before and after IN SCOPE"));
     const page = text(markup);

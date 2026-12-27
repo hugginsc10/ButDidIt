@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {IconCheck} from "@tabler/icons-react";
 import {Command} from "./Controls.jsx";
-import {repository} from "./links.js";
+import {releaseSource} from "./links.js";
 import recording from "../.generated/scope.json" with {type: "json"};
 
 const runs = [["restored", "Retry A"], ["clean", "Retry B"]];
@@ -75,7 +75,7 @@ export function WriteReceipts({manual}) {
       </details>
     </div>
     <div className="scope-notes">
-      <p>The host wrapped each file write. Later replies include earlier writes, so this view lists each once. The host checks the rules separately. <a className="inline-link" href={repository + "/blob/main/SCOPE.md#return-receipts-before-the-agent-answers"}>Wire it into your tool</a>.</p>
+      <p>The host wrapped each file write. Later replies include earlier writes, so this view lists each once. The host checks the rules separately. <a className="inline-link" href={releaseSource + "SCOPE.md#return-receipts-before-the-agent-answers"}>Wire it into your tool</a>.</p>
       <Command manual={manual}>python3 butdidit.pyz scope demo receipts</Command>
     </div>
   </section>;

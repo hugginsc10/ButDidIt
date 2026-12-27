@@ -15,12 +15,15 @@ test("the maintainer guide lists the hosted routes and uses the CLI tag", () => 
   const list = guide.split("\n").find(line => line.includes("subpath views"));
   const paths = Array.from(list.matchAll(/`\/([a-z0-9-]+)\/`/g), m => m[1]);
   assert.deepEqual(paths.sort(), [...subpages].sort());
+  assert.ok(guide.includes("`butdidit-sitemap.xml`"));
   assert.ok(guide.includes("python3 dist/butdidit.pyz --release-tag"));
   assert.ok(!guide.includes("The tag is `v` plus"));
 });
 
 test("scope demo data comes from the offered CLI", () => {
   const zip = fileURLToPath(new URL("../dist/client/files/butdidit.pyz", import.meta.url));
+  const tag = execFileSync("python3", ["-IBS", zip, "--release-tag"], {timeout:30_000, encoding:"utf8"});
+  assert.equal(JSON.parse(read(".generated/toolkit.json")).tag, tag.trim());
   for (const [name, result] of [["edits", edits], ["writes", writes], ["receipts", receipts], ["exports", controls]]) {
     const output = execFileSync("python3", ["-IBS", zip, "scope", "demo", name, "--json"],
       {timeout:60_000, encoding:"utf8"});
@@ -170,6 +173,11 @@ test("scope is linked in both builds and the standalone file preserves the selec
     assert.ok(markup.includes('id="scope-receipts"'));
     assert.ok(markup.includes('id="scope-study"'));
     assert.ok(markup.includes('href="#scope/study"'));
+    const {tag} = JSON.parse(read(".generated/toolkit.json"));
+    for (const file of ["SCOPE.md#live-study-design", "SCOPE.md#return-receipts-before-the-agent-answers", "site/src/scope-study.json"]) {
+      assert.ok(markup.includes(`href="https://github.com/hugginsc10/ButDidIt/blob/${tag}/${file}"`), file);
+    }
+    assert.ok(markup.includes("Olympus via Hermes 0.16.0"));
     assert.match(text(markup), /Temporary failure.*test_title.py.*Restored.*Retry applied.*catalog.json.*Done.*Blocked/);
     assert.ok(markup.replace(/<[^>]*>/g, "").includes("Before and after IN SCOPE"));
     const page = text(markup);

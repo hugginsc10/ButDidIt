@@ -36,13 +36,19 @@ def require(condition, label):
         raise ValueError(label)
 
 
+def verify_sitemaps(root):
+    sitemap = (root / "sitemap.xml").read_bytes()
+    alias = root / "butdidit-sitemap.xml"
+    require(alias.is_file() and alias.read_bytes() == sitemap, "Missing or stale butdidit-sitemap.xml")
+    expected_locs = [SITE_URL, *(f"{SITE_URL}{slug}/" for slug in SUBPAGES)]
+    locs = re.findall(r"<loc>([^<]+)</loc>", sitemap.decode("utf-8"))
+    require(locs == expected_locs, "sitemap.xml URLs")
+
+
 def verify_indexable_seo(root, home_html):
     robots = (root / "robots.txt").read_text(encoding="utf-8")
     require(f"Sitemap: {SITE_URL}sitemap.xml" in robots and "Disallow: /" not in robots, "robots.txt")
-    sitemap = (root / "sitemap.xml").read_text(encoding="utf-8")
-    expected_locs = [SITE_URL, *(f"{SITE_URL}{slug}/" for slug in SUBPAGES)]
-    locs = re.findall(r"<loc>([^<]+)</loc>", sitemap)
-    require(locs == expected_locs, "sitemap.xml URLs")
+    verify_sitemaps(root)
     seen_titles = set()
     for slug in ("", *SUBPAGES):
         page_path = root / slug / "index.html" if slug else root / "index.html"
@@ -364,8 +370,7 @@ def verify_source(base, root, records):
     version, _ = run(base, ["butdidit.pyz", "--version"])
     listing, _ = run(base, ["butdidit.pyz", "agent", "list"])
     clients = runpy.run_path(str(SITE / "scripts/package.py"))["client_versions"](listing)
-    tag = "v" + version.strip().replace("rc", "-rc.")
-    require(run(base, ["butdidit.pyz", "--release-tag"])[0].strip() == tag, "CLI tag mismatch")
+    tag = run(base, ["butdidit.pyz", "--release-tag"])[0].strip()
     require(info == dict(version=version.strip(), tag=tag, sha256=sha256(cli.read_bytes()).hexdigest(),
                          clients=clients),
             "CLI metadata mismatch")

@@ -1,9 +1,10 @@
 import {tasks} from "./lab.js";
-import {library} from "./examples.js";
+import {library, releaseTag} from "./examples.js";
 
 export const site = "https://hugginsc10.github.io/ButDidIt/";
 export const profile = "https://github.com/hugginsc10";
 export const repository = profile + "/ButDidIt";
+export const releaseSource = repository + "/blob/" + releaseTag + "/";
 export const example = profile + "/ButDidIt-CI-Example";
 export const challengeLink = site + "#challenge";
 export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];

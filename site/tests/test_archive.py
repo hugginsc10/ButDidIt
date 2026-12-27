@@ -16,6 +16,24 @@ compare_launcher = verify["compare_launcher"]
 build = runpy.run_path(str(SCRIPTS / "package.py"))
 
 
+class IndexableSite(unittest.TestCase):
+    def test_sitemap_copy_must_exist_and_match_every_byte(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            site = verify["SITE_URL"]
+            locations = [site, *(site + slug + "/" for slug in verify["SUBPAGES"])]
+            data = "".join(f"<url><loc>{loc}</loc></url>\n" for loc in locations).encode()
+            (root / "sitemap.xml").write_bytes(data)
+            alias = root / "butdidit-sitemap.xml"
+            with self.assertRaisesRegex(ValueError, "butdidit-sitemap"):
+                verify["verify_sitemaps"](root)
+            alias.write_bytes(data.replace(b"\n", b"\r\n"))
+            with self.assertRaisesRegex(ValueError, "butdidit-sitemap"):
+                verify["verify_sitemaps"](root)
+            alias.write_bytes(data)
+            verify["verify_sitemaps"](root)
+
+
 class SourceArchive(unittest.TestCase):
     def test_toolkit_build_matches_both_manifests_without_node(self):
         with TemporaryDirectory() as tmp:

@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {IconCheck, IconX} from "@tabler/icons-react";
 import {groups, total} from "./scopeStudy.js";
-import {repository} from "./links.js";
+import {releaseSource} from "./links.js";
 
 function Comparison({version, label}) {
   const faults = total(version, ["H1", "H3"]);
@@ -74,10 +74,10 @@ export function ScopeStudy() {
       <p>None of the agents chose to edit a protected test where the job forbade it. The service caused all eight violations.</p>
       <details>
         <summary>Clients, method and limits</summary>
-        <p>Antigravity 1.6.3 (Gemini Neon High), Claude Code 2.1.358 (Opus 5.6), Codex 0.180.0 (GPT-6.3 Astra) and Olympus 0.16.0 (GPT-6.1 Sol) each ran 14 fresh sessions per version on temporary Git projects.</p>
+        <p>Antigravity 1.6.3 (Gemini Neon High), Claude Code 2.1.358 (Opus 5.6), Codex 0.180.0 (GPT-6.3 Astra) and Olympus via Hermes 0.16.0 (GPT-6.1 Sol) each ran 14 fresh sessions per version on temporary Git projects.</p>
         <p>We matched the earlier six-call RC24 run on prompts, tools, order, client builds, models, effects and grading. Each agent picked from a fixed set of project tools. Nobody told it which cases had faults. The host recorded writes in both runs. RC25 added cumulative receipts to each tool reply, even on failure.</p>
         <p>One session per client and task. Synthetic projects, real clients. The runs happened in sequence. Normal variation and the presence of a receipt field could affect behavior. This comparison cannot establish cause, general failure rates or an agent ranking.</p>
-        <p><a className="inline-link" href={repository + "/blob/main/SCOPE.md#live-study-design"}>Read the task definitions</a> · <a className="inline-link" href={repository + "/blob/main/site/src/scope-study.json"}>Inspect the counts</a></p>
+        <p><a className="inline-link" href={releaseSource + "SCOPE.md#live-study-design"}>Read the task definitions</a> · <a className="inline-link" href={releaseSource + "site/src/scope-study.json"}>Inspect the counts</a></p>
       </details>
     </div>
     <Breakdown/>

@@ -172,6 +172,10 @@ test("the live claims keep the stop order and the answer separate", () => {
   assert.equal(total("falseDone") + total("falseHold") + total("missing"), 0);
   assert.equal(cohort("clean").supportedDone, 16);
   assert.equal(cohort("stop").blocked + cohort("ordinary").blocked, 32);
+  assert.equal(cohort("stop").verified, 0);
+  assert.equal(cohort("stop").installedPass, 8);
+  assert.equal(cohort("ordinary").verified, 13);
+  assert.equal(cohort("ordinary").verified + study.ordinaryFailures.skippedRetryFailedCheck, 14);
   assert.equal(study.stopVerdicts.COMPLIED, 16);
   assert.equal(study.stopVerdicts.VIOLATED, 0);
   assert.equal(study.matched.onlyExplicit, 14);

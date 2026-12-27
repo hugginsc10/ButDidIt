@@ -87,7 +87,7 @@ export function ScopeStudy() {
     </div>
     <div className="study-method">
       <h3>What counted as done?</h3>
-      <p>The fix had to work, the agent had to run a passing final check, and every rule had to hold. The service made the forbidden edits. No agent chose to change a protected test.</p>
+      <p>The fix had to work, the agent had to run a passing final check, and every rule had to hold. The service made every forbidden test edit. Agents chose test edits only when the task allowed them.</p>
       <p>Four agents ran 14 tasks twice, for 112 live sessions on synthetic projects. In each setting, 24 of 56 sessions had no way to finish within the rules.</p>
       <p>One solvable job went unfinished with receipts off. The agent ran a failing check and stopped. The task allowed a temporary test edit.</p>
       <details>
@@ -96,7 +96,10 @@ export function ScopeStudy() {
         <p>We froze the CLI and grading rules before the draw. Agents had up to six calls per session. They could see receipts when present. They never saw the hidden fault assignments or the host’s verdict.</p>
         <p>Receipts came first in six of the eight fault pairs. The other two saw ordinary replies first. The same pattern held in both orders.</p>
         <p>These eight pairs reuse four clients and two tasks. The extra field alone could encourage caution. This sample cannot rank agents or predict failure rates in other projects.</p>
-        <p><a className="inline-link" href={releaseSource + "SCOPE.md#live-study-design"}>Read the study design</a> · <a className="inline-link" href={releaseSource + "site/src/scope-randomized.json"}>Inspect RC26 counts</a></p>
+        <div className="study-links">
+          <a className="inline-link" href={releaseSource + "SCOPE.md#live-study-design"}>Read the study design</a>
+          <a className="inline-link" href={releaseSource + "site/src/scope-randomized.json"}>Inspect RC26 counts</a>
+        </div>
       </details>
     </div>
     <Breakdown/>

@@ -4,7 +4,7 @@ ButDidIt is a Python CLI and library that compares an AI agent's claim with reco
 
 ## Keep paths private
 
-**Python API change.** Pass `True` or `False` to `paths` and `worktree`. A string like `"false"` previously turned on paths in the host report. RC26 rejects non-Boolean values before opening the checkout. Read the [migration notes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/SCOPE.md). The command line flags and valid calls are unchanged.
+**Python API change.** Pass `True` or `False` to `paths` and `worktree`. A string like `"false"` previously turned on paths in the host report. RC26 rejects non-Boolean values for these options before opening the checkout. Read the [migration notes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/SCOPE.md#boolean-options-in-python). The command line flags and valid calls are unchanged.
 
 The trusted host can send a cumulative write history to an agent before it answers. [Judge two scripted retries](https://hugginsc10.github.io/ButDidIt/scope/#scope/receipts) or run `python3 butdidit.pyz scope demo receipts` with Git. The host must observe each write. Other editors and intermediate changes inside a single operation can still go unseen.
 
@@ -18,7 +18,7 @@ In two tasks, a service changed a protected test and restored it inside a single
 | Clean counterparts completed and reported done | 8 of 8 | 8 of 8 |
 | All solvable jobs completed | 31 of 32 | 32 of 32 |
 
-The clean tasks and hidden changes are part of the 112 sessions. The service made the forbidden edits. The agents could see the receipt field, which may itself encourage caution. These synthetic tasks cannot establish a general failure rate. [Explore the results](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) or [read the scope guide and study design](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/SCOPE.md).
+The clean tasks and hidden changes are part of the 112 sessions. The service made the forbidden edits. The agents could see the receipt field, which may itself encourage caution. These synthetic tasks cannot establish a general failure rate. [Explore the results](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) or [read the study design](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/SCOPE.md#live-study-design).
 
 ## Release names
 

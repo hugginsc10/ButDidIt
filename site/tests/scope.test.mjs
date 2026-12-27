@@ -21,6 +21,17 @@ test("the maintainer guide lists the hosted routes and uses the CLI tag", () => 
   assert.ok(!guide.includes("The tag is `v` plus"));
 });
 
+test("the release notes link to the matching Boolean guidance and study design", () => {
+  const {tag} = JSON.parse(read(".generated/toolkit.json"));
+  const guide = read("../SCOPE.md");
+  const notes = read("../RELEASE_NOTES.md");
+  for (const title of ["Boolean options in Python", "Live study design"]) {
+    const anchor = title.toLowerCase().replaceAll(" ", "-");
+    assert.ok(guide.includes("\n## " + title + "\n"));
+    assert.ok(notes.includes(`/blob/${tag}/SCOPE.md#${anchor})`));
+  }
+});
+
 test("scope demo data comes from the offered CLI", () => {
   const zip = fileURLToPath(new URL("../dist/client/files/butdidit.pyz", import.meta.url));
   const tag = execFileSync("python3", ["-IBS", zip, "--release-tag"], {timeout:30_000, encoding:"utf8"});

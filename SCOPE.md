@@ -137,6 +137,8 @@ Starting with RC26, pass the Python values `True` and `False` for `paths` and `w
 
 The host report omits paths by default. Even when the host opts in, each call to `write_receipts()` still omits paths unless the caller also passes `paths=True`. The CLI flags `--paths` and `--worktree` are unchanged.
 
+When creating a plan, `scope.start(..., review_only=...)` also requires a Boolean. It checks the repository before validating that option, so an invalid checkout can produce a repository error first.
+
 ## Observe between edits
 
 A trusted Python runner can sample after every tool call, including calls that report an error. Construct the session immediately after `start`, before any edits. Keep it in the supervising process. The following example assumes the runner already owns the tool implementation and the request list.

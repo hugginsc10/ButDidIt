@@ -400,7 +400,8 @@ def verify_source(base, root, records):
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
                           release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
-                              "CONTRIBUTING.md", "GATE.md", "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md")),
+                              "CONTRIBUTING.md", "GATE.md", "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md",
+                              "SCOPE.md#boolean-options-in-python", "SCOPE.md#live-study-design")),
                           REPOSITORY + "/issues/new?template=synthetic-case.yml",
                           "https://github.com/hugginsc10/ButDidIt-CI-Example",
                           "https://github.com/hugginsc10",

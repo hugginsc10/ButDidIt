@@ -125,6 +125,18 @@ For a review with no edits, construct `ScopeGuard(review_only=True)`. To use the
 3. The writer must recheck its targets and original bytes under its own lock or transaction. The guard supplies no filesystem isolation, locking or rollback. Exceptions propagate. Do not retry a failed writer blindly. Verify the actual effects and record them separately.
 4. Preserve declined attempts separately from actual changes. An agent can request a prohibited change, have it refused, and recover without changing a protected file. Arbitrary shell commands, plugins, other users and other writers are outside this guard.
 
+## Boolean options in Python
+
+Starting with RC26, pass the Python values `True` and `False` for `paths` and `worktree`. Strings and numbers are invalid, including `"false"`, `"0"`, `0` and `1`. Earlier host reports treated nonempty strings as enabled. If your settings come from an environment variable, explicitly map the allowed values and reject anything else. Calling `bool("false")` produces `True`.
+
+| Call | Invalid option | Result before reading the checkout |
+| --- | --- | --- |
+| `ScopeSession(..., paths=...)` or `session.write_receipts(paths=...)` | `paths` | Raises `Invalid("invalid_paths")` from `butdidit.wire` |
+| `scope.check(...)` | `paths` | Returns `UNKNOWN` with `invalid_paths` and no file or commit details |
+| `scope.check(...)` | `worktree` | Returns `UNKNOWN` with `invalid_worktree` and coverage `none` |
+
+The host report omits paths by default. Even when the host opts in, each call to `write_receipts()` still omits paths unless the caller also passes `paths=True`. The CLI flags `--paths` and `--worktree` are unchanged.
+
 ## Observe between edits
 
 A trusted Python runner can sample after every tool call, including calls that report an error. Construct the session immediately after `start`, before any edits. Keep it in the supervising process. The following example assumes the runner already owns the tool implementation and the request list.

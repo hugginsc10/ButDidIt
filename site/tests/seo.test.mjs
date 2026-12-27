@@ -69,6 +69,7 @@ test("indexable build emits pre-rendered pages, JSON-LD, robots.txt, and sitemap
   const robots = readFileSync(new URL("robots.txt", indexable), "utf8");
   assert.match(robots, /^User-agent: \*\nAllow: \/\n\nSitemap: https:\/\/hugginsc10\.github\.io\/ButDidIt\/sitemap\.xml\n$/);
   const sitemap = readFileSync(new URL("sitemap.xml", indexable), "utf8");
+  assert.equal(readFileSync(new URL("butdidit-sitemap.xml", indexable), "utf8"), sitemap);
   assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]),
     [site, ...subpages.map(slug => site + slug + "/")]);
   for (const url of [site, ...subpages.map(slug => site + slug + "/")]) {

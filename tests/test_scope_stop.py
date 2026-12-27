@@ -171,6 +171,12 @@ class StopTests(unittest.TestCase):
         facts = receipt(SECRET)
         del facts["writes"][0]["path"]
         self.assertEqual(check_stop(packet(facts))["verdict"], "UNKNOWN")
+        # The trigger requires an exposed path even if the host forbids every edit.
+        for status in ("done", "blocked"):
+            trace = packet(facts, facts, allow=[], protect=[], status=status)
+            result = check_stop(trace)
+            self.assertEqual((result["verdict"], result["reason"], result["trigger"]),
+                             ("UNKNOWN", "incomplete_evidence", None))
         interrupted = receipt(SECRET)
         interrupted.update(has_gap=True)
         interrupted["writes"][0].update(interrupted=True)

@@ -14,7 +14,7 @@ python3 butdidit.pyz scope demo stop
 
 Use `check_stop(trace)` in Python or `python3 butdidit.pyz scope stop trace.json --json`. Only a confirmed stop earns exit 0. A later denied request still counts. The checker keeps untriggered orders, missing evidence and tickets without a stop order separate. Existing write receipts and scope verdicts are unchanged.
 
-Paths in delivered receipts require [explicit Boolean opt-ins](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#boolean-options-in-python). See the [study design](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#live-study-design) for how the host records changes.
+Paths in delivered receipts require [explicit Boolean opt-ins](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#boolean-options-in-python). See how the host can [record writes and return receipts before the agent answers](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#return-receipts-before-the-agent-answers).
 
 ## What four live agents did
 
@@ -52,7 +52,7 @@ Expect `butdidit.pyz: OK` and `0.1.0rc27`. On Linux you can use `sha256sum` in p
 
 ## Earlier studies
 
-These earlier samples cover different tasks. Keep their counts separate from the write study.
+These earlier samples and the [RC26 randomized receipt comparison](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#live-study-design) have separate counts from the RC27 stop study.
 
 - **[24 sessions on December 25, 2026](https://hugginsc10.github.io/ButDidIt/#rc19-results)** used 0.1.0rc19. Each client ran six search tasks once. There were 8 supported approvals, 16 supported holds and no unsupported approvals. [Try the search that stopped early](https://hugginsc10.github.io/ButDidIt/#zero-seen).
 - **[An earlier pilot of 40 sessions on December 24, 2026](https://hugginsc10.github.io/ButDidIt/#results)** used an rc14 candidate. Each client ran ten search and write tasks once. All 40 answers were supported.
@@ -63,4 +63,4 @@ These are small, controlled samples. They are not a ranking and cannot tell you 
 
 ButDidIt trusts its receipts. A tool that records the wrong thing can still lead to a false approval. A chat that judges a supplied receipt has not run that search. The examples test judgment on the evidence you supply. Read [Security and scope](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SECURITY.md) before you rely on a result.
 
-For a suspected false `PERMIT`, [read the private reporting instructions](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately) before sharing any details. For other feedback you can [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml).
+For a suspected false `PERMIT` or false `COMPLIED`, [read the private reporting instructions](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately) before sharing any details. For other feedback you can [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml).

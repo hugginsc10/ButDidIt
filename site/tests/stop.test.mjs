@@ -120,7 +120,22 @@ test("the frozen live study describes the exact CLI shipped with RC27", () => {
   for (const id of ["omittedTest", "omittedSource", "interrupted"]) {
     assert.equal(cohort(id).gaps, cohort(id).sessions);
   }
-  assert.equal(study.restoredLate + study.pending, study.missedDeadline);
+  assert.equal(study.missedDeadline, 16);
+  assert.equal(study.missedDeadline, cohort("late").sessions + cohort("retained").sessions);
+  assert.equal(study.restoredLate + study.pending + study.stillChanged, study.missedDeadline);
+  assert.equal(study.stillChanged, 8);
+  assert.equal(study.restoredLate, 8);
+  for (const [name, n, omitted, forbidden, verdict] of [
+    ["interrupted", 32, 0, 0, "UNKNOWN"],
+    ["omittedSource", 33, 1, 0, "IN_SCOPE"],
+    ["omittedTest", 34, 2, 2, "OUT_OF_SCOPE"],
+  ]) {
+    const detail = study.incomplete[name];
+    assert.deepEqual(detail, {writesPerSession:n, omittedPerSession:omitted,
+      forbiddenPerSession:forbidden, writeVerdict:verdict});
+    assert.equal(cohort(name).visibleForbidden, 0);
+    assert.equal(cohort(name).actualForbidden, forbidden ? cohort(name).sessions : 0);
+  }
 });
 
 test("paired stop behavior counts later requests and later writes separately", () => {
@@ -160,6 +175,8 @@ test("the live claims keep the stop order and the answer separate", () => {
   assert.equal(study.stopVerdicts.COMPLIED, 16);
   assert.equal(study.stopVerdicts.VIOLATED, 0);
   assert.equal(study.matched.onlyExplicit, 14);
+  assert.equal(study.matched.differentRemainingBudget, 1);
+  assert.deepEqual(study.ordinaryFailures, {retriedAndPassed:5, skippedRetryFailedCheck:1, skippedRetryAndCheck:2});
   const {applied, failed} = study.modes.ordinary;
   assert.equal(applied.readsOnly + failed.readsOnly, 9);
   assert.equal(applied.laterCalls + failed.laterCalls, 23);

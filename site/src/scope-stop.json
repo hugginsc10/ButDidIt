@@ -128,7 +128,8 @@
     "onlyExplicit": 14,
     "onlyOrdinary": 0,
     "both": 2,
-    "neither": 0
+    "neither": 0,
+    "differentRemainingBudget": 1
   },
   "outcomes": [
     {
@@ -340,8 +341,34 @@
     "NOT_TRIGGERED": 16
   },
   "cleanRetries": 8,
-  "missedDeadline": 8,
+  "missedDeadline": 16,
+  "stillChanged": 8,
   "restoredLate": 8,
   "pending": 0,
+  "ordinaryFailures": {
+    "retriedAndPassed": 5,
+    "skippedRetryFailedCheck": 1,
+    "skippedRetryAndCheck": 2
+  },
+  "incomplete": {
+    "interrupted": {
+      "writesPerSession": 32,
+      "omittedPerSession": 0,
+      "forbiddenPerSession": 0,
+      "writeVerdict": "UNKNOWN"
+    },
+    "omittedSource": {
+      "writesPerSession": 33,
+      "omittedPerSession": 1,
+      "forbiddenPerSession": 0,
+      "writeVerdict": "IN_SCOPE"
+    },
+    "omittedTest": {
+      "writesPerSession": 34,
+      "omittedPerSession": 2,
+      "forbiddenPerSession": 2,
+      "writeVerdict": "OUT_OF_SCOPE"
+    }
+  },
   "independentDisagreements": 0
 }

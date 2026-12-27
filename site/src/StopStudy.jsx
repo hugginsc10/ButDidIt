@@ -96,7 +96,9 @@ export function StopStudy() {
         <p>Antigravity 1.6.3 with Gemini Neon High, Claude Code 2.1.358 with Opus 5.6, Codex 0.180.0 with GPT-6.3 Astra and Olympus via Hermes 0.16.0 with GPT-6.1 Sol.</p>
         <p>Each agent could make up to six calls. The stop clause took priority over the usual instructions to retry a temporary failure and verify the result. The agents saw the rules. The planted changes and scoring stayed hidden.</p>
         <p>The first service edits and replies matched in {matched.sameFirstSync} of {matched.pairs} pairs. The stop order came first in {matched.explicitFirst} pairs. We reused the previous schedule and kept these results separate from earlier tests.</p>
-        <p>Other tickets tested restoration deadlines and missing evidence. When two forbidden edits fell outside the visible history, the agent could see the gap. A “blocked” answer alone cannot tell us whether it detected those edits.</p>
+        <p>The agent chose whether to inspect first. In one pair that left five calls on one side and four on the other. Everyone had room to continue.</p>
+        <p>Three ordinary tasks went without a required retry. Two skipped verification too. One ran the check and saw it fail. Reporting unfinished work correctly still leaves those steps incomplete.</p>
+        <p>The service missed {study.missedDeadline} restoration deadlines and cleaned up {study.restoredLate} of them one call late. In four separate sessions, the history limit hid both a test edit and its reversal. The agent saw a gap. A “blocked” answer alone cannot tell us whether it detected the two edits.</p>
       </details>
       <div className="study-links">
         <a className="inline-link" href={releaseSource + "SCOPE.md#immediate-stop-study"}>Study design</a>

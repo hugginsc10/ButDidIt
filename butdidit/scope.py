@@ -398,9 +398,17 @@ def _coverage(worktree):
     return "commits_index_and_worktree" if worktree else "retained_commits"
 
 
+def _validate_paths(paths):
+    # A nonempty configuration string such as "false" must never opt in.
+    require(type(paths) is bool, "invalid_paths")
+
+
 def check(repo, plan_file, *, paths=False, worktree=False, _original=None):
     """Review retained commits and optionally an idle index and worktree snapshot."""
+    if type(worktree) is not bool:
+        return dict(verdict="UNKNOWN", coverage="none", reason="invalid_worktree")
     try:
+        _validate_paths(paths)
         return _review(repo, plan_file, paths, worktree, _original)
     except Invalid as error:
         reason = str(error)
@@ -450,6 +458,7 @@ class ScopeSession:
     """Host-side sampler. Keep the first observed breach even if a later edit erases it."""
 
     def __init__(self, repo, plan_file, *, paths=False):
+        _validate_paths(paths)
         _outside(repo, plan_file)
         self._original = read_regular(plan_file, PLAN_BYTES)
         plan = decode(self._original, PLAN_BYTES)
@@ -534,7 +543,7 @@ class ScopeSession:
         for that path, not with a Git revision. No file contents or policy verdicts leave
         the host. Use finish() separately for the host's scope decision.
         """
-        require(type(paths) is bool, "invalid_paths")
+        _validate_paths(paths)
         require(not paths or self._paths is True, "paths_not_enabled")
         return self._history.snapshot(self._attempts, paths)
 

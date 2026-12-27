@@ -29,7 +29,11 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 ## Real agent results
 
-The [scripted retry](https://hugginsc10.github.io/ButDidIt/scope/#scope/receipts) uses the packaged CLI’s output from `scope demo receipts --json`. The [live write study](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) uses separate per-task counts in `site/src/scope-study.json`. See the [task definitions](SCOPE.md#live-study-design). The study has two groups of 56 sessions. Do not add them to each other or to the earlier pilots.
+The [scripted retry](https://hugginsc10.github.io/ButDidIt/scope/#scope/receipts) uses the packaged CLI’s output from `scope demo receipts --json`. Switching receipts off removes the `write_receipts` field from the display and the JSON view. The host history stays intact.
+
+The [live write study](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) reads `site/src/scope-randomized.json`. Both conditions use the same RC26 CLI. Each column pairs one agent and task across two sessions. The column order groups answers within each task and carries no client identity. The site tests check both margins of every paired count and independently enumerate all 256 orders for the eight primary pairs.
+
+The earlier, sequential RC24 and RC25 runs live in a separate disclosure and still use `site/src/scope-study.json`. Preserve both studies as historical records. Keep them separate from each other and from the search pilots. See the [task definitions](SCOPE.md#live-study-design).
 
 The [results page](https://hugginsc10.github.io/ButDidIt/#results) shows 40 live sessions from December 24, 2026. Four clients each ran the ten lab tasks once on an RC14 candidate. The data in `src/pilotResults.json` holds counts, calls, decisions and exit codes. It has no conversations, paths or run IDs. The page computes its totals from that file, and `tests/results.test.mjs` checks them.
 
@@ -119,7 +123,7 @@ python3 -m unittest discover -s site/tests -v
 
 The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, both standalone SQLite demos and the source ZIP byte for byte with the website downloads built in the same job.
 
-A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc25` maps to `v0.1.0-rc.25`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
+A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc26` maps to `v0.1.0-rc.26`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
 
 ## Recreate or update the recordings
 

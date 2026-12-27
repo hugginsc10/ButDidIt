@@ -102,6 +102,59 @@ class Writes(unittest.TestCase):
                         keep_json=[(ITEM, "category")])
         scope.start(self.repo, self.plan, **(defaults | changes))
 
+    def test_non_boolean_paths_stop_before_reading_the_repository(self):
+        class NoTruthTest:
+            def __bool__(self):
+                raise AssertionError("unexpected coercion")
+
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with patch.object(scope, "_outside", side_effect=AssertionError("repository access")):
+            for value in ("false", "true", "", 0, 1, None, [], {}, NoTruthTest()):
+                with self.subTest(value=type(value).__name__):
+                    with self.assertRaisesRegex(Invalid, "^invalid_paths$"):
+                        ScopeSession(self.repo, self.plan, paths=value)
+                    with self.assertRaisesRegex(Invalid, "^invalid_paths$"):
+                        session.write_receipts(paths=value)
+                    for working, coverage in ((False, "retained_commits"),
+                                              (True, "commits_index_and_worktree")):
+                        result = scope.check(self.repo, self.plan, paths=value, worktree=working)
+                        self.assertEqual(result, dict(verdict="UNKNOWN", reason="invalid_paths",
+                                                      coverage=coverage))
+
+    def test_non_boolean_worktree_never_selects_a_scope(self):
+        with patch.object(scope, "_review", side_effect=AssertionError("unexpected review")):
+            for value in ("false", "true", "", 0, 1, None, [], {}):
+                self.assertEqual(scope.check(self.repo, self.plan, worktree=value, paths=True),
+                                 dict(verdict="UNKNOWN", reason="invalid_worktree", coverage="none"))
+
+    def test_path_opt_in_is_separate_on_host_and_agent(self):
+        self.start()
+        for enabled in (False, True):
+            session = ScopeSession(self.repo, self.plan, paths=enabled)
+            with session.observe_write(TEST):
+                self.test.write_bytes(b"altered")
+            self.assertNotIn(TEST, json.dumps(session.write_receipts()))
+            if enabled:
+                self.assertEqual(session.write_receipts(paths=True)["writes"][0]["path"], TEST)
+            else:
+                with self.assertRaisesRegex(Invalid, "^paths_not_enabled$"):
+                    session.write_receipts(paths=True)
+            report = session.finish()
+            self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
+            self.assertEqual(TEST in json.dumps(report), enabled)
+            self.assertEqual("path" in report["writes"][0], enabled)
+            self.assertEqual("base" in report["final"], enabled)
+            self.test.write_bytes(b"expected")
+        self.test.write_bytes(b"committed")
+        self.commit()
+        for enabled in (False, True):
+            report = scope.check(self.repo, self.plan, paths=enabled)
+            self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
+            self.assertEqual("path" in report["issues"][0], enabled)
+            self.assertEqual("commit" in report["issues"][0], enabled)
+            self.assertEqual("head" in report, enabled)
+
     def test_demo_three_views_of_one_call(self):
         code, out, err = cli("demo", "writes", "--json")
         self.assertEqual((code, err), (0, ""))

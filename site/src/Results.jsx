@@ -132,7 +132,7 @@ function Method() {
       <h2>What this does not show</h2>
       <p>One run per client and task cannot rank agents or tell you how often they fail. The clients also used different models and settings.</p>
       <p>The {all.runs} runs used an RC14 candidate, and the {repeats.length} repeats used the tagged RC14 build. RC16 replayed all {all.runs + repeats.length} saved sessions offline and reached the same decisions.</p>
-      <p>Raw conversations stay private. The <a className="inline-link" href="#zero-seen">Zero seen demo</a> and the write receipt study each use separate live sessions. Scripted demos are labeled separately.</p>
+      <p>Raw conversations stay private. The <a className="inline-link" href="#zero-seen">Zero seen demo</a> and the write receipt studies each use separate live sessions. Scripted demos are labeled separately.</p>
     </div>
   </div>;
 }
@@ -172,7 +172,7 @@ export function Results({task = repeated, choose, href}) {
       <button type="button" className="primary compact" onClick={() => original(repeated)}>Follow each agent</button>
       <button type="button" className="text-link" onClick={() => show(matrix)}>See all {all.runs} runs <IconChevronRight size={18} aria-hidden/></button>
       <a className="text-link" href="#rc19-results">See the newer RC19 sessions <IconChevronRight size={18} aria-hidden/></a>
-      <a className="text-link" href={pageHref("scope/study", href)}>See the RC25 write receipt study <IconChevronRight size={18} aria-hidden/></a>
+      <a className="text-link" href={pageHref("scope/study", href)}>Compare receipts on and off in RC26 <IconChevronRight size={18} aria-hidden/></a>
     </div>
     <ul className="run-totals" aria-label="Totals">
       <li><strong>{all.runs}</strong> live runs</li>

@@ -68,6 +68,8 @@ def verify_indexable_seo(root, home_html):
             require('rel="modulepreload"' in html, f"missing chunk preload in {slug}")
             if slug == "scope":
                 require("scope-demo-title" in html and "scope demo exports" in html
+                        and 'id="scope-writes"' in html and "scope demo writes" in html
+                        and 'href="#scope/writes"' in html
                         and 'href="../files/butdidit.pyz"' in html, "missing scope demo or CLI")
             if slug == "one-receipt":
                 require('href="../files/one-receipt.zip"' in html and 'href="../#your-chat"' in html,
@@ -364,7 +366,7 @@ def verify_source(base, root, records):
                          clients=clients),
             "CLI metadata mismatch")
     scope = json.loads((SITE / ".generated/scope.json").read_bytes())
-    for demo in ("edits", "exports"):
+    for demo in ("edits", "writes", "exports"):
         report, _ = run(base, ["butdidit.pyz", "scope", "demo", demo, "--json"])
         require(json.loads(report) == scope[demo], "Scope replay differs from " + demo)
     verify_retries(base, root, version.strip())
@@ -381,7 +383,8 @@ def verify_source(base, root, records):
                  src / "PILOT.md", src / "CI.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
-                          SITE_URL + "scope/", SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
+                          SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
+                          SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",

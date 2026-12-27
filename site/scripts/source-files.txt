@@ -40,6 +40,7 @@ butdidit/pilot_report.py
 butdidit/pilot_run.py
 butdidit/pilot_study.py
 butdidit/scope.py
+butdidit/scope_capture.py
 butdidit/scope_cli.py
 butdidit/scope_demo.py
 butdidit/scope_guard.py
@@ -99,6 +100,7 @@ tests/test_review_edges.py
 tests/test_right_count.py
 tests/test_scope.py
 tests/test_scope_guard.py
+tests/test_scope_writes.py
 tests/test_search.py
 tests/test_sqlite_write.py
 tests/test_two_zeros.py

@@ -60,6 +60,11 @@ export function readPage(href, selected) {
   const page = ["lab", "results"].find(name => fragment.startsWith(name + "/"));
   const task = page ? fragment.slice(page.length + 1) : "";
   const known = tasks.has(task) ? {task} : {};
+  if (fragment === "scope/writes") {
+    const id = url.protocol === "file:" && selected !== undefined
+      ? (Object.hasOwn(library, selected) ? selected : null) : firstCase;
+    return {id, section:"scope", writes:true};
+  }
   if (fragment === "release-gate" || fragment.startsWith("release-gate/")) {
     const selectedTiming = fragment.slice("release-gate/".length);
     const timing = gateTimings.includes(selectedTiming) ? selectedTiming : "before";

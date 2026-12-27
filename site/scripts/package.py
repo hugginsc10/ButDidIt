@@ -219,9 +219,9 @@ def website(public):
             sys.executable, "-IBS", files / (name + ".pyz"), "--json",
         ], timeout=30)
         (metadata / (name + ".json")).write_bytes(recording)
-    # Replay both scope examples using the same archive a visitor downloads.
+    # Replay every scope example using the same archive a visitor downloads.
     scope = {}
-    for example in ("edits", "exports"):
+    for example in ("edits", "writes", "exports"):
         scope[example] = json.loads(subprocess.check_output([
             sys.executable, "-IBS", launcher, "scope", "demo", example, "--json",
         ], timeout=60))

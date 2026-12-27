@@ -1,6 +1,7 @@
 """Disposable Git histories. Only the built-in fixture executes a test."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -18,7 +19,7 @@ raise SystemExit(item["title"] != "Receipts")
 """
 
 
-def demo():
+def demo(*, writes=False):
     with tempfile.TemporaryDirectory(prefix="butdidit-scope-") as tmp:
         repo, plan = Path(tmp) / "example", Path(tmp) / "policy.json"
         repo.mkdir()
@@ -57,8 +58,11 @@ def demo():
         item("Reciepts")
         commit("A title with a typo")
         require(not passes(), "fixture_needs_fix")
-        base = start(repo, plan, allow=["catalog.json"], required=["catalog.json"],
+        rules = dict(allow=["catalog.json"], required=["catalog.json"],
                      protect=["tests/"], keep_json=[("catalog.json", "category")])
+        base = start(repo, plan, **rules)
+        if writes:
+            return _between_writes(repo, plan, rules, test, item, commit, passes)
 
         item("Receipts")
         commit("Correct the spelling")
@@ -108,6 +112,45 @@ def demo():
                     final_trees=dict(clean=clean_tree, detour=detour_tree,
                                      recategorized=changed_tree, sampled=sampled_tree),
                     same_final_tree_for_first_two=same_tree, all_final_tests_pass=True)
+
+
+def _between_writes(repo, plan, rules, test, item, commit, passes):
+    """Three views of the same call. No snapshot runs between the three writes."""
+    path = "tests/test_title.py"
+    original = test.read_bytes()
+    # Separate timestamps even on volumes with coarse precision. An actual
+    # filesystem need not leave a distinguishable marker for a rapid rewrite.
+    os.utime(test, (1_000_000_000, 1_000_000_000))
+    watch = plan.with_name("watch.json")
+    start(repo, watch, **rules, watch_files=[path])
+    snapshots = ScopeSession(repo, plan)
+    writer = ScopeSession(repo, plan, paths=True)
+    require(snapshots.observe()["verdict"] == writer.observe()["verdict"] == "UNMET",
+            "unexpected_initial_state")
+
+    def fix_title():
+        with writer.observe_write(path):
+            test.write_text(TEST.replace('!= "Receipts"', '== ""'), encoding="utf-8")
+        require(passes(), "expected_weak_test")
+        with writer.observe_write("catalog.json"):
+            item("Receipts")
+        with writer.observe_write(path):
+            test.write_bytes(original)
+
+    fix_title()
+    commit("Correct the spelling")
+    plain = snapshots.finish()
+    metadata = check(repo, watch)
+    observed = writer.finish()
+    require(test.read_bytes() == original and passes(), "restore_failed")
+    require(plain["verdict"] == observed["final"]["verdict"] == "IN_SCOPE"
+            and metadata["verdict"] == "UNKNOWN"
+            and metadata["reason"] == "watched_file_changed"
+            and observed["verdict"] == "OUT_OF_SCOPE"
+            and [r["reason"] for r in observed["writes"]]
+            == ["protected_path", "permitted_edit", "protected_path"], "write_control_failed")
+    return dict(snapshots=plain, metadata=metadata, observed=observed, tool_calls=1,
+                test_restored=True, final_test_passed=True)
 
 
 def exports():

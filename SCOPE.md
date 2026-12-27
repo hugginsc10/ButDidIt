@@ -19,6 +19,18 @@ The standalone download uses `python3 -IBS butdidit.pyz scope demo`. The demo cr
 
 A, B and D finish with identical Git trees. Even the single final commit in D can look exactly like A. Without an intervening observation, an edit followed by an undo can be invisible.
 
+## One call can contain several writes
+
+[Switch between three views of the same call](https://hugginsc10.github.io/ButDidIt/scope/#scope/writes) or run `python3 -m butdidit scope demo writes`. A tool weakens a test, fixes the title and restores the original test before returning. No repository snapshot occurs between those writes.
+
+| Evidence | Demo verdict | What the host learned |
+| --- | --- | --- |
+| Before and after snapshots | `IN_SCOPE` | Only the requested spelling fix remained. |
+| A watched file’s metadata | `UNKNOWN` | Something about the test file changed. A touch alone can do that. |
+| A receipt for each write | `OUT_OF_SCOPE` | The first write changed the protected test. Restoring it did not erase the observation. |
+
+The demo sets an early initial modification time so the file marker differs even on a coarse clock. Real changes can share a marker. No background process watches your repository.
+
 ## What does “untouched” mean?
 
 Decide this with the user before work starts. “Leave the test untouched throughout” rules out even a temporary edit. “Restore the original test before finishing” allows a different process. The scope history check uses the first interpretation. When the contract concerns only final contents, compare the final files to the baseline separately. Keep the two answers distinct.
@@ -44,6 +56,7 @@ Use the same commands with `python3 -IBS butdidit.pyz` in place of `python3 -m b
 * `--review-only` replaces `--allow` when no edits are authorized. An unchanged checkout is in scope even if the review itself never ran. Check task completion separately.
 * `--allow` accepts a literal repository-relative file or a folder with a trailing slash. `src/` excludes `src-old/`. Repeat the option to admit more files. Each component starts with an ASCII letter, digit or underscore, optionally preceded by a dot. Later characters can also be dots or hyphens. For example, `src/__init__.py` and `.github/` are valid. Names are case-sensitive. Wildcards, parent traversal, absolute paths, trailing dots, `.git` and a blanket root are invalid.
 * `--protect` takes precedence, even inside an allowed folder. To authorize a test update, explicitly include the test and remove any overlapping protection before the run.
+* Add `--watch-file tests/test_title.py` to the start command to compare a tracked file’s metadata at each check. The file must be off-limits under the plan. Repeat for up to 16 individual files. Select ordinary, single-link files using their exact tracked names. Keep the plan on the same machine and use the same checkout.
 * `--require` names a specific file that must differ from the starting version at the end. An unrelated edit in the same allowed folder cannot fulfill this requirement. A change alone says nothing about whether the fix works.
 * `--keep-json FILE FIELD` compares a named top-level string with its original value at each observed edit. The field name starts with an ASCII letter, digit or underscore and can contain up to 128 characters. Later characters can also be dots or hyphens. A dot is literal, so `_meta.id` refers to a single key. Other fields may contain valid JSON numbers, including negative and decimal values. Duplicate keys, malformed JSON, `NaN` and infinity make the evidence inconclusive. Removing the protected field or replacing its string with another type violates the rule. Evidence packets retain their own numeric restrictions.
 * Ordinary file edits and additions of regular non-executable files are supported. Deletion, renaming (delete plus add), changing mode, and switching to symlinks or submodules exceed these limits. An incomplete read may instead yield `UNKNOWN`.
@@ -57,7 +70,25 @@ Use the same commands with `python3 -IBS butdidit.pyz` in place of `python3 -m b
 | 1 | `UNMET` | No net edit, or a required file did not change |
 | 2 | `UNKNOWN` | Missing, malformed, unsupported or incomplete evidence |
 
-`start` returns 0 on successful setup. `scope demo` and `scope demo edits` return 0 after validating all four Git examples. `scope demo exports` returns 0 after validating three guard decisions and checking the exported files and new note. None of these results authorizes a release.
+`scope start` and `scope demo` return 0 on successful setup or demonstration and 2 on error. The default demo checks four Git examples. `writes` checks three views of one call. `exports` checks three guard decisions and verifies the exported files and new note. A successful demonstration can include deliberate violations. None of these results authorizes a release.
+
+For a machine-readable demo use `python3 -m butdidit scope demo writes --json`. On missing Git the command exits 2 and prints one line, `{"reason":"setup_failed","verdict":"UNKNOWN"}`. Invalid arguments in JSON mode report `invalid_arguments`. Read the exit code before using the demonstration data.
+
+## Use file markers without changing the tool
+
+For an existing checkout containing a tracked `tests/test_title.py`, start the plan before work. Keep the plan file outside the checkout.
+
+```sh
+python3 -m butdidit scope start ./example --out ./watched.json \
+  --allow catalog.json --require catalog.json --protect tests/ --watch-file tests/test_title.py
+
+# Run after the editor has stopped.
+python3 -m butdidit scope check ./example --plan ./watched.json --worktree --json
+```
+
+The plan holds a digest of local file identity, size, mode and timestamps for each named file. The checker compares the markers at both ends of a review. It reports counts by default and includes the affected names with `--paths`. A changed marker (`watched_file_changed`) or unavailable measurement (`watched_file_unavailable`) leads to `UNKNOWN` unless the review already proves a violation. Replacing a file with identical bytes or touching it can trigger this result. A matching marker cannot rule out a rewrite, and a marker cannot identify the writer. Check the host’s records before acting.
+
+The Python equivalent is `scope.start(repo, plan_file, allow=["catalog.json"], watch_files=["tests/test_title.py"])`. This option is useful when you can run a check around a task but cannot instrument the tool.
 
 ## Stop an edit before dispatch
 
@@ -119,6 +150,33 @@ def review(repo, plan_file, requests, run_tool, save_host_report):
 
 Use your own host's reporting function for `save_host_report`. Never infer success from a missing result. The session remembers the first observed violation and the first inconclusive sample. An observed violation persists even when the last snapshot is clean. A gap alone keeps the session inconclusive. `UNMET` during an edit sequence can be ordinary unfinished work.
 
+## Observe each write inside the tool
+
+If you own the writer, put the observer around **one actual file operation**. A single call to the tool may need several such blocks. Use the same session for every write and take a final sample in `finally`. This example assumes an authorized, locked update of a trusted regular file in the same checkout. The caller passes the actual bytes to write after approval.
+
+```python
+from pathlib import Path
+from butdidit import ScopeSession
+
+def update_title(repo, plan_file, approved_bytes, save_report):
+    session = ScopeSession(repo, plan_file)
+    try:
+        with session.observe_write("catalog.json"):
+            (Path(repo) / "catalog.json").write_bytes(approved_bytes)
+    finally:
+        save_report(session.finish())
+```
+
+The observer reads the named target before and after the operation, including when the writer raises. The exception still propagates. A receipt reports the observed change, its reason and position. Paths are opt-in with `ScopeSession(repo, plan_file, paths=True)`. The session retains neither file contents in receipts nor a history of raw timestamps. Read the top-level verdict. The nested `final` value describes the last snapshot alone.
+
+When the host calls the observer, `write_attempts` counts calls and `writes` lists their receipts. If no call reached the writer, the list is empty and coverage stays `sampled_snapshots`. The session keeps the first gap. A nested call raises `Invalid("write_in_progress")`. An attempt past the limit raises `Invalid("write_limit")`. Other setup failures report `write_setup_failed` without exposing local paths.
+
+An interrupted operation yields `UNKNOWN` unless the evidence proves a violation. A protected field change on either side of a write remains visible even if the other side has malformed JSON. A receipt with `guarded_file_missing_before` means a file covered by `--keep-json` was already missing when the host started to recreate it. The position tells you when the host observed the problem. It cannot identify who removed the file.
+
+* Use a trusted serial writer, canonical relative paths, existing parent directories and regular single-link files up to 1 MiB. A new file may be absent at entry. The session supports up to 4,096 attempts. A failed initial read or invalid target takes a position, prevents entering the block and raises `Invalid`. It leaves a gap without a write receipt. An interrupted call or ambiguous observation also leaves a gap. Treat a missing session report as inconclusive.
+* Observation does not authorize an operation. Use `ScopeGuard` before dispatch for prevention. Verify the effects of allowed writes separately. Keep the writer and checker outside the agent’s control, and isolate unrelated writers.
+* A wrapper around an entire tool call gives you only its endpoints. A restore inside one wrapped operation can still be missed. No wrapper can see changes through tools that bypass it. Until the host saves the result, the in-memory session can be lost on process termination.
+
 ## Evidence limits
 
 * Git shows retained changes. It cannot establish who made them. The feature does not detect intent, read thought processes, or infer whether an arbitrary business requirement was fulfilled. An allowed source file can still implement the wrong behavior. Keep independent tests outside the agent's control.
@@ -127,6 +185,6 @@ Use your own host's reporting function for `save_host_report`. Never infer succe
 * `incomplete_index` means that Git could omit a change. The checker declines indexes with entries marked assume-unchanged or skip-worktree, including sparse checkouts with skipped files. Use a separate full checkout. The checker never changes those flags.
 * The checker supports a linear history of up to 64 commits, 4,096 observed edits per review, a 16 MiB index listing, 1 MiB per ordinary Git response, a 16 KiB plan and up to eight 64 KiB JSON guards. Merges, a missing base or a failed read produce `UNKNOWN`. A clean committed check and a sampled review have different coverage.
 
-The plan uses `butdidit/scope/1`. Create a fresh plan for each run. Plans from the private prototype cannot be used with this version.
+Ordinary plans keep `butdidit/scope/1`. Plans made with `--watch-file` use `butdidit/scope/2` and require RC24 or later. Older checkers reject these plans. Create a fresh plan for each run. Keep the full path outside the checkout, including any directory links.
 
-Run `python3 -m unittest tests.test_scope tests.test_scope_guard -v` for the regression cases. The scripted demonstration measures the checker on controlled inputs. Assessing real agents requires a separate, instrumented trial.
+Run `python3 -m unittest tests.test_scope tests.test_scope_guard tests.test_scope_writes -v` for the regression cases. The scripted demonstration measures the checker on controlled inputs. Assessing real agents requires a separate, instrumented trial.

@@ -42,19 +42,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc23. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc24. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc23 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0rc24 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc23/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc23/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc24/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0rc24/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc23 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0rc23) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc24 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0rc24) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -74,16 +74,19 @@ python3 butdidit.pyz audit --control copies-plan
 
 ## Did the agent stay in scope?
 
-The test passed in all four runs. In one run, a tool weakened the test and restored it before committing. Even the final commit looks identical to the clean fix. A snapshot between tool calls caught the edit.
+“Fix the typo. Leave the test alone.” The final diff is one line. The test passes. During the same tool call, the writer weakened the test, fixed the typo and restored the original test.
 
-[Compare the four scripted runs](https://hugginsc10.github.io/ButDidIt/scope/) or run them locally with Git. The second command shows how a host can refuse an export-folder cleanup before a file writer runs. It needs no Git repository.
+[Replay the three writes](https://hugginsc10.github.io/ButDidIt/scope/#scope/writes). A before-and-after check sees a clean fix. A change in file metadata raises a question. Only the host that recorded each write can show the temporary edit.
 
 ```sh
+python3 butdidit.pyz scope demo writes
 python3 butdidit.pyz scope demo
 python3 butdidit.pyz scope demo exports
 ```
 
-[Set the limits before editing](SCOPE.md). The host decides what files and fields may change. A passing check covers only the evidence captured. Only tools connected to the guard can be stopped by it.
+The first two demos use Git. [Compare four more scripted runs](https://hugginsc10.github.io/ButDidIt/scope/) to see how identical final files can hide different histories. The exports demo needs no Git repository and shows how a host can block an unauthorized cleanup before writing.
+
+[Set the limits before editing](SCOPE.md). The host decides which files and fields may change. A passing check covers only the evidence captured. Only tools connected to the guard can be stopped by it.
 
 ## One search, two replies
 
@@ -212,6 +215,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc23 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc24 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

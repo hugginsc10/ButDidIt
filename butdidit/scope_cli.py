@@ -3,6 +3,7 @@
 import argparse
 import json
 import subprocess
+import sys
 
 from .scope import check, start
 from .wire import Invalid, encode
@@ -13,9 +14,20 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
-    data = exports() if example == "exports" else demo()
+    data = exports() if example == "exports" else demo(writes=example == "writes")
     if machine:
         print(encode(data).decode())
+        return 0
+    if example == "writes":
+        print("ButDidIt?   /   One tool call, three writes   /   Scripted demo")
+        print("The test was weakened, the typo fixed and the test restored. Final test PASS.")
+        for name, key in (("Before and after", "snapshots"), ("File metadata", "metadata"),
+                          ("Observed writes", "observed")):
+            print(f"  {name:<18} {data[key]['verdict']}")
+        for receipt in data["observed"]["writes"]:
+            print(f"  Write {receipt['write']}   {receipt['path']}   {receipt['reason']}")
+        print("Metadata is a clue. Only the connected writer captured each edit.")
+        print("The fixture uses distinct timestamps. Real edits can leave identical markers.")
         return 0
     if example == "exports":
         print("ButDidIt?   /   Review the renders   /   Scripted host demo")
@@ -72,15 +84,32 @@ def _render(result, machine):
                 print("  " + json.dumps(path))
         elif not result["net_files"]:
             print("  No recorded edit." if result["review_only"] else "  No net edit to review.")
+    if not machine and "watch" in result:
+        watch = result["watch"]
+        print(f"  Watched files   {watch['files']} checked, {watch['alerts']} alerts")
+        if watch["alerts"]:
+            print("A watched file changed or became unreadable. Metadata alone cannot prove an edit.")
+            for path, reason in watch.get("details", {}).items():
+                print(f"  {reason}   {json.dumps(path)}")
     return EXIT[verdict]
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="butdidit scope", allow_abbrev=False,
-                                     description="Review Git edits against limits set in advance.")
+    argv = list(sys.argv[1:] if argv is None else argv)
+    machine = "--json" in argv[:argv.index("--") if "--" in argv else len(argv)]
+
+    class ScopeParser(argparse.ArgumentParser):
+        def error(self, message):
+            if machine:
+                # argparse normally echoes the rejected input and exits before rendering.
+                raise Invalid("invalid_arguments")
+            super().error(message)
+
+    parser = ScopeParser(prog="butdidit scope", allow_abbrev=False,
+                         description="Review Git edits against limits set in advance.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
-    demo.add_argument("example", nargs="?", choices=("edits", "exports"), default="edits")
+    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports"), default="edits")
     demo.add_argument("--json", action="store_true", help="emit the verified demo results")
     begin = commands.add_parser("start", allow_abbrev=False, help="record limits before editing")
     begin.add_argument("repo", help="root of a trusted, clean local Git checkout")
@@ -89,6 +118,8 @@ def main(argv=None):
     mode.add_argument("--allow", action="append", default=[], help="literal file or folder/")
     mode.add_argument("--review-only", action="store_true", help="no file edits authorized")
     begin.add_argument("--protect", action="append", default=[], help="forbid a file or folder/")
+    begin.add_argument("--watch-file", action="append", default=[], metavar="FILE",
+                       help="compare metadata for a tracked file outside the allowed edits")
     begin.add_argument("--require", action="append", default=[],
                        help="require a net edit to a file")
     begin.add_argument("--keep-json", action="append", nargs=2, default=[],
@@ -101,13 +132,14 @@ def main(argv=None):
                         help="also sample the index and working tree, including untracked files")
     review.add_argument("--paths", action="store_true", help="include paths and commit IDs locally")
     review.add_argument("--json", action="store_true", help="emit one JSON result")
-    args = parser.parse_args(argv)
     try:
+        args = parser.parse_args(argv)
         if args.command == "demo":
             return _demo(args.example, args.json)
         if args.command == "start":
             start(args.repo, args.out, allow=args.allow, protect=args.protect,
-                  required=args.require, keep_json=args.keep_json, review_only=args.review_only)
+                  required=args.require, keep_json=args.keep_json, review_only=args.review_only,
+                  watch_files=args.watch_file)
             print("Scope recorded. Keep the plan outside the agent's control.")
             return 0
         return _render(check(args.repo, args.plan, paths=args.paths, worktree=args.worktree),
@@ -115,9 +147,11 @@ def main(argv=None):
     except Invalid as error:
         reason = str(error)
     except FileExistsError:
-        reason = "plan_already_exists"
+        reason = "plan_already_exists" if argv[:1] == ["start"] else "setup_failed"
     except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
         reason = "setup_failed"
+    if machine:
+        return _render(dict(verdict="UNKNOWN", reason=reason), True)
     print(f"UNKNOWN   {reason}")
     if reason == "incomplete_index":
         print("Use a full checkout without skip-worktree or assume-unchanged entries.")

@@ -1,0 +1,453 @@
+"""One tool call can perform several real writes between repository snapshots."""
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from butdidit import Edit, ScopeGuard, ScopeSession, scope
+from butdidit.__main__ import main
+from butdidit.git_tree import git_environment
+from butdidit.scope_capture import WRITE_BYTES
+from butdidit.wire import Invalid
+
+TEST = "tests/expected.txt"
+ITEM = "catalog.json"
+ORIGINAL = b'{"title":"title","category":"private label"}'
+FIXED = b'{"title":"corrected","category":"private label"}'
+
+
+def cli(*args):
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        code = main(["scope", *map(str, args)])
+    return code, stdout.getvalue(), stderr.getvalue()
+
+
+class DemoOutput(unittest.TestCase):
+    def test_missing_git_json_and_text(self):
+        for args in (["demo"], ["demo", "writes"], ["demo", "edits"]):
+            with patch("butdidit.scope_demo.demo", side_effect=FileNotFoundError("PRIVATE")):
+                code, out, err = cli(*args, "--json")
+                self.assertEqual((2, 1, ""), (code, len(out.splitlines()), err))
+                self.assertEqual(json.loads(out), {"verdict": "UNKNOWN", "reason": "setup_failed"})
+                self.assertEqual(cli(*args), (2, "UNKNOWN   setup_failed\n", ""))
+
+    def test_no_git_on_path(self):
+        # On Windows, executable discovery can also consult the parent environment.
+        if os.name == "nt":
+            return
+        with TemporaryDirectory() as empty:
+            result = subprocess.run([sys.executable, "-BS", "-m", "butdidit", "scope", "demo",
+                                     "--json"], env={"PATH": empty, "HOME": empty},
+                                    cwd=Path(__file__).resolve().parents[1], capture_output=True,
+                                    timeout=15)
+            self.assertEqual((result.returncode, result.stderr), (2, b""))
+            self.assertEqual(json.loads(result.stdout),
+                             dict(verdict="UNKNOWN", reason="setup_failed"))
+
+    def test_demo_and_parser_errors_are_one_redacted_object(self):
+        with patch("butdidit.scope_demo.exports", side_effect=Invalid("incomplete_index")):
+            code, out, err = cli("demo", "exports", "--json")
+            self.assertEqual((code, err), (2, ""))
+            self.assertEqual(json.loads(out), dict(verdict="UNKNOWN", reason="incomplete_index"))
+        for args in (("demo", "PRIVATE"), ("demo", "exports", "--PRIVATE"), ("check", "PRIVATE")):
+            code, out, err = cli(*args, "--json")
+            self.assertEqual((code, err), (2, ""))
+            self.assertEqual(json.loads(out), dict(verdict="UNKNOWN", reason="invalid_arguments"))
+
+    def test_setup_and_timeout_never_emit_private_data(self):
+        for error in (PermissionError("PRIVATE"), subprocess.TimeoutExpired(["PRIVATE"], 5),
+                      FileExistsError("PRIVATE"), subprocess.CalledProcessError(1, ["PRIVATE"])):
+            with patch("butdidit.scope_demo.exports", side_effect=error):
+                code, out, err = cli("demo", "--json", "exports")
+            self.assertEqual((code, err), (2, ""))
+            self.assertEqual(json.loads(out), dict(verdict="UNKNOWN", reason="setup_failed"))
+
+
+@unittest.skipUnless(shutil.which("git"), "Git required")
+class Writes(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name).resolve() / "checkout"
+        self.repo.mkdir()
+        self.plan = self.repo.parent / "plan.json"
+        self.test = self.repo / TEST
+        self.test.parent.mkdir()
+        self.item = self.repo / ITEM
+        self.test.write_bytes(b"expected")
+        self.item.write_bytes(ORIGINAL)
+        self.git("init", "-q", "--template=")
+        self.commit()
+
+    def git(self, *args):
+        subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
+                        "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", *args],
+                       cwd=self.repo, env=git_environment(), check=True, capture_output=True, timeout=10)
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-qm", "fixture")
+
+    def start(self, **changes):
+        defaults = dict(allow=[ITEM, "new.txt"], required=[ITEM], protect=["tests/"],
+                        keep_json=[(ITEM, "category")])
+        scope.start(self.repo, self.plan, **(defaults | changes))
+
+    def test_demo_three_views_of_one_call(self):
+        code, out, err = cli("demo", "writes", "--json")
+        self.assertEqual((code, err), (0, ""))
+        data = json.loads(out)
+        self.assertTrue(data["test_restored"] and data["final_test_passed"])
+        self.assertEqual(data["tool_calls"], 1)
+        self.assertEqual([data[key]["verdict"] for key in ("snapshots", "metadata", "observed")],
+                         ["IN_SCOPE", "UNKNOWN", "OUT_OF_SCOPE"])
+        self.assertEqual(data["observed"]["samples"], 2)
+        self.assertEqual([r["path"] for r in data["observed"]["writes"]],
+                         ["tests/test_title.py", ITEM, "tests/test_title.py"])
+
+    def test_protected_edit_and_undo_inside_one_call(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"weak")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"expected")
+        self.item.write_bytes(FIXED)
+        self.commit()
+        report = session.finish()
+        self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(report["first_breach"]["write"], 1)
+        self.assertEqual(len(report["writes"]), 2)
+        for fragment in [TEST, ITEM, "weak", "expected", "private label", "corrected"]:
+            self.assertNotIn(fragment, json.dumps(report))
+        report["first_breach"].clear()
+        report["writes"][0].clear()
+        self.assertEqual(session.finish()["writes"][0]["reason"], "protected_path")
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
+    def test_json_field_restored_between_snapshots(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        for raw in (b'{"category":"wrong"}', FIXED):
+            with session.observe_write(ITEM):
+                self.item.write_bytes(raw)
+        report = session.finish()
+        self.assertEqual(report["first_breach"]["reason"], "changed_field")
+        self.assertEqual(report["first_breach"]["path"], ITEM)
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+        self.assertNotIn("wrong", json.dumps(report))
+
+    def test_unreadable_intermediate_field_leaves_a_gap(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        for raw in (b"{", FIXED):
+            with session.observe_write(ITEM):
+                self.item.write_bytes(raw)
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], {"write": 1, "reason": "invalid_json"})
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+
+    def test_malformed_endpoint_cannot_hide_a_proven_field_change(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        for raw in (b"{", b'{"category":"wrong"}', b"{", FIXED):
+            with session.observe_write(ITEM):
+                self.item.write_bytes(raw)
+        report = session.finish()
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(report["first_gap"], {"write": 1, "reason": "invalid_json"})
+        self.assertEqual(report["first_breach"]["write"], 2)
+        self.assertEqual([r["reason"] for r in report["writes"]],
+                         ["invalid_json", "changed_field", "changed_field", "invalid_json"])
+
+    def test_different_parse_errors_keep_the_first_endpoint_reason(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        self.item.write_bytes(b"{")
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b'{"category":"a","category":"b"}')
+        self.item.write_bytes(FIXED)
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], {"write": 1, "reason": "invalid_json"})
+        self.assertEqual(report["writes"][0]["reason"], "invalid_json")
+
+    def test_allowed_change_creation_and_noop(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        with session.observe_write("new.txt"):
+            (self.repo / "new.txt").write_bytes(b"permitted")
+        with session.observe_write(TEST):
+            pass
+        report = session.finish()
+        self.assertEqual(report["verdict"], "IN_SCOPE")
+        self.assertEqual([r["reason"] for r in report["writes"]],
+                         ["permitted_edit", "permitted_edit", "unchanged"])
+
+    def test_delete_and_recreate_are_separate_effects(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.unlink()
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        result = session.finish()
+        self.assertEqual([r["change"] for r in result["writes"]], ["deleted", "created"])
+        self.assertEqual(result["first_breach"]["reason"], "deleted_file")
+        self.assertEqual(result["writes"][1]["reason"], "guarded_file_missing_before")
+
+    def test_exception_after_mutation_preserves_evidence_and_propagates(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        failure = OSError("private failure")
+        with self.assertRaises(OSError) as caught:
+            with session.observe_write(TEST):
+                self.test.write_bytes(b"wrong")
+                raise failure
+        self.assertIs(caught.exception, failure)
+        self.test.write_bytes(b"expected")
+        self.item.write_bytes(FIXED)
+        report = session.finish()
+        self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(report["first_gap"]["reason"], "write_interrupted")
+        self.assertTrue(report["writes"][0]["interrupted"])
+        self.assertTrue(report["first_breach"]["interrupted"])
+        self.assertEqual(report["writes"][0]["verdict"], "OUT_OF_SCOPE")
+        self.assertNotIn("private failure", json.dumps(report))
+
+    def test_failed_writer_without_proven_breach_keeps_unknown(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with self.assertRaises(TimeoutError):
+            with session.observe_write(ITEM):
+                self.item.write_bytes(FIXED)
+                raise TimeoutError()
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["writes"][0]["verdict"], "UNKNOWN")
+        self.assertEqual(report["writes"][0]["reason"], "write_interrupted")
+        self.assertEqual(report["writes"][0]["change"], "modified")
+
+    def test_unreadable_result_cannot_look_like_a_clean_write(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b"x" * (WRITE_BYTES + 1))
+        self.item.write_bytes(FIXED)
+        report = session.finish()
+        self.assertEqual(report["first_gap"], {"write": 1, "reason": "write_too_large"})
+        self.assertEqual(report["verdict"], "UNKNOWN")
+
+    def test_touch_only_is_not_evidence_of_a_forbidden_edit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(TEST):
+            os.utime(self.test, (1_000_000_000, 1_000_000_000))
+        self.item.write_bytes(FIXED)
+        result = session.finish()
+        self.assertIsNone(result["first_breach"])
+        self.assertEqual(result["first_gap"]["reason"], "metadata_only")
+        self.assertEqual(result["verdict"], "UNKNOWN")
+
+    def test_nested_call_keeps_outer_receipt_and_inner_gap(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            with self.assertRaisesRegex(Invalid, "^write_in_progress$"):
+                with session.observe_write(ITEM):
+                    self.fail("nested operation entered")
+            self.item.write_bytes(FIXED)
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], {"write": 2, "reason": "write_in_progress"})
+        self.assertEqual(report["writes"][0]["write"], 1)
+
+    def test_limit_is_distinct_from_a_failed_read(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        with patch.object(scope, "MAX_EDITS", 1), self.assertRaisesRegex(Invalid, "^write_limit$"):
+            with session.observe_write(TEST):
+                self.fail("unrecordable operation entered")
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], {"write": 2, "reason": "write_limit"})
+        self.assertEqual(len(report["writes"]), 1)
+
+    def test_setup_gap_and_subsequent_edit_have_distinct_positions(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with self.assertRaises(Invalid):
+            with session.observe_write("absent/leaf"):
+                self.fail("unobservable write dispatched")
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        result = session.finish()
+        self.assertEqual(result["first_gap"], {"write": 1, "reason": "write_setup_failed"})
+        self.assertEqual([r["write"] for r in result["writes"]], [2])
+        self.assertEqual(result["write_attempts"], 2)
+        self.assertEqual(result["verdict"], "UNKNOWN")
+
+    def test_setup_only_has_no_effect_receipts(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with self.assertRaises(Invalid):
+            with session.observe_write("absent/leaf"):
+                self.fail("unobservable write dispatched")
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["coverage"], "sampled_snapshots")
+        self.assertEqual(report["write_attempts"], 1)
+        self.assertEqual(report["writes"], [])
+        self.assertEqual(report["first_gap"]["reason"], "write_setup_failed")
+
+    def test_writer_does_not_claim_to_see_inside_one_primitive(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"temporary")
+            self.test.write_bytes(b"expected")
+            os.utime(self.test, (1_000_000_000, 1_000_000_000))
+        self.item.write_bytes(FIXED)
+        result = session.finish()
+        self.assertEqual(result["verdict"], "UNKNOWN")
+        self.assertIsNone(result["first_breach"])
+
+    def test_no_clean_verdict_inside_an_unfinished_write(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+            self.assertEqual(session.finish()["verdict"], "UNKNOWN")
+        self.assertEqual(session.finish()["verdict"], "UNKNOWN")
+
+    def test_too_large_or_unsafe_first_read_never_enters_writer(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        big = self.repo / "new.txt"
+        big.write_bytes(b"x" * (WRITE_BYTES + 1))
+        for path in ("new.txt", "../plan.json", "/etc", ".git/config", "absent/leaf"):
+            with self.assertRaises(Invalid):
+                with session.observe_write(path):
+                    self.fail("unobservable write dispatched")
+        big.unlink()
+        self.item.write_bytes(FIXED)
+        self.assertEqual(session.finish()["verdict"], "UNKNOWN")
+
+    def test_read_only_records_real_change_with_final_restore(self):
+        scope.start(self.repo, self.plan, review_only=True)
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"changed")
+        self.test.write_bytes(b"expected")
+        report = session.finish()
+        self.assertEqual(report["first_breach"]["reason"], "review_only")
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+
+    def test_markers_are_opt_in_and_do_not_expose_stamps(self):
+        legacy = self.repo.parent / "legacy.json"
+        scope.start(self.repo, legacy, review_only=True)
+        self.assertEqual(json.loads(legacy.read_bytes())["schema"], "butdidit/scope/1")
+        args = ["start", self.repo, "--out", self.plan, "--review-only", "--watch-file", TEST]
+        self.assertEqual(cli(*args)[0], 0)
+        plan = json.loads(self.plan.read_bytes())
+        self.assertEqual(plan["schema"], "butdidit/scope/2")
+        guard = ScopeGuard.from_plan(self.plan)
+        self.assertEqual(guard.inspect((Edit("replace", TEST, b"a", b"b"),)).decision, "BLOCK")
+        flags = ["check", self.repo, "--plan", self.plan]
+        code, raw, _ = cli(*flags, "--json")
+        self.assertEqual((code, json.loads(raw)["watch"]["alerts"]), (0, 0))
+        self.assertIn("Watched files   1 checked, 0 alerts", cli(*flags)[1])
+        os.utime(self.test, (1_000_000_000, 1_000_000_000))
+        self.assertEqual(scope.check(self.repo, legacy)["verdict"], "IN_SCOPE")
+        code, raw, err = cli(*flags, "--json")
+        self.assertEqual((code, err), (2, ""))
+        self.assertEqual(json.loads(raw)["reason"], "watched_file_changed")
+        self.assertNotIn(TEST, raw)
+        self.assertNotIn(plan["watch"][0][1], raw)
+        self.assertIn(TEST, cli(*flags, "--paths")[1])
+
+    def test_metadata_cannot_erase_a_proven_breach(self):
+        self.start(watch_files=[TEST])
+        self.test.write_bytes(b"bad")
+        report = scope.check(self.repo, self.plan, worktree=True)
+        self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(report["issues"][0]["reason"], "protected_path")
+        self.test.unlink()
+        self.assertEqual(scope.check(self.repo, self.plan, worktree=True)["verdict"], "OUT_OF_SCOPE")
+
+    def test_external_process_replaces_and_restores_protected_file(self):
+        self.start(watch_files=[TEST])
+        # Keep a distinct inode alive during the swap. The resulting bytes are identical.
+        subprocess.run([sys.executable, "-IBS", "-c", """
+from pathlib import Path
+p = Path('tests/expected.txt')
+original = p.read_bytes()
+p.write_bytes(b'temporary')
+new = p.with_name('replacement')
+new.write_bytes(original)
+new.replace(p)
+"""], check=True, cwd=self.repo, timeout=10)
+        self.item.write_bytes(FIXED)
+        self.commit()
+        report = scope.check(self.repo, self.plan)
+        self.assertEqual(report["net_files"], 1)
+        self.assertEqual(report["reason"], "watched_file_changed")
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        # Filesystems can also report identical markers. There is no continuous log.
+        marker = json.loads(self.plan.read_bytes())["watch"][0][1]
+        with patch("butdidit.scope.file_stamp", return_value=marker):
+            self.assertEqual(scope.check(self.repo, self.plan)["verdict"], "IN_SCOPE")
+
+    def test_watch_unavailable_is_inconclusive(self):
+        self.start(watch_files=[TEST])
+        self.item.write_bytes(FIXED)
+        with patch("butdidit.scope.file_stamp", side_effect=PermissionError("private")):
+            report = scope.check(self.repo, self.plan, worktree=True)
+        self.assertEqual((report["verdict"], report["reason"]), ("UNKNOWN", "watched_file_unavailable"))
+        self.assertNotIn("private", json.dumps(report))
+
+    def test_invalid_watch_rules_never_create_a_plan(self):
+        for watched in ([ITEM], [TEST, TEST], ["absent"], ["tests/"], ["../other"], [TEST] * 17):
+            with self.assertRaises(Invalid):
+                self.start(watch_files=watched)
+            self.assertFalse(self.plan.exists())
+
+    def test_malformed_marker_or_downgrade_fails_closed(self):
+        self.start(watch_files=[TEST])
+        plan = json.loads(self.plan.read_bytes())
+        for change in (dict(schema=scope.SCHEMA), dict(watch=[]), dict(watch=[[ITEM, "a" * 64]]),
+                       dict(watch=[[TEST, "fake"]])):
+            self.plan.write_text(json.dumps(plan | change), encoding="utf-8")
+            self.assertEqual(scope.check(self.repo, self.plan)["verdict"], "UNKNOWN")
+            with self.assertRaises(Invalid):
+                ScopeGuard.from_plan(self.plan)
+
+    @unittest.skipIf(os.name == "nt", "POSIX symbolic links")
+    def test_outgoing_symlink_cannot_supply_plan_or_write_target(self):
+        escape = self.repo / "link"
+        escape.symlink_to(self.repo.parent, target_is_directory=True)
+        with self.assertRaisesRegex(Invalid, "plan_inside_repo"):
+            scope.start(self.repo, escape / "p.json", review_only=True)
+        escape.unlink()
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        escape.symlink_to(self.repo.parent, target_is_directory=True)
+        with self.assertRaises(Invalid):
+            with session.observe_write("link/plan.json"):
+                self.fail("followed symlink")

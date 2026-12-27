@@ -23,10 +23,13 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 - `site/dist/client/` is the default static preview. `site/ButDidIt.html` is a single-file build with local media, fonts, application code and downloads.
 - `site/public/SHA256SUMS.txt` lists relative hashes for the distributable files. The standalone build also embeds the checksum file itself.
-- The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag, pre-rendered static HTML for the home page and each of the eight subpath views (`/zero-seen/`, `/rc19-results/`, `/challenge/`, `/pipeline/`, `/release-gate/`, `/lab/`, `/results/`, `/one-receipt/`), JSON-LD structured data, `robots.txt`, and `sitemap.xml`. Hash URLs (`#challenge`, `#results`, etc.) remain supported as aliases online and in the standalone file. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
+- The standard preview and standalone file contain a robots exclusion directive. `npm run build:indexable` generates a separate, local `dist/indexable/` without that tag, pre-rendered static HTML for the home page and each of the nine subpath views (`/zero-seen/`, `/rc19-results/`, `/challenge/`, `/pipeline/`, `/release-gate/`, `/lab/`, `/results/`, `/one-receipt/`, `/scope/`) and JSON-LD structured data. Hash URLs (`#challenge`, `#results`, etc.) remain supported as aliases online and in the standalone file. No build step publishes anything. The exclusion is an indexing preference. Keep private files on the local machine.
+- The indexable build writes the same sitemap to `sitemap.xml` and `butdidit-sitemap.xml`. Keep the original `sitemap.xml` URL in `robots.txt`. From `site/`, run `python3 -IBS scripts/verify.py --root dist/indexable` to check that both copies match byte for byte and list all ten public pages.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
 
 ## Real agent results
+
+The [scripted retry](https://hugginsc10.github.io/ButDidIt/scope/#scope/receipts) uses the packaged CLI’s output from `scope demo receipts --json`. The [live write study](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) uses separate per-task counts in `site/src/scope-study.json`. See the [task definitions](SCOPE.md#live-study-design). The study has two groups of 56 sessions. Do not add them to each other or to the earlier pilots.
 
 The [results page](https://hugginsc10.github.io/ButDidIt/#results) shows 40 live sessions from December 24, 2026. Four clients each ran the ten lab tasks once on an RC14 candidate. The data in `src/pilotResults.json` holds counts, calls, decisions and exit codes. It has no conversations, paths or run IDs. The page computes its totals from that file, and `tests/results.test.mjs` checks them.
 
@@ -116,7 +119,7 @@ python3 -m unittest discover -s site/tests -v
 
 The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, both standalone SQLite demos and the source ZIP byte for byte with the website downloads built in the same job.
 
-A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. The tag is `v` plus the toolkit version, and [the release notes](RELEASE_NOTES.md) are the release text. When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
+A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc25` maps to `v0.1.0-rc.25`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
 
 ## Recreate or update the recordings
 

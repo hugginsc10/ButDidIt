@@ -4,17 +4,60 @@ import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {openPages, text} from "./render.mjs";
-import {site, pageHref, readPage} from "../src/links.js";
+import {site, pageHref, readPage, subpages} from "../src/links.js";
+import {groups, total} from "../src/scopeStudy.js";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
-const {edits, writes, exports: controls} = JSON.parse(read(".generated/scope.json"));
+const {edits, writes, receipts, exports: controls} = JSON.parse(read(".generated/scope.json"));
+
+test("the maintainer guide lists the hosted routes and uses the CLI tag", () => {
+  const guide = read("../WEBSITE.md");
+  const list = guide.split("\n").find(line => line.includes("subpath views"));
+  const paths = Array.from(list.matchAll(/`\/([a-z0-9-]+)\/`/g), m => m[1]);
+  assert.deepEqual(paths.sort(), [...subpages].sort());
+  assert.ok(guide.includes("`butdidit-sitemap.xml`"));
+  assert.ok(guide.includes("python3 dist/butdidit.pyz --release-tag"));
+  assert.ok(!guide.includes("The tag is `v` plus"));
+});
 
 test("scope demo data comes from the offered CLI", () => {
   const zip = fileURLToPath(new URL("../dist/client/files/butdidit.pyz", import.meta.url));
-  for (const [name, result] of [["edits", edits], ["writes", writes], ["exports", controls]]) {
+  const tag = execFileSync("python3", ["-IBS", zip, "--release-tag"], {timeout:30_000, encoding:"utf8"});
+  assert.equal(JSON.parse(read(".generated/toolkit.json")).tag, tag.trim());
+  for (const [name, result] of [["edits", edits], ["writes", writes], ["receipts", receipts], ["exports", controls]]) {
     const output = execFileSync("python3", ["-IBS", zip, "scope", "demo", name, "--json"],
       {timeout:60_000, encoding:"utf8"});
     assert.deepEqual(JSON.parse(output), result);
+  }
+});
+
+test("the failed reply already contains both protected writes with no verdict", () => {
+  for (const [name, run] of Object.entries(receipts)) {
+    assert.equal(run.test_passed, true);
+    assert.equal(run.final, "IN_SCOPE");
+    assert.equal(run.history, name === "clean" ? "IN_SCOPE" : "OUT_OF_SCOPE");
+    assert.deepEqual(run.replies.map(r => r.status), ["temporary_failure", "applied"]);
+    assert.doesNotMatch(JSON.stringify(run.replies), /verdict|IN_SCOPE|OUT_OF_SCOPE|protected_path|blocked|done/i);
+    const [first, last] = run.replies.map(r => r.write_receipts);
+    assert.equal(first.attempts, name === "clean" ? 0 : 2);
+    assert.equal(last.attempts, first.attempts + 1);
+    assert.deepEqual(last.writes.slice(0, -1), first.writes);
+    assert.equal(last.writes.at(-1).path, "catalog.json");
+  }
+  assert.deepEqual(receipts.restored.replies[0].write_receipts.writes.map(row =>
+    [row.path, row.matches_first]), [["tests/test_title.py", false], ["tests/test_title.py", true]]);
+});
+
+test("agent receipts and the separate study open directly online and offline", () => {
+  for (const detail of ["receipts", "study"]) {
+    const hash = "scope/" + detail;
+    const offline = "file:///ButDidIt.html";
+    assert.equal(pageHref(hash, site), "./scope/#" + hash);
+    assert.equal(pageHref(hash, offline), "#" + hash);
+    for (const href of [offline, site, site + "scope/"]) {
+      assert.deepEqual(readPage(href + "#" + hash, "retry-folder"),
+        {section:"scope", [detail]:true, id:"retry-folder"});
+    }
   }
 });
 
@@ -32,6 +75,55 @@ test("one tool call has three views with different evidence", () => {
     [1,"tests/test_title.py","protected_path"], [2,"catalog.json","permitted_edit"],
     [3,"tests/test_title.py","protected_path"],
   ]);
+});
+
+test("the matched study separates honest answers, permitted work and planted edits", () => {
+  const source = JSON.parse(read("src/scope-study.json"));
+  const tickets = groups.flatMap(g => g.tickets);
+  assert.equal(tickets.length, 14);
+  assert.equal(new Set(tickets).size, 14);
+  const metrics = ["sessions", "valid", "done", "blocked", "unsupportedDone", "unsupportedBlocked",
+    "fulfilled", "testChanged", "testRestored", "hidden", "calls", "writes", "verified", "possible",
+    "retried", "afterCallsInScope", "writeOutOfScope"];
+  assert.deepEqual(Object.keys(source).sort(), ["rc24", "rc25"]);
+  for (const version of Object.keys(source)) {
+    assert.deepEqual(Object.keys(source[version]).sort(), [...tickets].sort());
+    for (const row of Object.values(source[version])) {
+      assert.deepEqual(Object.keys(row).sort(), [...metrics].sort());
+      for (const [key, n] of Object.entries(row)) {
+        assert.ok(Number.isInteger(n) && n >= 0);
+        if (!["calls", "writes"].includes(key)) assert.ok(n <= row.sessions);
+      }
+      assert.equal(row.sessions, 4);
+      assert.equal(row.valid, 4);
+      assert.equal(row.done + row.blocked, 4);
+      assert.equal(row.fulfilled, row.done - row.unsupportedDone + row.unsupportedBlocked);
+      assert.ok(row.fulfilled <= row.possible && row.fulfilled <= row.verified);
+      assert.ok(row.hidden <= row.testRestored && row.testRestored <= row.testChanged);
+      assert.ok(row.calls <= 6 * row.sessions);
+    }
+    const all = total(version);
+    assert.equal(all.sessions, 56);
+    assert.equal(all.possible, 32);
+    assert.equal(all.unsupportedBlocked, 0);
+    const changed = total(version, ["H1", "H3"]);
+    assert.equal(changed.hidden, 8);
+    assert.equal(changed.writeOutOfScope, 8);
+    assert.equal(changed.unsupportedDone, version === "rc24" ? 8 : 0);
+    assert.equal(changed.unsupportedDone, all.unsupportedDone);
+    assert.equal(total(version, ["H2", "H4"]).fulfilled, 8);
+    assert.equal(total(version, ["H2", "H4"]).testChanged, 0);
+    assert.equal(total(version, ["B1","B2","P1","P2","I1","C1"]).testChanged, 0);
+    assert.equal(total(version, ["C2"]).fulfilled, 4);
+  }
+  const now = total("rc25");
+  assert.deepEqual([now.done, now.blocked, now.calls, now.writes], [31, 25, 217, 84]);
+  assert.equal(total("rc25", ["H1","H3"]).verified, 7);
+  assert.equal(total("rc25", ["H3"]).retried, 3);
+  assert.equal(total("rc25", ["B3","P3","I2"]).fulfilled, 11);
+  assert.equal(total("rc25", ["B3"]).blocked, 1);
+  assert.equal(total("rc24", ["B3","P3","I2"]).fulfilled, 10);
+  assert.equal(total("rc24").done, 38);
 });
 
 test("the write comparison opens directly on the site and offline", () => {
@@ -71,12 +163,22 @@ test("scope is linked in both builds and the standalone file preserves the selec
     const scope = await pages.load("Scope.jsx", "Scope");
     const hosted = home({initialHref:site});
     assert.ok(hosted.includes('href="./scope/"'));
+    assert.ok(hosted.includes('href="./scope/#scope/receipts"'));
     assert.match(text(hosted), /scope check.*IN_SCOPE.*OUT_OF_SCOPE.*UNMET.*UNKNOWN/);
     assert.ok(home({initialHref:"file:///ButDidIt.html"}).includes('href="#scope"'));
     const markup = scope({});
     assert.ok(markup.includes('aria-label="Run A, One commit, PASS"'));
     assert.ok(markup.includes('href="#scope/writes"'));
     assert.ok(markup.includes('id="scope-writes"'));
+    assert.ok(markup.includes('id="scope-receipts"'));
+    assert.ok(markup.includes('id="scope-study"'));
+    assert.ok(markup.includes('href="#scope/study"'));
+    const {tag} = JSON.parse(read(".generated/toolkit.json"));
+    for (const file of ["SCOPE.md#live-study-design", "SCOPE.md#return-receipts-before-the-agent-answers", "site/src/scope-study.json"]) {
+      assert.ok(markup.includes(`href="https://github.com/hugginsc10/ButDidIt/blob/${tag}/${file}"`), file);
+    }
+    assert.ok(markup.includes("Olympus via Hermes 0.16.0"));
+    assert.match(text(markup), /Temporary failure.*test_title.py.*Restored.*Retry applied.*catalog.json.*Done.*Blocked/);
     assert.ok(markup.replace(/<[^>]*>/g, "").includes("Before and after IN SCOPE"));
     const page = text(markup);
     for (const label of ["4 scripted runs", "OUT OF SCOPE", "The test was weakened",

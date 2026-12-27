@@ -46,7 +46,9 @@ test("each timing offers its own kit with the version we ship", () => {
       assert.ok(!html.includes("retry-" + other + ".zip"), other);
     }
   }
-  assert.match(toolkit.version, /^\d+\.\d+\.\d+rc\d+$/);
+  assert.match(toolkit.version, /^\d+\.\d+\.\d+(?:rc\d+)?$/);
+  const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
+  assert.ok(readme.includes("/releases/tag/" + toolkit.tag + ")"));
   for (const bad of ["", "constructor", "later"]) {
     for (const read of [kit, pair, receiptChecks]) assert.throws(() => read(bad), RangeError);
   }

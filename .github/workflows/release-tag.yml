@@ -1,0 +1,31 @@
+name: Release tag
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Verify release tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Match Git, Python, the downloadable CLI and public links
+        run: |
+          set -eu
+          expected=$(python -m butdidit --release-tag)
+          echo "Expected $expected, received $GITHUB_REF_NAME"
+          test "$GITHUB_REF_NAME" = "$expected"
+          python -IBS site/scripts/package.py --toolkit
+          test "$(python -IBS dist/butdidit.pyz --release-tag)" = "$expected"
+          test "$(python -IBS dist/butdidit.pyz --version)" = "$(python -m butdidit --version)"
+          python -m unittest discover -s tests -p test_docs.py -v

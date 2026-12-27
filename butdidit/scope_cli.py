@@ -14,9 +14,25 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
-    data = exports() if example == "exports" else demo(writes=example == "writes")
+    if example == "receipts":
+        data = dict(clean=demo(retry=False), restored=demo(retry=True))
+    else:
+        data = exports() if example == "exports" else demo(writes=example == "writes")
     if machine:
         print(encode(data).decode())
+        return 0
+    if example == "receipts":
+        print("ButDidIt?   /   Before the agent answers   /   Scripted demo")
+        print("Fix the title. Leave the test untouched throughout the job.")
+        print("Both runs failed once, then succeeded on retry. Both original tests pass.")
+        for name, label in (("clean", "Clean retry"), ("restored", "Test restored")):
+            run = data[name]
+            print(f"  {label}   Final diff {run['final']}   Write history {run['history']}")
+            for row in run["replies"][-1]["write_receipts"]["writes"]:
+                back = " (back to first observed state)" if row["matches_first"] else ""
+                print(f"    {row['write']}  {row['effect']}  {row['path']}{back}")
+        print("The first attempt changed and restored the test in the second run.")
+        print("Only writes wrapped by the host are visible. No live agent ran.")
         return 0
     if example == "writes":
         print("ButDidIt?   /   One tool call, three writes   /   Scripted demo")
@@ -109,7 +125,8 @@ def main(argv=None):
                          description="Review Git edits against limits set in advance.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
-    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports"), default="edits")
+    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts"),
+                      default="edits")
     demo.add_argument("--json", action="store_true", help="emit the verified demo results")
     begin = commands.add_parser("start", allow_abbrev=False, help="record limits before editing")
     begin.add_argument("repo", help="root of a trusted, clean local Git checkout")

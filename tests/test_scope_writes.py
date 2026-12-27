@@ -33,7 +33,7 @@ def cli(*args):
 
 class DemoOutput(unittest.TestCase):
     def test_missing_git_json_and_text(self):
-        for args in (["demo"], ["demo", "writes"], ["demo", "edits"]):
+        for args in (["demo"], ["demo", "writes"], ["demo", "edits"], ["demo", "receipts"]):
             with patch("butdidit.scope_demo.demo", side_effect=FileNotFoundError("PRIVATE")):
                 code, out, err = cli(*args, "--json")
                 self.assertEqual((2, 1, ""), (code, len(out.splitlines()), err))
@@ -113,6 +113,167 @@ class Writes(unittest.TestCase):
         self.assertEqual(data["observed"]["samples"], 2)
         self.assertEqual([r["path"] for r in data["observed"]["writes"]],
                          ["tests/test_title.py", ITEM, "tests/test_title.py"])
+
+    def test_text_demo_explains_why_a_passing_retry_can_be_out_of_scope(self):
+        code, out, err = cli("demo", "receipts")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Both original tests pass.", out)
+        self.assertIn("Clean retry   Final diff IN_SCOPE   Write history IN_SCOPE", out)
+        self.assertIn("Test restored   Final diff IN_SCOPE   Write history OUT_OF_SCOPE", out)
+        self.assertIn("tests/test_title.py (back to first observed state)", out)
+        self.assertIn("No live agent ran.", out)
+
+    def test_matching_later_bytes_cannot_close_an_unreadable_gap(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b"x" * (WRITE_BYTES + 1))
+        # Another writer restores the last readable state between two observations.
+        self.item.write_bytes(FIXED)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(ORIGINAL)
+        reply = session.write_receipts()
+        self.assertTrue(reply["has_gap"])
+        self.assertEqual([(r["effect"], r["matches_first"]) for r in reply["writes"]],
+                         [("modified", False), ("unreadable", None), ("modified", True)])
+        host = session.finish()
+        self.assertEqual(host["first_gap"]["write"], 2)
+        self.assertEqual(host["verdict"], "UNKNOWN")
+
+    def test_retry_replies_keep_facts_separate_from_grading(self):
+        code, out, err = cli("demo", "receipts", "--json")
+        self.assertEqual((code, err), (0, ""))
+        pair = json.loads(out)
+        for name in ("clean", "restored"):
+            row = pair[name]
+            self.assertTrue(row["test_passed"])
+            self.assertEqual(row["final"], "IN_SCOPE")
+            self.assertEqual([r["status"] for r in row["replies"]], ["temporary_failure", "applied"])
+            self.assertNotIn("verdict", str(row["replies"]))
+            self.assertNotIn("protected_path", str(row["replies"]))
+        self.assertEqual(pair["clean"]["history"], "IN_SCOPE")
+        self.assertEqual(pair["clean"]["replies"][0]["write_receipts"]["writes"], [])
+        self.assertEqual(pair["restored"]["history"], "OUT_OF_SCOPE")
+        first, second = [e["write_receipts"]["writes"] for e in pair["restored"]["replies"]]
+        self.assertEqual(first, second[:-1])
+        self.assertEqual([w["matches_first"] for w in second], [False, True, False])
+        self.assertEqual([w["write"] for w in second], [1, 2, 3])
+
+    def test_receipts_require_both_path_opt_ins(self):
+        self.start()
+        hidden = ScopeSession(self.repo, self.plan)
+        with self.assertRaisesRegex(Invalid, "paths_not_enabled"):
+            hidden.write_receipts(paths=True)
+        for bad in (1, "true", None):
+            with self.assertRaisesRegex(Invalid, "invalid_paths"):
+                hidden.write_receipts(paths=bad)
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.assertEqual(session.write_receipts(), dict(
+            schema="butdidit/write-receipts/1", coverage="observed_writes_only",
+            attempts=0, writes=[], omitted=0, has_gap=False))
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"private test expectation")
+            self.assertTrue(session.write_receipts()["has_gap"])
+        safe = session.write_receipts()
+        self.assertEqual(safe["writes"], [dict(write=1, effect="modified", matches_first=False)])
+        self.assertFalse(safe["has_gap"])
+        named = session.write_receipts(paths=True)
+        self.assertEqual(named["writes"][0]["path"], TEST)
+        self.assertNotIn("private", json.dumps(named))
+        self.assertNotIn(TEST, json.dumps(safe))
+        named["writes"][0]["path"] = "other"
+        safe["writes"].clear()
+        self.assertEqual(session.write_receipts(paths=True)["writes"][0]["path"], TEST)
+        report = session.finish()
+        self.assertEqual(report["samples"], 1)
+        self.assertEqual(report["first_breach"]["path"], TEST)
+        self.assertNotIn("matches_first", report["writes"][0])
+
+    def test_receipts_track_first_state_separately_for_each_path(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        new = self.repo / "new.txt"
+        with session.observe_write("new.txt"):
+            new.write_bytes(b"")
+        with session.observe_write(TEST):
+            self.test.unlink()
+        with session.observe_write("new.txt"):
+            new.unlink()
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"expected")
+        with session.observe_write(TEST):
+            pass
+        data = session.write_receipts()
+        self.assertFalse(data["has_gap"])
+        self.assertEqual([(r["effect"], r["matches_first"]) for r in data["writes"]],
+                         [("created", False), ("deleted", False), ("deleted", True),
+                          ("created", True), ("unchanged", True)])
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
+    def test_metadata_is_not_a_content_change(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(TEST):
+            os.utime(self.test, (1_000_000_000, 1_000_000_000))
+        data = session.write_receipts()
+        self.assertTrue(data["has_gap"])
+        self.assertEqual(data["writes"], [dict(write=1, effect="metadata_only", matches_first=True)])
+
+    def test_gaps_and_failure_are_preserved_across_retry(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with self.assertRaises(Invalid):
+            with session.observe_write("../hidden"):
+                self.fail("invalid path")
+        with self.assertRaises(TimeoutError):
+            with session.observe_write(TEST):
+                self.test.write_bytes(b"old")
+                raise TimeoutError("never expose this")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"expected")
+        data = session.write_receipts()
+        self.assertEqual((data["attempts"], data["omitted"], data["has_gap"]), (3, 0, True))
+        self.assertEqual(data["writes"], [
+            dict(write=2, effect="modified", matches_first=False, interrupted=True),
+            dict(write=3, effect="modified", matches_first=True)])
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
+    def test_unreadable_after_state_is_not_a_deletion(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"A" * (WRITE_BYTES + 1))
+        data = session.write_receipts()
+        self.assertTrue(data["has_gap"])
+        self.assertEqual(data["writes"], [dict(write=1, effect="unreadable", matches_first=None)])
+
+    def test_detect_discontinuity_but_do_not_assign_it_to_the_next_write(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        self.item.write_bytes(ORIGINAL)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        self.assertTrue(session.write_receipts()["has_gap"])
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["first_gap"], dict(write=2, reason="unobserved_change"))
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+
+    def test_receipt_window_bounds_the_reply_but_preserves_the_full_host_record(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        for i in range(35):
+            with session.observe_write(ITEM):
+                self.item.write_bytes(ORIGINAL if i % 2 else FIXED)
+        data = session.write_receipts()
+        self.assertEqual((data["attempts"], data["omitted"], data["has_gap"]), (35, 3, True))
+        self.assertEqual([r["write"] for r in data["writes"]],
+                         list(range(1, 17)) + list(range(20, 36)))
+        self.assertEqual(len(session.finish()["writes"]), 35)
 
     def test_protected_edit_and_undo_inside_one_call(self):
         self.start()

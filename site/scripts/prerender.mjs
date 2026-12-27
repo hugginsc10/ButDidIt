@@ -401,6 +401,7 @@ function writeRobotsAndSitemap() {
     "",
   ].join("\n");
   writeFileSync(path.join(outDir, "sitemap.xml"), sitemap, "utf8");
+  writeFileSync(path.join(outDir, "butdidit-sitemap.xml"), sitemap, "utf8");
   writeFileSync(
     path.join(outDir, "googlefde7bc56420f6be5.html"),
     "google-site-verification: googlefde7bc56420f6be5.html",

@@ -66,6 +66,35 @@ To run just the generated policy tests from the checkout root, use `python3 -m u
 
 Website changes and deliberate updates to the recorded cases are covered in `WEBSITE.md` in the GitHub checkout.
 
+## Release tags
+
+Starting with RC25, Git tags use a `v` prefix followed by a Semantic Version.
+Python uses the equivalent PEP 440 spelling. The CLI prints both so a script
+can pin a checkout without guessing which string a download uses.
+
+| Stage | Git tag (`--release-tag`) | Python (`--version`) |
+| --- | --- | --- |
+| Release candidate | `v0.1.0-rc.25` | `0.1.0rc25` |
+| Next candidate, if needed | `v0.1.0-rc.26` | `0.1.0rc26` |
+| Stable, when ready | `v0.1.0` | `0.1.0` |
+
+Keep the three numbers in the target version fixed while testing candidates.
+Increase the candidate number on every release. Drop the suffix only for a
+deliberate stable release. During 0.x, increment the patch for compatible
+fixes and the minor for new features or breaking changes. Call out breaking
+changes and migrations in the release notes. From 1.0.0, incompatible changes
+to the documented API, CLI or packet contracts require a new major version.
+Use a minor release for compatible features and a patch for compatible fixes.
+
+1. Set the Python version in `pyproject.toml` and `butdidit/__init__.py`. Use
+   `python3 -m butdidit --release-tag` to update the guide links and release notes.
+2. After review and green CI, create one annotated tag on the tested main commit.
+   Leave published tags and downloads in place, including older names such as
+   `v0.1.0rc24`. A correction gets a new version.
+3. Wait for **Release tag** to check the pushed tag against the built CLI and
+   links. Mark candidates as prereleases on GitHub. Check every uploaded
+   asset against the reviewed build and the site's downloads before announcing it.
+
 ## Optional local packaging
 
 With uv 0.11 installed, `uv build --offline --out-dir ../local-dist` builds a source distribution and a wheel. The build backend is a packaging tool only. The runtime uses the standard library. In a clean environment, install the wheel with `python3 -m pip install --no-index --no-deps <wheel-path>`. Run `butdidit demo` and `butdidit suite` outside the source tree. The `Private :: Do Not Upload` classifier guards against accidental package uploads. GitHub contributions are welcome.

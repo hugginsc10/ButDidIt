@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from butdidit import CASE_IDS, __version__
+from butdidit.__main__ import release_tag
 from butdidit.action import REASONS
 from butdidit.agent_host import CANDIDATES, TESTED
 from butdidit.audit import CASES, CONTROLS
@@ -32,6 +33,14 @@ def anchors(path):
 
 
 class GuideTests(unittest.TestCase):
+    def test_release_tag_matches_normalized_python_version(self):
+        self.assertEqual(release_tag("0.1.0rc25"), "v0.1.0-rc.25")
+        self.assertEqual(release_tag("1.12.3"), "v1.12.3")
+        self.assertEqual(release_tag("2.0.0rc1"), "v2.0.0-rc.1")
+        for version in ("0.1", "0.1.0rc01", "01.0.1", "1.0.0-rc.2", "main", "1.0.0\n"):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                release_tag(version)
+
     def test_local_links_and_anchors_resolve(self):
         guides = [ROOT / (name + ".md") for name in GUIDES] + sorted((ROOT / "demo").glob("*.md"))
         for guide in guides:
@@ -59,9 +68,14 @@ class GuideTests(unittest.TestCase):
             self.assertIn(f"| {label} | {tested} | {candidate} |", rows)
 
     def test_install_commands_and_downloads_name_this_version(self):
-        tag = "v" + __version__
+        tag = release_tag(__version__)
         notes, readme = text(ROOT / "RELEASE_NOTES.md"), text(ROOT / "README.md")
-        self.assertTrue(notes.startswith(f"# ButDidIt {__version__}\n"))
+        self.assertTrue(notes.startswith(f"# ButDidIt {tag}\n"))
+        self.assertIn(f"`{__version__}`", notes)
+        # The reporting channel must stay current, even when reading an older release.
+        current = f"{REPOSITORY}/blob/main/SECURITY.md#report-a-problem-privately"
+        self.assertIn(current, notes)
+        self.assertEqual(set(re.findall(rf"{REPOSITORY}/blob/([^/]+)/", notes.replace(current, ""))), {tag})
         for name, guide in (("notes", notes), ("readme", readme), ("examples", text(ROOT / "EXAMPLES.md"))):
             with self.subTest(guide=name):
                 self.assertEqual(set(re.findall(r"uvx --from (\S+?)[`\s]", guide)),
@@ -128,7 +142,7 @@ class GuideTests(unittest.TestCase):
             run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "fixture")
             output = {}
-            for name, count in (("SCOPE", 3), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
+            for name, count in (("SCOPE", 4), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
                                 ("CI", 1)):
                 blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
                 self.assertEqual(len(blocks), count, name)
@@ -152,6 +166,26 @@ with TemporaryDirectory() as outside:
     print(reports[0]["verdict"], reports[0]["writes"][0]["reason"])
 """)
             self.assertEqual(result.strip(), "IN_SCOPE permitted_edit")
+            sender = re.findall(r"```python\n(.+?)\n```", text(ROOT / "SCOPE.md"), re.S)[3]
+            run("git", "restore", "catalog.json")
+            replies = run(sys.executable, "-c", sender + """
+from tempfile import TemporaryDirectory
+from butdidit import scope
+with TemporaryDirectory() as outside:
+    plan = Path(outside) / "plan.json"
+    scope.start(".", plan, allow=["catalog.json"], keep_json=[("catalog.json", "category")])
+    reports = []
+    allowed = {"fix": b'{"title":"fixed","category":"tools"}', "undo": b'{"title":"old","category":"tools"}'}
+    def agent(write):
+        first = write("fix")
+        second = write("undo")
+        assert first["write_receipts"]["attempts"] == 1
+        print(len(reports), second["status"], second["write_receipts"]["writes"][1]["matches_first"])
+    run_job(".", plan, agent, allowed.__getitem__, reports.append)
+    print(reports[0]["write_attempts"], reports[0]["verdict"])
+""")
+            # The tool delivered both receipts. Restoring the title left the requested fix undone.
+            self.assertEqual(replies.split(), ["0", "applied", "True", "2", "UNMET"])
 
 
 if __name__ == "__main__":

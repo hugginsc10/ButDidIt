@@ -199,7 +199,10 @@ def website(public):
     listing = subprocess.check_output(
         [sys.executable, "-IBS", launcher, "agent", "list"], text=True, timeout=30,
     )
-    info = dict(version=version, sha256=sha256(launcher.read_bytes()).hexdigest(),
+    tag = subprocess.check_output(
+        [sys.executable, "-IBS", launcher, "--release-tag"], text=True, timeout=30,
+    ).strip()
+    info = dict(version=version, tag=tag, sha256=sha256(launcher.read_bytes()).hexdigest(),
                 clients=client_versions(listing))
     metadata = SITE / ".generated"
     metadata.mkdir(exist_ok=True)
@@ -221,7 +224,7 @@ def website(public):
         (metadata / (name + ".json")).write_bytes(recording)
     # Replay every scope example using the same archive a visitor downloads.
     scope = {}
-    for example in ("edits", "writes", "exports"):
+    for example in ("edits", "writes", "exports", "receipts"):
         scope[example] = json.loads(subprocess.check_output([
             sys.executable, "-IBS", launcher, "scope", "demo", example, "--json",
         ], timeout=60))

@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sqlite3
 import subprocess
 import sys
@@ -15,6 +16,16 @@ from .suite import always_withhold, naive, summarize
 from .wire import LIMITS, encode
 
 FILES = ("plan.json", "events.jsonl", "answer.txt")
+
+
+def release_tag(version):
+    """The two version forms we ship are final releases and release candidates."""
+    part = r"(?:0|[1-9][0-9]*)"
+    match = re.fullmatch(rf"({part}\.{part}\.{part})(?:rc({part}))?", version)
+    if not match:
+        raise ValueError("unsupported_release_version")
+    base, candidate = match.groups()
+    return "v" + base + (f"-rc.{candidate}" if candidate is not None else "")
 
 
 def _demo():
@@ -219,6 +230,8 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(prog="butdidit", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--release-tag", action="version", version=release_tag(__version__),
+                        help="print the expected Git tag for this package version")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("chat", help="let any chat judge a search receipt by copy and paste")
     sub.add_parser("scope", help="check which files and fields changed against your instructions")

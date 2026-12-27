@@ -86,7 +86,7 @@ function Hero({watch, href}) {
       <button type="button" className="primary" onClick={watch} aria-haspopup="dialog"><IconPlayerPlay aria-hidden stroke={2}/>Watch 30s demo</button>
       <a className="secondary" href={pageHref("results", href)}>See real agent results</a>
     </div>
-    <p className="hero-scope">Check a search, a write or the limits you set on file edits. Your tools supply the evidence. A host can also check a proposed edit before it runs.</p>
+    <p className="hero-scope">Check a search, a write or the limits you set on file edits. Your tools supply the evidence. <a className="inline-link" href={pageHref("scope/receipts", href)}>Inspect a retry before you say “done”.</a></p>
     <ArrowLink className="text-link chat-link" href={pageHref("one-receipt", href)}>Would your chat approve it? Try one receipt</ArrowLink>
     <ArrowLink className="text-link scope-link" href={pageHref("scope", href)}>The test passed. What else changed?</ArrowLink>
     <p className="hero-vibes">Are we running on <strong>evidence</strong> or <em>vibes?</em></p>
@@ -162,7 +162,7 @@ export function App({initialHref, initialView} = {}) {
     if (fragmentsOnly || window.location.protocol === "file:") {
       // The deep link and focus target have different names. Repeating the
       // same fragment need not fire a navigation event in a standalone file.
-      if (raw === "#scope/writes" && anchor.href === window.location.href) {
+      if (raw?.startsWith("#scope/") && anchor.href === window.location.href) {
         event.preventDefault();
         setRoute(current => ({...current, jump: true}));
       }
@@ -223,6 +223,8 @@ export function App({initialHref, initialView} = {}) {
     if (route.jump === false || (!route.section && route.jump !== true)) return;
     // Deep links focus the requested evidence after its page has loaded.
     const detail = page === "results" && route.task ? "result-run"
+      : page === "scope" && route.receipts ? "scope-receipts"
+      : page === "scope" && route.study ? "scope-study"
       : page === "scope" && route.writes ? "scope-writes" : null;
     const destination = View && detail;
     const frame = requestAnimationFrame(() => {
@@ -244,7 +246,7 @@ export function App({initialHref, initialView} = {}) {
     "release-gate": {manual, timing: route.timing, choose: selectTiming},
     pipeline: {manual},
     lab: {manual, task: route.task, choose: selectTask},
-    results: {task: route.task, choose: selectResult},
+    results: {task: route.task, choose: selectResult, href: currentHref},
     challenge: {game, setGame, saved, manual, inspect, entries, setEntries},
   }[page];
   return <div className="shell" id="home" tabIndex={-1} onClick={navigate}>

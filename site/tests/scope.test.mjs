@@ -25,6 +25,7 @@ test("one tool call has three views with different evidence", () => {
   assert.equal(writes.metadata.verdict, "UNKNOWN");
   assert.equal(writes.metadata.reason, "watched_file_changed");
   assert.equal(writes.observed.verdict, "OUT_OF_SCOPE");
+  assert.equal(writes.observed.write_attempts, 3);
   assert.equal(writes.observed.first_breach.write, 1);
   assert.equal(writes.observed.final.verdict, "IN_SCOPE");
   assert.deepEqual(writes.observed.writes.map(r => [r.write, r.path, r.reason]), [

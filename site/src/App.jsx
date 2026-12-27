@@ -158,8 +158,16 @@ export function App({initialHref, initialView} = {}) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = event.target.closest?.("a[href]");
     if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
-    if (fragmentsOnly || window.location.protocol === "file:") return;
     const raw = anchor.getAttribute("href");
+    if (fragmentsOnly || window.location.protocol === "file:") {
+      // The deep link and focus target have different names. Repeating the
+      // same fragment need not fire a navigation event in a standalone file.
+      if (raw === "#scope/writes" && anchor.href === window.location.href) {
+        event.preventDefault();
+        setRoute(current => ({...current, jump: true}));
+      }
+      return;
+    }
     if (!raw || /^(?:https?:|mailto:|data:|blob:)/i.test(raw)) return;
     const next = new URL(anchor.href, window.location.href);
     if (next.origin !== window.location.origin) return;

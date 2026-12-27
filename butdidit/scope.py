@@ -409,6 +409,27 @@ def check(repo, plan_file, *, paths=False, worktree=False, _original=None):
     return dict(verdict="UNKNOWN", coverage=_coverage(worktree), reason=reason)
 
 
+def _write_guard_reason(path, left, right, kept):
+    # An unreadable endpoint cannot erase a field violation at the other end.
+    gap = None
+    for (file, key), expected in kept.items():
+        if file != path:
+            continue
+        if left is None:
+            # A guarded file had to exist in the baseline. A later creation
+            # proves it was missing, even when the restored field is correct.
+            return "guarded_file_missing_before"
+        for raw in (left, right):
+            try:
+                if _field_changed(raw, key, expected):
+                    return "changed_field"
+            except Invalid as error:
+                gap = str(error)
+    if gap:
+        raise Invalid(gap)
+    return None
+
+
 def _write_result(path, before, after, plan, kept):
     """Compare actual bytes and Git modes, independently of the writer's reply."""
     old, original, left = before or ("000000", None, None)
@@ -418,13 +439,7 @@ def _write_result(path, before, after, plan, kept):
             return dict(verdict="UNKNOWN", reason="metadata_only")
         return dict(verdict="IN_SCOPE", reason="unchanged")
     op = "A" if before is None else "D" if after is None else "M"
-    reason = _reason(path, old, new, op, plan)
-    if not reason:
-        for (file, key), expected in kept.items():
-            if file == path and (left is None or _field_changed(left, key, expected)
-                                 or _field_changed(right, key, expected)):
-                reason = "changed_field"
-                break
+    reason = _reason(path, old, new, op, plan) or _write_guard_reason(path, left, right, kept)
     change = {"A": "created", "M": "modified", "D": "deleted"}[op]
     return dict(verdict="OUT_OF_SCOPE" if reason else "IN_SCOPE",
                 reason=reason or "permitted_edit", change=change)
@@ -489,13 +504,16 @@ class ScopeSession:
             item["write"] = number
             if self._paths:
                 item["path"] = path
+            if not finished:
+                item["interrupted"] = True
+                if item["verdict"] == "IN_SCOPE":
+                    item.update(verdict="UNKNOWN", reason="write_interrupted")
             if item["verdict"] == "OUT_OF_SCOPE" and self._first is None:
                 self._first = dict(item)
             if item["verdict"] == "UNKNOWN":
                 self._write_gap(number, item["reason"])
-            if not finished:
+            elif not finished:
                 self._write_gap(number, "write_interrupted")
-                item["interrupted"] = True
             self._receipts.append(item)
 
     def observe(self):
@@ -521,7 +539,8 @@ class ScopeSession:
         result = dict(verdict=verdict, coverage="sampled_snapshots", samples=self._samples,
                       first_breach=self._first and dict(self._first),
                       first_gap=self._gap and dict(self._gap), final=last)
-        if self._receipts:
-            result.update(coverage="snapshots_and_observed_writes",
-                          writes=[dict(item) for item in self._receipts])
+        if self._attempts:
+            result.update(write_attempts=self._attempts, writes=[dict(item) for item in self._receipts])
+            if self._receipts:
+                result["coverage"] = "snapshots_and_observed_writes"
         return result

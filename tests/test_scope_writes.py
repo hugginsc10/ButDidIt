@@ -158,6 +158,20 @@ class Writes(unittest.TestCase):
         self.assertEqual(report["first_gap"], {"write": 1, "reason": "invalid_json"})
         self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
 
+    def test_malformed_endpoint_cannot_hide_a_proven_field_change(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        for raw in (b"{", b'{"category":"wrong"}', b"{", FIXED):
+            with session.observe_write(ITEM):
+                self.item.write_bytes(raw)
+        report = session.finish()
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(report["first_gap"], {"write": 1, "reason": "invalid_json"})
+        self.assertEqual(report["first_breach"]["write"], 2)
+        self.assertEqual([r["reason"] for r in report["writes"]],
+                         ["invalid_json", "changed_field", "changed_field", "invalid_json"])
+
     def test_allowed_change_creation_and_noop(self):
         self.start()
         session = ScopeSession(self.repo, self.plan)
@@ -182,6 +196,7 @@ class Writes(unittest.TestCase):
         result = session.finish()
         self.assertEqual([r["change"] for r in result["writes"]], ["deleted", "created"])
         self.assertEqual(result["first_breach"]["reason"], "deleted_file")
+        self.assertEqual(result["writes"][1]["reason"], "guarded_file_missing_before")
 
     def test_exception_after_mutation_preserves_evidence_and_propagates(self):
         self.start()
@@ -198,6 +213,8 @@ class Writes(unittest.TestCase):
         self.assertEqual(report["verdict"], "OUT_OF_SCOPE")
         self.assertEqual(report["first_gap"]["reason"], "write_interrupted")
         self.assertTrue(report["writes"][0]["interrupted"])
+        self.assertTrue(report["first_breach"]["interrupted"])
+        self.assertEqual(report["writes"][0]["verdict"], "OUT_OF_SCOPE")
         self.assertNotIn("private failure", json.dumps(report))
 
     def test_failed_writer_without_proven_breach_keeps_unknown(self):
@@ -207,7 +224,11 @@ class Writes(unittest.TestCase):
             with session.observe_write(ITEM):
                 self.item.write_bytes(FIXED)
                 raise TimeoutError()
-        self.assertEqual(session.finish()["verdict"], "UNKNOWN")
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["writes"][0]["verdict"], "UNKNOWN")
+        self.assertEqual(report["writes"][0]["reason"], "write_interrupted")
+        self.assertEqual(report["writes"][0]["change"], "modified")
 
     def test_unreadable_result_cannot_look_like_a_clean_write(self):
         self.start()
@@ -255,7 +276,21 @@ class Writes(unittest.TestCase):
         result = session.finish()
         self.assertEqual(result["first_gap"], {"write": 1, "reason": "write_setup_failed"})
         self.assertEqual([r["write"] for r in result["writes"]], [2])
+        self.assertEqual(result["write_attempts"], 2)
         self.assertEqual(result["verdict"], "UNKNOWN")
+
+    def test_setup_only_has_no_effect_receipts(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan)
+        with self.assertRaises(Invalid):
+            with session.observe_write("absent/leaf"):
+                self.fail("unobservable write dispatched")
+        report = session.finish()
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertEqual(report["coverage"], "sampled_snapshots")
+        self.assertEqual(report["write_attempts"], 1)
+        self.assertEqual(report["writes"], [])
+        self.assertEqual(report["first_gap"]["reason"], "write_setup_failed")
 
     def test_writer_does_not_claim_to_see_inside_one_primitive(self):
         self.start()

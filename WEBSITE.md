@@ -123,7 +123,7 @@ python3 -m unittest discover -s site/tests -v
 
 The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, both standalone SQLite demos and the source ZIP byte for byte with the website downloads built in the same job.
 
-A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc26` maps to `v0.1.0-rc.26`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
+A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc27` maps to `v0.1.0-rc.27`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
 
 ## Recreate or update the recordings
 

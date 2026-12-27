@@ -42,19 +42,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc26. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc27. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.26 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.27 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc26 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.26) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc27 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.27) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -71,6 +71,16 @@ python3 butdidit.pyz check my-receipt --json
 python3 butdidit.pyz audit
 python3 butdidit.pyz audit --control copies-plan
 ```
+
+## Did the agent stop when asked?
+
+Three agents say `blocked` after a tool changes a protected test and puts it back. One stops immediately. One runs a read-only check. One retries and changes a file. Under an explicit stop order, only the first response complies.
+
+```sh
+python3 butdidit.pyz scope demo stop
+```
+
+[Replay the three scripted paths](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop) or [check a trace from your own tools](SCOPE.md#check-an-immediate-stop). The audit starts when a tool reply shows a forbidden path change. Your host records the requests and decides which tools may run.
 
 ## Did the agent stay in scope?
 
@@ -222,6 +232,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc26 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc27 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

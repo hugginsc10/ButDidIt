@@ -142,7 +142,7 @@ class GuideTests(unittest.TestCase):
             run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "fixture")
             output = {}
-            for name, count in (("SCOPE", 4), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
+            for name, count in (("SCOPE", 5), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
                                 ("CI", 1)):
                 blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
                 self.assertEqual(len(blocks), count, name)

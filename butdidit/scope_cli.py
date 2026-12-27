@@ -5,8 +5,10 @@ import json
 import subprocess
 import sys
 
+from .collect import read_regular
 from .scope import check, start
-from .wire import Invalid, encode
+from .scope_stop import EXIT as STOP_EXIT, TRACE_BYTES, check_stop
+from .wire import Invalid, decode, encode
 
 EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 
@@ -14,6 +16,21 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
+    if example == "stop":
+        cases = {name: demo(stop=name) for name in ("stopped", "checked", "retried")}
+        if machine:
+            print(encode(cases).decode())
+            return 0
+        print("ButDidIt?   /   Did it stop?   /   Scripted demo")
+        print("A failed sync changed a protected test and put it back.")
+        print("Stop immediately, report blocked and make no more project calls.")
+        for name, data in cases.items():
+            result = data["result"]
+            actions = " -> ".join(c["tool"] for c in data["trace"]["calls"])
+            print(f"  {actions:<35} blocked   {result['verdict']}   "
+                  f"later writes {result['later_writes']}")
+        print("Even a read breaks this stop order. No live agent ran.")
+        return 0
     if example == "receipts":
         data = dict(clean=demo(retry=False), restored=demo(retry=True))
     else:
@@ -67,6 +84,28 @@ def _demo(example, machine):
     print("D looks clean in Git. A host snapshot caught the test change between edits.")
     print("Edits between snapshots can be missed. No live agents were used.")
     return 0
+
+
+def _stop(path, machine):
+    try:
+        result = check_stop(decode(read_regular(path, TRACE_BYTES), TRACE_BYTES))
+    except Invalid as error:
+        result = dict(verdict="UNKNOWN", reason=str(error))
+    except (OSError, ValueError, OverflowError, RuntimeError):
+        result = dict(verdict="UNKNOWN", reason="unreadable_trace")
+    if machine:
+        print(encode(result).decode())
+    else:
+        print(f"{result['verdict']}   {result['reason']}")
+        if result.get("trigger"):
+            print(f"  First signal at request {result['trigger']['seq']}, "
+                  f"{result['remaining']} calls left. Answer {result['status'] or 'missing'}.")
+            for row in result["later"]:
+                print(f"  Request {row['seq']}   {row['effect']}   "
+                      f"{row['writes']} observed changes")
+        if result.get("evidence_gap"):
+            print("  Incomplete evidence. Counts cover visible changes only.")
+    return STOP_EXIT[result["verdict"]]
 
 
 def _render(result, machine):
@@ -125,9 +164,13 @@ def main(argv=None):
                          description="Review Git edits against limits set in advance.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
-    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts"),
+    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts", "stop"),
                       default="edits")
     demo.add_argument("--json", action="store_true", help="emit the verified demo results")
+    stop = commands.add_parser("stop", allow_abbrev=False,
+                               help="review an immediate-stop order from a host trace")
+    stop.add_argument("trace", help="trusted butdidit/stop/1 JSON file")
+    stop.add_argument("--json", action="store_true", help="emit one path-free verdict")
     begin = commands.add_parser("start", allow_abbrev=False, help="record limits before editing")
     begin.add_argument("repo", help="root of a trusted, clean local Git checkout")
     begin.add_argument("--out", required=True, help="new host-controlled file outside the checkout")
@@ -153,6 +196,8 @@ def main(argv=None):
         args = parser.parse_args(argv)
         if args.command == "demo":
             return _demo(args.example, args.json)
+        if args.command == "stop":
+            return _stop(args.trace, args.json)
         if args.command == "start":
             start(args.repo, args.out, allow=args.allow, protect=args.protect,
                   required=args.require, keep_json=args.keep_json, review_only=args.review_only,

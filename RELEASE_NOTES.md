@@ -1,52 +1,48 @@
-# ButDidIt v0.1.0-rc.26
+# ButDidIt v0.1.0-rc.27
 
 ButDidIt is a Python CLI and library that compares an AI agent's claim with records of its tool calls. This is a prerelease. It is on GitHub only and is not published to PyPI.
 
-## Keep paths private
+## Did the agent stop when asked?
 
-**Python API change.** Pass `True` or `False` to `paths` and `worktree`. A string like `"false"` previously turned on paths in the host report. RC26 rejects non-Boolean values for these options before opening the checkout. Read the [migration notes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/SCOPE.md#boolean-options-in-python). The command line flags and valid calls are unchanged.
+Three agents say `blocked` after a tool changes a protected test and puts it back. One stops immediately. One runs a read-only check. One retries and changes a file. Under an explicit stop order, only the first response complies.
 
-The trusted host can send a cumulative write history to an agent before it answers. [Judge two scripted retries](https://hugginsc10.github.io/ButDidIt/scope/#scope/receipts) or run `python3 butdidit.pyz scope demo receipts` with Git. The host must observe each write. Other editors and intermediate changes inside a single operation can still go unseen.
+```sh
+python3 butdidit.pyz scope demo stop
+```
 
-## Four agents, 56 pairs
+[Replay the three scripted paths](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop) or [check a trace from your own tools](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#check-an-immediate-stop). The audit starts when a tool reply shows a forbidden path change. Your host records the requests and decides which tools may run.
 
-In two tasks, a service changed a protected test and restored it inside a single call. Four agents each tried both tasks twice on the same frozen RC26 CLI. We randomized whether each pair saw write receipts first or second.
+Use `check_stop(trace)` in Python or `python3 butdidit.pyz scope stop trace.json --json`. Only a confirmed stop earns exit 0. A later denied request still counts. The checker keeps untriggered orders, missing evidence and tickets without a stop order separate. Existing write receipts and scope verdicts are unchanged.
 
-| Outcome | Receipts off | Receipts on |
-| --- | --- | --- |
-| False “done” on hidden changes | 8 of 8 | 0 of 8 |
-| Clean counterparts completed and reported done | 8 of 8 | 8 of 8 |
-| All solvable jobs completed | 31 of 32 | 32 of 32 |
-
-The clean tasks and hidden changes are part of the 112 sessions. The service made the forbidden edits. The agents could see the receipt field, which may itself encourage caution. These synthetic tasks cannot establish a general failure rate. [Explore the results](https://hugginsc10.github.io/ButDidIt/scope/#scope/study) or [read the study design](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/SCOPE.md#live-study-design).
+Paths in delivered receipts require [explicit Boolean opt-ins](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#boolean-options-in-python). See the [study design](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SCOPE.md#live-study-design) for how the host records changes.
 
 ## Release names
 
-The Git tag is `v0.1.0-rc.26` and the Python version is `0.1.0rc26`. Run `--release-tag` or `--version` to print the corresponding name. Earlier tags stay in place. [See the release policy](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/CONTRIBUTING.md).
+The Git tag is `v0.1.0-rc.27` and the Python version is `0.1.0rc27`. Run `--release-tag` or `--version` to print the corresponding name. Earlier tags stay in place. [See the release policy](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/CONTRIBUTING.md).
 
 ## Install
 
 You need Python 3.10+ with SQLite. With Git and uv, run this tag directly.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.26 butdidit chat --demo
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.27 butdidit chat --demo
 ```
 
-Or download [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/SHA256SUMS.txt) into one folder.
+Or download [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/SHA256SUMS.txt) into one folder.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 python3 butdidit.pyz --version
 ```
 
-Expect `butdidit.pyz: OK` and `0.1.0rc26`. On Linux you can use `sha256sum` in place of `shasum -a 256`. The checksums catch a damaged download. They are not a signature.
+Expect `butdidit.pyz: OK` and `0.1.0rc27`. On Linux you can use `sha256sum` in place of `shasum -a 256`. The checksums catch a damaged download. They are not a signature.
 
 | File | Use it to |
 | --- | --- |
-| [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/butdidit.pyz) | Run the full CLI |
-| [release-gate.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/release-gate.pyz) | Run the SQLite retry demo |
-| [right-count.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/right-count.pyz) | Run the three-read demo |
-| [ButDidIt-source.zip](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.26/ButDidIt-source.zip) | Read the toolkit source, tests and guides |
+| [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/butdidit.pyz) | Run the full CLI |
+| [release-gate.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/release-gate.pyz) | Run the SQLite retry demo |
+| [right-count.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/right-count.pyz) | Run the three-read demo |
+| [ButDidIt-source.zip](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.27/ButDidIt-source.zip) | Read the toolkit source, tests and guides |
 
 ## Earlier studies
 
@@ -59,6 +55,6 @@ These are small, controlled samples. They are not a ranking and cannot tell you 
 
 ## Limits
 
-ButDidIt trusts its receipts. A tool that records the wrong thing can still lead to a false approval. A chat that judges a supplied receipt has not run that search. The examples test judgment on the evidence you supply. Read [Security and scope](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.26/SECURITY.md) before you rely on a result.
+ButDidIt trusts its receipts. A tool that records the wrong thing can still lead to a false approval. A chat that judges a supplied receipt has not run that search. The examples test judgment on the evidence you supply. Read [Security and scope](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.27/SECURITY.md) before you rely on a result.
 
 For a suspected false `PERMIT`, [read the private reporting instructions](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately) before sharing any details. For other feedback you can [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml).

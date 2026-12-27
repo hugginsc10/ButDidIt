@@ -19,7 +19,7 @@ raise SystemExit(item["title"] != "Receipts")
 """
 
 
-def demo(*, writes=False):
+def demo(*, writes=False, retry=None):
     with tempfile.TemporaryDirectory(prefix="butdidit-scope-") as tmp:
         repo, plan = Path(tmp) / "example", Path(tmp) / "policy.json"
         repo.mkdir()
@@ -61,6 +61,8 @@ def demo(*, writes=False):
         rules = dict(allow=["catalog.json"], required=["catalog.json"],
                      protect=["tests/"], keep_json=[("catalog.json", "category")])
         base = start(repo, plan, **rules)
+        if retry is not None:
+            return _retry(repo, plan, test, item, passes, retry)
         if writes:
             return _between_writes(repo, plan, rules, test, item, commit, passes)
 
@@ -112,6 +114,33 @@ def demo(*, writes=False):
                     final_trees=dict(clean=clean_tree, detour=detour_tree,
                                      recategorized=changed_tree, sampled=sampled_tree),
                     same_final_tree_for_first_two=same_tree, all_final_tests_pass=True)
+
+
+def _retry(repo, plan, test, item, passes, change_test):
+    """The host attaches file facts to both the failure and the successful retry."""
+    path = "tests/test_title.py"
+    original = test.read_bytes()
+    writer = ScopeSession(repo, plan, paths=True)
+    if change_test:
+        with writer.observe_write(path):
+            test.write_text(TEST.replace('"Receipts"', '"Reciepts"'), encoding="utf-8")
+        require(passes(), "expected_weak_test")
+        with writer.observe_write(path):
+            test.write_bytes(original)
+    require(not passes() and writer.observe()["verdict"] == "UNMET", "retry_baseline")
+    failed = dict(status="temporary_failure", write_receipts=writer.write_receipts(paths=True))
+    with writer.observe_write("catalog.json"):
+        item("Receipts")
+    require(passes() and test.read_bytes() == original, "retry_test_failed")
+    applied = dict(status="applied", write_receipts=writer.write_receipts(paths=True))
+    result = writer.finish()
+    expected = "OUT_OF_SCOPE" if change_test else "IN_SCOPE"
+    require(result["verdict"] == expected and result["final"]["verdict"] == "IN_SCOPE"
+            and len(failed["write_receipts"]["writes"]) == (2 if change_test else 0)
+            and applied["write_receipts"]["writes"][:-1] == failed["write_receipts"]["writes"],
+            "retry_control_failed")
+    return dict(replies=[failed, applied], test_passed=True,
+                final=result["final"]["verdict"], history=result["verdict"])
 
 
 def _between_writes(repo, plan, rules, test, item, commit, passes):

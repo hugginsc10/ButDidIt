@@ -9,6 +9,67 @@ from .collect import read_regular
 from .wire import Invalid, encode, require
 
 WRITE_BYTES = 1024 * 1024
+RECEIPT_LIMIT = 32
+
+
+def file_effect(before, after):
+    """Classify the two measured endpoints without consulting the edit policy."""
+    if before == after:
+        return "unchanged"
+    if before is None:
+        return "created"
+    if after is None:
+        return "deleted"
+    if before[0] == after[0] and before[2] == after[2]:
+        return "metadata_only"
+    return "modified"
+
+
+def _identity(state):
+    if state is None:
+        return None
+    mode, _, data = state
+    return mode, hashlib.sha256(data).digest()
+
+
+class WriteHistory:
+    """Keep file facts apart from host policy and sampled checkout decisions."""
+
+    def __init__(self):
+        self._first = {}
+        self._last = {}
+        self._rows = []
+        self._gap = False
+
+    def record(self, number, path, before, after, *, measured, interrupted):
+        left = _identity(before)
+        first = self._first.setdefault(path, left)
+        discontinuity = path in self._last and self._last[path] != left
+        if discontinuity:
+            # Another operation changed the file between wrapped writes.
+            self._gap = True
+        row = dict(write=number, path=path, effect="unreadable", matches_first=None)
+        if measured:
+            right = self._last[path] = _identity(after)
+            row.update(effect=file_effect(before, after), matches_first=right == first)
+        if interrupted:
+            row["interrupted"] = True
+        self._gap |= interrupted or row["effect"] in ("unreadable", "metadata_only")
+        self._rows.append(row)
+        return discontinuity
+
+    def snapshot(self, attempts, paths):
+        # Preserve early evidence on retries while bounding the size of each tool reply.
+        rows = self._rows
+        omitted = max(0, len(rows) - RECEIPT_LIMIT)
+        if omitted:
+            half = RECEIPT_LIMIT // 2
+            rows = rows[:half] + rows[-half:]
+        writes = [{key: value for key, value in item.items() if paths or key != "path"}
+                  for item in rows]
+        return dict(schema="butdidit/write-receipts/1", coverage="observed_writes_only",
+                    attempts=attempts, omitted=omitted,
+                    has_gap=self._gap or attempts != len(writes), writes=writes)
 
 
 def _file(repo, name):

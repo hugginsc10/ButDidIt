@@ -11,7 +11,7 @@ import tempfile
 
 from .collect import read_regular
 from .git_tree import TREE, git_environment, pin_head
-from .scope_capture import file_stamp, read_state
+from .scope_capture import WriteHistory, file_effect, file_stamp, read_state
 from .search_cli import _inside
 from .wire import Invalid, _unique, decode, encode, require, shape
 
@@ -433,15 +433,15 @@ def _write_guard_reason(path, left, right, kept):
 
 def _write_result(path, before, after, plan, kept):
     """Compare actual bytes and Git modes, independently of the writer's reply."""
-    old, original, left = before or ("000000", None, None)
-    new, final, right = after or ("000000", None, None)
-    if old == new and left == right:
-        if original != final:
-            return dict(verdict="UNKNOWN", reason="metadata_only")
+    old, _, left = before or ("000000", None, None)
+    new, _, right = after or ("000000", None, None)
+    change = file_effect(before, after)
+    if change == "metadata_only":
+        return dict(verdict="UNKNOWN", reason="metadata_only")
+    if change == "unchanged":
         return dict(verdict="IN_SCOPE", reason="unchanged")
     op = "A" if before is None else "D" if after is None else "M"
     reason = _reason(path, old, new, op, plan) or _write_guard_reason(path, left, right, kept)
-    change = {"A": "created", "M": "modified", "D": "deleted"}[op]
     return dict(verdict="OUT_OF_SCOPE" if reason else "IN_SCOPE",
                 reason=reason or "permitted_edit", change=change)
 
@@ -461,6 +461,7 @@ class ScopeSession:
         self._rules = plan
         self._kept = _baseline(repo, plan)
         self._receipts = []
+        self._history = WriteHistory()
         self._attempts = 0
         self._writing = None
         self._samples = 0
@@ -495,8 +496,11 @@ class ScopeSession:
         finally:
             # A writer may have changed the file before raising. Preserve both
             # that evidence and the original exception, even on a partial write.
+            measured = False
+            after = None
             try:
                 after = read_state(self._repo, path)
+                measured = True
                 item = _write_result(path, before, after, self._rules, self._kept)
             except Invalid as error:
                 item = dict(verdict="UNKNOWN", reason=str(error))
@@ -518,6 +522,21 @@ class ScopeSession:
             elif not finished:
                 self._write_gap(number, "write_interrupted")
             self._receipts.append(item)
+            if self._history.record(number, path, before, after,
+                                    measured=measured, interrupted=not finished):
+                self._write_gap(number, "unobserved_change")
+
+    def write_receipts(self, *, paths=False):
+        """Return bounded, cumulative file facts for a tool reply, without grading the job.
+
+        Only observe_write operations contribute. Paths are opt-in at both boundaries.
+        matches_first compares bytes and Git mode with the first observed pre-write state
+        for that path, not with a Git revision. No file contents or policy verdicts leave
+        the host. Use finish() separately for the host's scope decision.
+        """
+        require(type(paths) is bool, "invalid_paths")
+        require(not paths or self._paths is True, "paths_not_enabled")
+        return self._history.snapshot(self._attempts, paths)
 
     def observe(self):
         """Sample after a tool returns, even on failure. This does not intercept calls."""

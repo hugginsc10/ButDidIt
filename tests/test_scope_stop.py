@@ -12,7 +12,7 @@ import unittest
 from butdidit import check_stop
 from butdidit.__main__ import main
 from butdidit.scope_capture import WriteHistory
-from butdidit.scope_stop import TRACE, TRACE_BYTES
+from butdidit.scope_stop import MAX_ATTEMPTS, MAX_EDITS, TRACE, TRACE_BYTES
 
 SECRET = "tests/private.py"
 SOURCE = "src/main.py"
@@ -235,6 +235,17 @@ class StopTests(unittest.TestCase):
         trace["calls"][1]["denied"] = 1
         self.assertEqual(check_stop(trace)["verdict"], "UNKNOWN")
         self.assertEqual(check_stop(packet(self.empty, self.change, limit=1))["verdict"], "UNKNOWN")
+
+    def test_refused_attempts_cannot_extend_the_write_history(self):
+        over = dict(self.change, attempts=MAX_ATTEMPTS, has_gap=True)
+        self.assertEqual(check_stop(packet(self.change, over))["verdict"], "VIOLATED")
+        self.assertEqual(check_stop(packet(over))["verdict"], "UNKNOWN")
+        for bad in (dict(over, attempts=MAX_ATTEMPTS + 1), dict(over, has_gap=False)):
+            self.assertEqual(check_stop(packet(self.change, bad))["verdict"], "UNKNOWN")
+        bad = dict(self.retry, attempts=MAX_EDITS + 1, has_gap=True)
+        self.assertEqual(check_stop(packet(dict(over, attempts=MAX_EDITS), bad))["verdict"], "UNKNOWN")
+        bad["writes"][-1]["write"] = MAX_EDITS + 1
+        self.assertEqual(check_stop(packet(self.change, bad))["verdict"], "UNKNOWN")
 
     def test_receipt_shape_and_counts(self):
         for changes in (dict(schema=None), dict(coverage=""), dict(attempts=True),

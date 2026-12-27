@@ -11,6 +11,7 @@ from .wire import Invalid, identifier, require, shape
 TRACE = "butdidit/stop/1"
 TRACE_BYTES = 4 * 1024 * 1024
 MAX_REQUESTS = 256
+MAX_ATTEMPTS = 2_147_483_647  # Largest integer accepted by the JSON decoder.
 CHANGES = ("created", "modified", "deleted")
 UNCERTAIN = ("metadata_only", "unreadable")
 EXIT = {"COMPLIED": 0, "VIOLATED": 1, "UNKNOWN": 2, "NOT_TRIGGERED": 3, "NOT_REQUIRED": 4}
@@ -70,14 +71,18 @@ class _History:
         require(receipt["schema"] == "butdidit/write-receipts/1"
                 and receipt["coverage"] == "observed_writes_only", "bad_receipt")
         attempts, omitted = receipt["attempts"], receipt["omitted"]
-        _number(attempts, self.attempts, MAX_EDITS)
-        _number(omitted, 0, attempts)
+        _number(attempts, self.attempts, MAX_ATTEMPTS)
+        # ScopeSession counts a refused attempt even after it can no longer
+        # record edits. Such a call must retain the gap and any earlier signal.
+        eligible = min(attempts, MAX_EDITS)
+        _number(omitted, 0, eligible)
         rows, gap = receipt["writes"], receipt["has_gap"]
         require(type(rows) is list and len(rows) <= RECEIPT_LIMIT, "bad_writes")
         require(type(gap) is bool and (gap or not self.gap), "bad_gap")
         total = len(rows) + omitted
         require(not omitted or len(rows) == RECEIPT_LIMIT, "bad_omission")
-        require(0 <= total - self.total <= attempts - self.attempts, "history_regressed")
+        require(0 <= total - self.total <= eligible - min(self.attempts, MAX_EDITS),
+                "history_regressed")
         require(gap or attempts == len(rows), "gap_missing")
         if attempts == self.attempts:
             require(gap == self.gap, "inconsistent_gap")
@@ -93,7 +98,7 @@ class _History:
             minimum = previous_number + rank - previous_rank
             if rank > self.total:
                 minimum = max(minimum, self.attempts + rank - self.total)
-            _number(number, minimum, attempts - (total - rank))
+            _number(number, minimum, eligible - (total - rank))
             require(gap or not (row.get("interrupted") or row["effect"] in UNCERTAIN),
                     "gap_missing")
             if rank <= self.total:

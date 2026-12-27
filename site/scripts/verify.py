@@ -70,6 +70,8 @@ def verify_indexable_seo(root, home_html):
                 require("scope-demo-title" in html and "scope demo exports" in html
                         and 'id="scope-writes"' in html and "scope demo writes" in html
                         and 'href="#scope/writes"' in html
+                        and 'href="#scope/receipts"' in html and 'id="scope-receipts"' in html
+                        and 'href="#scope/study"' in html and 'id="scope-study"' in html
                         and 'href="../files/butdidit.pyz"' in html, "missing scope demo or CLI")
             if slug == "one-receipt":
                 require('href="../files/one-receipt.zip"' in html and 'href="../#your-chat"' in html,
@@ -362,17 +364,18 @@ def verify_source(base, root, records):
     version, _ = run(base, ["butdidit.pyz", "--version"])
     listing, _ = run(base, ["butdidit.pyz", "agent", "list"])
     clients = runpy.run_path(str(SITE / "scripts/package.py"))["client_versions"](listing)
-    require(info == dict(version=version.strip(), sha256=sha256(cli.read_bytes()).hexdigest(),
+    tag = "v" + version.strip().replace("rc", "-rc.")
+    require(run(base, ["butdidit.pyz", "--release-tag"])[0].strip() == tag, "CLI tag mismatch")
+    require(info == dict(version=version.strip(), tag=tag, sha256=sha256(cli.read_bytes()).hexdigest(),
                          clients=clients),
             "CLI metadata mismatch")
     scope = json.loads((SITE / ".generated/scope.json").read_bytes())
-    for demo in ("edits", "writes", "exports"):
+    for demo in ("edits", "writes", "exports", "receipts"):
         report, _ = run(base, ["butdidit.pyz", "scope", "demo", demo, "--json"])
         require(json.loads(report) == scope[demo], "Scope replay differs from " + demo)
     verify_retries(base, root, version.strip())
     verify_receipt(base, root, version.strip())
     # A tag's notes and install command must name the version we are shipping.
-    tag = "v" + version.strip()
     release = f"{REPOSITORY}/releases/tag/{tag}"
     assets = {f"{REPOSITORY}/releases/download/{tag}/{name}" for name in (
         "butdidit.pyz", "release-gate.pyz", "right-count.pyz", "ButDidIt-source.zip", "SHA256SUMS.txt")}
@@ -384,6 +387,7 @@ def verify_source(base, root, records):
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
                           SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
+                          SITE_URL + "scope/#scope/receipts", SITE_URL + "scope/#scope/study",
                           SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",

@@ -4,6 +4,7 @@ import recording from "./replays.json" with { type: "json" };
 // Headlines explain the fixtures. All observations, permissions and issues come
 // from replaying the packets with the shipping Python CLI (scripts/record.py).
 export const version = toolkit.version;
+export const releaseTag = toolkit.tag;
 export const retries = [
   ["recovered-scan", "Same scope"],
   ["retry-folder", "Wrong folder"],

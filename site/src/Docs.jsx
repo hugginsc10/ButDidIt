@@ -1,6 +1,6 @@
 import { IconArrowUp, IconChevronRight } from "@tabler/icons-react";
 import { ArrowLink, Command, Download } from "./Controls.jsx";
-import { version } from "./examples.js";
+import { releaseTag } from "./examples.js";
 import mask from "./assets/mark.webp";
 import {example, pageHref, profile, repository} from "./links.js";
 import {suiteComparison, suiteCounts} from "./challenge.js";
@@ -250,7 +250,7 @@ export function About({href}) {
       <blockquote>“I found nothing.”</blockquote>
       <blockquote>“I wrote it exactly once.”</blockquote>
       <blockquote>“I only changed what you asked for.”</blockquote>
-      <a className="inline-link" href={pageHref("scope", href)}>Try the scope check</a>
+      <a className="inline-link" href={pageHref("scope", href)}>Try the scope check</a> · <a className="inline-link" href={pageHref("scope/study", href)}>Read the write receipt study</a>
       <p>This site replays scripted examples and shows <a className="inline-link" href={pageHref("results", href)}>saved results from live runs</a>. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
     </div>
   </section>;
@@ -258,7 +258,7 @@ export function About({href}) {
 
 export function Footer({href, page}) {
   return <footer>
-    <div className="foot-brand"><img src={mask} width="40" height="27" alt="" loading="lazy"/>ButDidIt? <span>v{version}</span></div>
+    <div className="foot-brand"><img src={mask} width="40" height="27" alt="" loading="lazy"/>ButDidIt? <span>{releaseTag}</span></div>
     <div className="foot-links">
       <a className="text-link" href={pageHref("zero-seen", href)}>Zero seen</a>
       <a className="text-link" href={pageHref("rc19-results", href)}>24 live sessions</a>

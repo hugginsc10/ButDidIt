@@ -8,6 +8,7 @@ export const example = profile + "/ButDidIt-CI-Example";
 export const challengeLink = site + "#challenge";
 export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];
 export const firstCase = "retry-folder";
+const scopeSections = ["scope/writes", "scope/receipts", "scope/study"];
 export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt", "scope"];
 
 // Detect clean subpath URLs such as /ButDidIt/challenge/ on http(s) hosts.
@@ -32,6 +33,7 @@ export function pageHref(target, currentHref) {
   const url = typeof currentHref === "string" ? new URL(currentHref) : currentHref;
   if (url.protocol === "file:") return "#" + target;
   const base = siteRootPrefix(url);
+  if (scopeSections.includes(target)) return base + "scope/#" + target;
   if (target === "home") return base;
   if (subpages.includes(target)) return base + target + "/";
   return pathSection(url) ? base + "#" + target : "#" + target;
@@ -60,10 +62,10 @@ export function readPage(href, selected) {
   const page = ["lab", "results"].find(name => fragment.startsWith(name + "/"));
   const task = page ? fragment.slice(page.length + 1) : "";
   const known = tasks.has(task) ? {task} : {};
-  if (fragment === "scope/writes") {
+  if (scopeSections.includes(fragment)) {
     const id = url.protocol === "file:" && selected !== undefined
       ? (Object.hasOwn(library, selected) ? selected : null) : firstCase;
-    return {id, section:"scope", writes:true};
+    return {id, section:"scope", [fragment.slice(6)]:true};
   }
   if (fragment === "release-gate" || fragment.startsWith("release-gate/")) {
     const selectedTiming = fragment.slice("release-gate/".length);

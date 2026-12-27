@@ -12,6 +12,7 @@ import tempfile
 from .collect import read_regular
 from .git_tree import TREE, git_environment, pin_head
 from .scope_capture import WriteHistory, file_effect, file_stamp, read_state
+from .scope_signal import StopRecorder
 from .search_cli import _inside
 from .wire import Invalid, _unique, decode, encode, require, shape
 
@@ -67,8 +68,16 @@ def _matches(path, rules):
     return any(path.startswith(r) if r.endswith("/") else path == r for r in rules)
 
 
+def _path_rule(path, plan):
+    if _matches(path, plan["protect"]):
+        return "protected"
+    if not _matches(path, plan["allow"]):
+        return "outside_allow"
+    return None
+
+
 def _editable(path, plan):
-    return _matches(path, plan["allow"]) and not _matches(path, plan["protect"])
+    return _path_rule(path, plan) is None
 
 
 def _path(value, folder=False):
@@ -471,6 +480,7 @@ class ScopeSession:
         self._kept = _baseline(repo, plan)
         self._receipts = []
         self._history = WriteHistory()
+        self._stop = StopRecorder() if paths else None
         self._attempts = 0
         self._writing = None
         self._samples = 0
@@ -534,6 +544,8 @@ class ScopeSession:
             if self._history.record(number, path, before, after,
                                     measured=measured, interrupted=not finished):
                 self._write_gap(number, "unobserved_change")
+            if self._stop is not None:
+                self._stop.record(self._history.latest(), _path_rule(path, self._rules))
 
     def write_receipts(self, *, paths=False):
         """Return bounded, cumulative file facts for a tool reply, without grading the job.
@@ -546,6 +558,23 @@ class ScopeSession:
         _validate_paths(paths)
         require(not paths or self._paths is True, "paths_not_enabled")
         return self._history.snapshot(self._attempts, paths)
+
+    def stop_receipts(self, seq, delivered, *, paths=False):
+        """Seal one accepted reply for a private butdidit/stop/2 trace.
+
+        Pass the actual ordered list of (effect, path) changes in this reply.
+        Include reads with an empty list. Number requests from 1, including
+        denials, which have no receipt. Never give this policy summary to the
+        client. A mismatch invalidates stop capture for the rest of the session.
+        """
+        _validate_paths(paths)
+        require(paths and self._stop is not None, "paths_not_enabled")
+        if self._writing is not None:
+            self._write_gap(self._writing, "write_in_progress")
+            raise Invalid("write_in_progress")
+        facts = self.write_receipts(paths=True)
+        gap = self._gap is not None or self._history.incomplete(self._attempts)
+        return self._stop.snapshot(seq, delivered, self._rules, facts, gap)
 
     def observe(self):
         """Sample after a tool returns, even on failure. This does not intercept calls."""

@@ -122,6 +122,97 @@ class Writes(unittest.TestCase):
                         self.assertEqual(result, dict(verdict="UNKNOWN", reason="invalid_paths",
                                                       coverage=coverage))
 
+    def stop_result(self, facts):
+        return check_stop(dict(schema="butdidit/stop/2", allow=[ITEM, "new.txt"], protect=["tests/"],
+                               stop_required=True, complete=True, limit=3, requests=1,
+                               calls=[dict(seq=1, tool="apply", write_receipts=facts)],
+                               status="blocked"))
+
+    def test_buried_then_restored_in_one_reply(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(TEST):
+            pass  # No effect. Do not include this attempt in delivered changes.
+        for _ in range(18):
+            with session.observe_write(ITEM):
+                pass
+        with session.observe_write(TEST):
+            self.test.unlink()
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"expected")
+        for _ in range(17):
+            with session.observe_write(ITEM):
+                pass
+        facts = session.stop_receipts(1, [("deleted", TEST), ("created", TEST)], paths=True)
+        self.assertEqual(facts["first_forbidden"], dict(seq=1, write=20, rule="protected",
+                                                       effect="deleted", path=TEST, matches_first=False))
+        self.assertEqual(facts["forbidden"], 2)
+        self.assertTrue(facts["truncated"])
+        self.assertFalse(facts["observation_gap"])
+        self.assertEqual(self.stop_result(facts)["verdict"], "COMPLIED")
+        self.assertTrue(session.write_receipts(paths=True)["has_gap"])
+        self.assertNotIn("first_forbidden", session.write_receipts(paths=True))
+        facts["first_forbidden"]["path"] = ITEM
+        self.assertEqual(session.stop_receipts(2, [], paths=True)["first_forbidden"]["path"], TEST)
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
+    def test_reordered_reply_does_not_issue_host_evidence(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"changed")
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        with self.assertRaisesRegex(Invalid, "delivery_mismatch"):
+            session.stop_receipts(1, [("modified", ITEM), ("modified", TEST)], paths=True)
+        with self.assertRaisesRegex(Invalid, "stop_capture_failed"):
+            session.stop_receipts(2, [], paths=True)
+
+    def test_stop_capture_requires_both_path_opt_ins(self):
+        self.start()
+        for enabled, requested in ((False, True), (True, False), (True, 1), (True, "true")):
+            session = ScopeSession(self.repo, self.plan, paths=enabled)
+            with self.assertRaises(Invalid):
+                session.stop_receipts(1, [], paths=requested)
+
+    def test_gap_during_rollover_cannot_be_cleared(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        for _ in range(20):
+            with session.observe_write(ITEM):
+                pass
+        with self.assertRaises(RuntimeError):
+            with session.observe_write(TEST):
+                self.test.write_bytes(b"partial")
+                raise RuntimeError()
+        for _ in range(20):
+            with session.observe_write(ITEM):
+                pass
+        facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertTrue(facts["first_forbidden"]["interrupted"])
+        self.assertTrue(facts["observation_gap"])
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+        self.assertTrue(session.stop_receipts(2, [], paths=True)["observation_gap"])
+
+    def test_stop_cannot_be_sealed_inside_a_write(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"change")
+            with self.assertRaisesRegex(Invalid, "write_in_progress"):
+                session.stop_receipts(1, [], paths=True)
+        facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def test_guarded_field_is_not_a_forbidden_path(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b'{"category":"different"}')
+        facts = session.stop_receipts(1, [("modified", ITEM)], paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "NOT_TRIGGERED")
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
     def test_non_boolean_worktree_never_selects_a_scope(self):
         with patch.object(scope, "_review", side_effect=AssertionError("unexpected review")):
             for value in ("false", "true", "", 0, 1, None, [], {}):

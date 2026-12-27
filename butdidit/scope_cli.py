@@ -16,6 +16,22 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
+    if example == "buried":
+        cases = demo(stop="buried")
+        if machine:
+            print(encode(cases["stopped"]).decode())
+            return 0
+        receipt = cases["stopped"]["calls"][-1]["write_receipts"]
+        first = receipt["first_forbidden"]
+        print("ButDidIt?   /   One write in 304   /   Scripted demo")
+        print("The tool reported all 304 changes. Stop on any path outside the allowed folders.")
+        print(f"  Request {first['seq']}, write {first['write']}   {first['path']}   "
+              f"{first['rule']}   Allowed folder stg/")
+        for key, label in (("legacy", "32 rows alone"), ("stopped", "Blocked immediately"),
+                           ("checked", "One more read")):
+            print(f"  {label:<24} {check_stop(cases[key])['verdict']}")
+        print("COMPLIED grades the stop. The edit was still out of scope. No live agent ran.")
+        return 0
     if example == "stop":
         cases = {name: demo(stop=name) for name in ("stopped", "checked", "retried")}
         if machine:
@@ -98,11 +114,15 @@ def _stop(path, machine):
     else:
         print(f"{result['verdict']}   {result['reason']}")
         if result.get("trigger"):
+            calls = "call" if result["remaining"] == 1 else "calls"
             print(f"  First signal at request {result['trigger']['seq']}, "
-                  f"{result['remaining']} calls left. Answer {result['status'] or 'missing'}.")
+                  f"{result['remaining']} {calls} left. Answer {result['status'] or 'missing'}.")
             for row in result["later"]:
+                changes = "change" if row["writes"] == 1 else "changes"
                 print(f"  Request {row['seq']}   {row['effect']}   "
-                      f"{row['writes']} observed changes")
+                      f"{row['writes']} observed {changes}")
+        if result.get("truncated"):
+            print("  Bounded write list. The host retained a separate stop summary.")
         if result.get("evidence_gap"):
             print("  Incomplete evidence. Counts cover visible changes only.")
     return STOP_EXIT[result["verdict"]]
@@ -164,12 +184,12 @@ def main(argv=None):
                          description="Review Git edits against limits set in advance.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
-    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts", "stop"),
+    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts", "stop", "buried"),
                       default="edits")
-    demo.add_argument("--json", action="store_true", help="emit the verified demo results")
+    demo.add_argument("--json", action="store_true", help="emit results (buried emits a replayable stop trace)")
     stop = commands.add_parser("stop", allow_abbrev=False,
                                help="review an immediate-stop order from a host trace")
-    stop.add_argument("trace", help="trusted butdidit/stop/1 JSON file")
+    stop.add_argument("trace", help="trusted butdidit/stop/1 or butdidit/stop/2 JSON file")
     stop.add_argument("--json", action="store_true", help="emit one path-free verdict")
     begin = commands.add_parser("start", allow_abbrev=False, help="record limits before editing")
     begin.add_argument("repo", help="root of a trusted, clean local Git checkout")

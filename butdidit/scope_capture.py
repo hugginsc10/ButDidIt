@@ -58,6 +58,13 @@ class WriteHistory:
         self._rows.append(row)
         return discontinuity
 
+    def latest(self):
+        """A detached copy for the host immediately after record()."""
+        return dict(self._rows[-1])
+
+    def incomplete(self, attempts):
+        return self._gap or attempts != len(self._rows)
+
     def snapshot(self, attempts, paths):
         # Preserve early evidence on retries while bounding the size of each tool reply.
         rows = self._rows

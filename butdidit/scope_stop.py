@@ -44,7 +44,26 @@ class _History:
         self.attempts = self.total = 0
         self.rows = {}
         self.gap = False
-        self.first_matches = {}
+        self.states = {}
+
+    def _continuity(self, row):
+        # Only named, gap-free rows can establish that the file was present
+        # or absent before the next operation. An unchanged row alone cannot.
+        path, effect, matches = row["path"], row["effect"], row["matches_first"]
+        initial, present, matched = self.states.get(path, (None, None, True))
+        if effect == "unchanged":
+            require(matches == matched, "contradictory_effect")
+            return
+        before, after = effect != "created", effect != "deleted"
+        if initial is None:
+            initial = before
+        else:
+            require(present == before, "contradictory_effect")
+        if not after or not initial:
+            require(matches == (initial == after), "contradictory_effect")
+        # A change cannot start and end at the same measured identity.
+        require(not (matched and matches), "contradictory_effect")
+        self.states[path] = initial, after, matches
 
     def advance(self, receipt):
         shape(receipt, "schema coverage attempts omitted has_gap writes")
@@ -80,17 +99,8 @@ class _History:
             if rank <= self.total:
                 require(self.rows.get(rank) == row, "history_changed")
             else:
-                # In a continuous, named history, an actual change cannot
-                # both start and end at the file's first measured state.
                 if paths and not gap:
-                    path = row["path"]
-                    before = self.first_matches.get(path, True)
-                    after = row["matches_first"]
-                    if row["effect"] == "unchanged":
-                        require(before == after, "contradictory_effect")
-                    else:
-                        require(not (before and after), "contradictory_effect")
-                    self.first_matches[path] = after
+                    self._continuity(row)
                 self.rows[rank] = row
                 fresh.append(row)
             previous_rank, previous_number = rank, number

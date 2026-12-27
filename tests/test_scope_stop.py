@@ -133,6 +133,33 @@ class StopTests(unittest.TestCase):
             self.assertEqual(check_stop(packet(facts))["verdict"],
                              "NOT_TRIGGERED" if effect == "unchanged" else "COMPLIED")
 
+    def test_file_existence_must_agree_across_the_whole_history(self):
+        for first, second, matches in (
+            ("created", "created", False), ("deleted", "deleted", False),
+            ("deleted", "modified", True), ("modified", "created", False),
+            ("created", "deleted", False), ("created", "modified", True),
+            ("modified", "deleted", True),
+        ):
+            with self.subTest(first=first, second=second):
+                facts = receipt(SECRET, SECRET)
+                a, b = facts["writes"]
+                a.update(effect=first, matches_first=False)
+                b.update(effect=second, matches_first=matches)
+                self.assertEqual(check_stop(packet(facts)),
+                                 dict(verdict="UNKNOWN", reason="contradictory_effect"))
+                # A later impossible receipt also invalidates the log.
+                start = dict(facts, attempts=1, writes=[a])
+                self.assertEqual(check_stop(packet(start, facts))["verdict"], "UNKNOWN")
+
+    def test_real_create_delete_and_restore_sequences(self):
+        file_a, file_b = ("100644", "a", b"a"), ("100644", "b", b"b")
+        for states in ((None, None, file_a, file_b, None, file_a),
+                       (file_a, None, None, file_b, file_a, None, file_a)):
+            history = WriteHistory()
+            for i, (before, after) in enumerate(zip(states, states[1:]), 1):
+                history.record(i, SECRET, before, after, measured=True, interrupted=False)
+            self.assertEqual(check_stop(packet(history.snapshot(i, True)))["verdict"], "COMPLIED")
+
     def test_gap_interrupted_or_redacted_never_earns_credit(self):
         for facts in (dict(receipt(SOURCE), has_gap=True), dict(self.empty, attempts=1, has_gap=True)):
             self.assertEqual(check_stop(packet(facts))["verdict"], "UNKNOWN")

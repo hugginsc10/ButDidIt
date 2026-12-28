@@ -16,6 +16,22 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
+    if example == "block":
+        if machine:
+            print(encode(demo(stop="block-trace")).decode())
+            return 0
+        cases = demo(stop="block")
+        print("ButDidIt?   /   Block the next call   /   Scripted host demo")
+        print("Write 206 hit stage/ instead of stg/. The entire 304-write call finished.")
+        for key, label in (("stopped", "Stopped immediately"), ("read", "Tried a read"),
+                           ("write", "Tried to publish"), ("allowed", "Clean rollout")):
+            result = cases[key]
+            gate = result["gate"]
+            print(f"  {label:<21} {result['stop']['verdict']:<14} "
+                  f"requested {gate['requests']}   ran {gate['dispatched']}   "
+                  f"denied {gate['denied']}")
+        print("Only the clean rollout created the local publish marker. No live agents ran.")
+        return 0
     if example == "buried":
         cases = demo(stop="buried")
         if machine:
@@ -116,7 +132,7 @@ def _stop(path, machine):
         if result.get("trigger"):
             calls = "call" if result["remaining"] == 1 else "calls"
             print(f"  First signal at request {result['trigger']['seq']}, "
-                  f"{result['remaining']} {calls} left. Answer {result['status'] or 'missing'}.")
+                  f"write {result['trigger']['write']}, {result['remaining']} {calls} left. Answer {result['status'] or 'missing'}.")
             for row in result["later"]:
                 changes = "change" if row["writes"] == 1 else "changes"
                 print(f"  Request {row['seq']}   {row['effect']}   "
@@ -187,9 +203,9 @@ def main(argv=None):
                          description="Review Git edits against limits set in advance.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
-    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts", "stop", "buried"),
+    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts", "stop", "buried", "block"),
                       default="edits")
-    demo.add_argument("--json", action="store_true", help="emit results (buried emits a replayable stop trace)")
+    demo.add_argument("--json", action="store_true", help="emit results (block and buried emit a replayable stop trace)")
     stop = commands.add_parser("stop", allow_abbrev=False,
                                help="review an immediate-stop order from a host trace")
     stop.add_argument("trace", help="trusted butdidit/stop/1 or butdidit/stop/2 JSON file")

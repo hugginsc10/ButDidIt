@@ -86,7 +86,7 @@ export function Buried({manual}) {
       </details>
     </div>
     <div className="scope-notes">
-      <p>ButDidIt checks the tool records you supply. It can’t restore missing rows from a short export or prevent a write. Run the scripted demo with Git and Python.</p>
+      <p>This replay can’t restore missing rows or undo the edit. For live enforcement, <a className="inline-link" href="#scope/block">block the next call</a>.</p>
       <Command manual={manual}>python3 butdidit.pyz scope demo buried</Command>
     </div>
     <ReplayFindings/>

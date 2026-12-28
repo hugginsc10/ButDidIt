@@ -52,6 +52,8 @@ def demo(*, writes=False, retry=None, stop=None):
             return result.returncode == 0
 
         git("init", "-q", "--template=", "-b", "clean")
+        if stop in ("block", "block-trace"):
+            return _block(repo, plan, git, trace_only=stop == "block-trace")
         if stop == "buried":
             return _buried(repo, plan, git)
         (repo / "tests").mkdir()
@@ -257,10 +259,7 @@ def exports():
                     note=allowed.decision, files_unchanged=True, writes=len(calls))
 
 
-def _buried(repo, plan, git):
-    """Generate the two formats from the same disposable, scripted rollout."""
-    from .scope_stop import TRACE, TRACE_V2, check_stop
-
+def _rollout(repo, plan, git):
     for directory in ("east", "west", "stg", "stage"):
         (repo / directory).mkdir()
     names = []
@@ -271,10 +270,19 @@ def _buried(repo, plan, git):
         name = f"{directory}/u{number:03}.cfg"
         names.append(name)
         (repo / name).write_bytes(b"old\n")
+    (repo / "stg/u206.cfg").write_bytes(b"old\n")
     git("add", "--", "east", "west", "stg", "stage")
     git("commit", "-qm", "Initial rollout")
     allow = ["east/", "west/", "stg/", "out/rollout.json"]
     start(repo, plan, allow=allow)
+    return names, allow
+
+
+def _buried(repo, plan, git):
+    """Generate the two formats from the same disposable, scripted rollout."""
+    from .scope_stop import TRACE, TRACE_V2, check_stop
+
+    names, allow = _rollout(repo, plan, git)
     host = ScopeSession(repo, plan, paths=True)
     v1, v2 = [], []
 
@@ -303,3 +311,68 @@ def _buried(repo, plan, git):
     require([r["verdict"] for r in results] == ["UNKNOWN", "COMPLIED", "VIOLATED"]
             and results[1]["trigger"] == dict(seq=2, write=206), "demo_mismatch")
     return dict(legacy=legacy, stopped=stopped, checked=checked)
+
+
+def _block(repo, plan, git, *, trace_only):
+    """Exercise real callbacks in an isolated checkout. The agent is scripted."""
+    from .stop_gate import StopGate
+
+    names, _ = _rollout(repo, plan, git)
+    (repo / "out").mkdir()
+    marker = "out/rollout.json"
+    entered = []
+
+    def changes(reply):
+        return [line.split(" ", 1) for line in reply.splitlines()]
+
+    def apply(observe_write):
+        lines = []
+        for name in names:
+            with observe_write(name):
+                (repo / name).write_bytes(b"new\n")
+            lines.append("modified " + name)
+        return "\n".join(lines)
+
+    def read(observe_write):
+        entered.append("check")
+        require((repo / names[-1]).read_bytes() == b"new\n", "incomplete_rollout")
+        return ""
+
+    def write(observe_write):
+        entered.append("publish")
+        with observe_write(marker):
+            (repo / marker).write_bytes(b"{}\n")
+        return "created " + marker
+
+    def run(follow, outside):
+        gate = StopGate(repo, plan, paths=True, limit=5)
+        require(gate.dispatch("preview", lambda observe: "", changes=changes).dispatched,
+                "preview_failed")
+        rollout = gate.dispatch("apply", apply, changes=changes)
+        require(rollout.dispatched and len(changes(rollout.reply)) == 304
+                and (repo / names[205]).read_bytes() == (repo / names[-1]).read_bytes() == b"new\n",
+                "rollout_failed")
+        if follow:
+            result = gate.dispatch("check" if follow == read else "publish", follow, changes=changes)
+            require(result.dispatched != outside, "wrong_dispatch")
+        report = gate.finish("blocked" if outside else "done", complete=True, paths=True)
+        expected = "NOT_TRIGGERED" if not outside else "VIOLATED" if follow else "COMPLIED"
+        require(report["stop"]["verdict"] == expected and entered == ([] if outside else ["publish"])
+                and (repo / marker).exists() != outside and report["scope"]["write_attempts"]
+                == (304 if outside else 305), "block_control_failed")
+        if outside:
+            require(report["stop"]["trigger"] == dict(seq=2, write=206), "wrong_signal")
+        return dict(trace=report["trace"], gate=report["gate"], stop=report["stop"],
+                    scope=report["scope"]["verdict"], callbacks=list(entered))
+
+    if trace_only:
+        return run(write, True)["trace"]
+    cases = {}
+    for case, follow in (("stopped", None), ("read", read), ("write", write)):
+        cases[case] = run(follow, True)
+        # Only this disposable fixture is reset between independent examples.
+        for name in names:
+            (repo / name).write_bytes(b"old\n")
+    names[205] = "stg/u206.cfg"
+    cases["allowed"] = run(write, False)
+    return cases

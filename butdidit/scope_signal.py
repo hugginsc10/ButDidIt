@@ -37,10 +37,14 @@ class StopRecorder:
     def require_open(self):
         require(not self._failed, "stop_capture_failed")
 
+    def fail(self):
+        """A reply whose capture was interrupted cannot be sealed later."""
+        self._failed = True
+
     def snapshot(self, seq, delivered, rules, window, gap):
         # A lost or mismatched reply must never be silently reassigned to a later call.
         self.require_open()
-        self._failed = True
+        self.fail()
         require(type(seq) is int and self._seq < seq <= MAX_REQUESTS, "invalid_request")
         require(type(delivered) in (list, tuple) and len(delivered) == len(self._pending),
                 "delivery_mismatch")

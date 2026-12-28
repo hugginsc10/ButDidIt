@@ -229,7 +229,7 @@ def website(public):
             sys.executable, "-IBS", launcher, "scope", "demo", example, "--json",
         ], timeout=60))
     (metadata / "scope.json").write_text(json.dumps(scope) + "\n", encoding="utf-8")
-    for name in ("lab", "pipeline", "buried"):
+    for name in ("lab", "pipeline", "buried", "block"):
         recording = subprocess.check_output([
             sys.executable, "-IBS", SITE / f"scripts/{name}_preview.py", launcher,
         ], timeout=90)

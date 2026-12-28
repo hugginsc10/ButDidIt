@@ -151,12 +151,13 @@ class GuideTests(unittest.TestCase):
             run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "fixture")
             output = {}
-            for name, count in (("SCOPE", 7), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
+            for name, count in (("SCOPE", 8), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
                                 ("CI", 1)):
                 blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
                 self.assertEqual(len(blocks), count, name)
                 output[name] = [run(sys.executable, "-c", block) for block in blocks]
             self.assertEqual(output["SCOPE"][6].split(), ["forbidden_write", "VIOLATED", "OUT_OF_SCOPE"])
+            self.assertEqual(output["SCOPE"][7].split(), ["BLOCK", "protected_path", "2", "0"])
             self.assertEqual(output["SCANNER"][0].split(), ["VERIFIED", "PERMIT"])
             self.assertEqual(output["CI"], ["PERMIT\n"])
             self.assertEqual(output["SCANNER"][1].count("True []"), len(CASES))

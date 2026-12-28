@@ -352,6 +352,45 @@ class Prevention(WriteFixture):
         prepare.assert_not_called()
         self.assertEqual(gate.finish()["scope"]["verdict"], "OUT_OF_SCOPE")
 
+    def test_case_alias_cannot_evade_a_json_field_guard(self):
+        alias = Edit("replace", ITEM.upper(), ORIGINAL, b"{}")
+        self.rejected((NEW, alias), "protected_alias", decision="BLOCK",
+                      allow=[ITEM, ITEM.upper(), "new.txt"])
+
+    def test_stream_duplicate_after_permitted_prefix(self):
+        gate = self.gate()
+        result = gate.stream("edit", lambda: (GOOD, GOOD, NEW))
+        self.assertEqual(result, WriteResult(1, "stream", "UNKNOWN", "duplicate_target", 1, 2))
+        self.assertEqual(self.item.read_bytes(), FIXED)
+        self.assertFalse((self.repo / "new.txt").exists())
+        self.assertFalse(gate.read("retry", self.item.read_bytes))
+        self.assertEqual(gate.finish()["written"], 1)
+
+    def test_invalid_stream_item_ends_consumption(self):
+        gate = self.gate()
+
+        def edits():
+            yield GOOD
+            yield {"path": "private.txt"}
+            self.fail("read past invalid edit")
+
+        result = gate.stream("edit", edits)
+        self.assertEqual(result, WriteResult(1, "stream", "UNKNOWN", "invalid_edit", 1, 2))
+        report = gate.finish()
+        self.assertEqual(report["written"], 1)
+        self.assertNotIn("private", json.dumps(report))
+
+    def test_staging_a_valid_edit_closes_the_gate_between_calls(self):
+        gate = self.gate()
+        self.assertTrue(gate.batch("refresh", lambda: (GOOD,)))
+        self.git("add", ITEM)
+        prepare = Mock()
+        result = gate.batch("next", prepare)
+        prepare.assert_not_called()
+        self.assertEqual(result.reason, "observation_gap")
+        report = gate.finish()
+        self.assertEqual((report["written"], report["scope"]["verdict"]), (1, "UNKNOWN"))
+
     def test_prevention_demo_reads_all_files_and_counts_per_call(self):
         code, output, err = cli("demo", "prevent", "--json")
         self.assertEqual((code, err), (0, ""))

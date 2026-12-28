@@ -27,6 +27,12 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 - The indexable build writes the same sitemap to `sitemap.xml` and `butdidit-sitemap.xml`. Keep the original `sitemap.xml` URL in `robots.txt`. From `site/`, run `python3 -IBS scripts/verify.py --root dist/indexable` to check that both copies match byte for byte and list all ten public pages.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
 
+## Write prevention
+
+The [RC30 scripted demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent) reads the `prevent` entry in `.generated/scope.json`. The build runs `scope demo prevent --json` with the same Python archive shipped on the site. Each mark represents one proposed edit. The protected third edit and the clean controls come from a temporary Git fixture.
+
+The [RC30 replay](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent-study) reads `site/src/scope-prevention.json`. It covers an earlier set of Kestrel documentation tasks. Keep these results separate from the RC29 rollout and from the scripted demo. The tests check the paired counts and the measured CLI digest. Preserve this historical digest in future versions. If a later build changes the CLI, compare against the RC30 digest and check the new demo independently.
+
 ## Real agent results
 
 The [RC29 stop gate demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/block) uses `site/scripts/block_preview.py` to run the packaged gate on a synthetic checkout. Each of its four modes offers a trace to download. The default trace matches `scope demo block --json`. The [RC29 study](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study) reads `site/src/scope-block.json`. Keep the live session counts separate from the scripted follow-up attempts. Only the scripted tests exercised a denial.
@@ -131,7 +137,7 @@ python3 -m unittest discover -s site/tests -v
 
 The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, both standalone SQLite demos and the source ZIP byte for byte with the website downloads built in the same job.
 
-A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc29` maps to `v0.1.0-rc.29`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
+A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc30` maps to `v0.1.0-rc.30`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release notes, and the tags in `README.md` and `EXAMPLES.md` together. `tests/test_docs.py` checks that they agree. The retry kits are website downloads only.
 
 ## Recreate or update the recordings
 

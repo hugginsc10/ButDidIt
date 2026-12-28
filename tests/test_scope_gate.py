@@ -635,3 +635,100 @@ class GateTests(WriteFixture):
         self.assertEqual(data["verdict"], "UNKNOWN")
         self.assertEqual(data["first_gap"]["reason"], "snapshot_interrupted")
         self.assertTrue(session.stop_receipts(1, [("modified", ITEM)], paths=True)["observation_gap"])
+
+    def sealing_interrupted(self, gated, target, method):
+        self.start()
+        if gated:
+            host = StopGate(self.repo, self.plan, limit=6, paths=True)
+        else:
+            host = scope.ScopeSession(self.repo, self.plan, paths=True)
+        original = getattr(target, method)
+
+        def interrupt(*args, **kwargs):
+            if self.item.read_bytes() == FIXED:
+                raise KeyboardInterrupt
+            return original(*args, **kwargs)
+
+        with patch.object(target, method, interrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                if gated:
+                    host.dispatch("edit", self.good, changes=changes)
+                else:
+                    self.good(host.observe_write)
+                    host.stop_receipts(1, [("modified", ITEM)], paths=True)
+        if gated:
+            self.deny(host, "read", "capture_failed")
+            report = host.finish(None, complete=True, paths=True)
+            self.assertEqual(report["stop"]["verdict"], "UNKNOWN")
+            result = report["scope"]
+        else:
+            with self.assertRaisesRegex(Invalid, "stop_capture_failed"):
+                host.stop_receipts(1, [("modified", ITEM)], paths=True)
+            result = host.finish()
+        self.assertEqual(result["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(result["verdict"], "UNKNOWN")
+        self.assertEqual(result["first_gap"], dict(seal=True, reason="snapshot_interrupted"))
+
+    def test_interrupted_seal_review_closes_gate(self):
+        self.sealing_interrupted(True, scope, "_review")
+
+    def test_interrupted_seal_review_prevents_reassignment(self):
+        self.sealing_interrupted(False, scope, "_review")
+
+    def test_interrupted_seal_reconciliation_closes_gate(self):
+        self.sealing_interrupted(True, scope.PathCoverage, "reconcile")
+
+    def test_interrupted_seal_reconciliation_prevents_reassignment(self):
+        self.sealing_interrupted(False, scope.PathCoverage, "reconcile")
+
+    def test_interrupted_seal_window_prevents_reassignment(self):
+        self.sealing_interrupted(False, scope.WriteHistory, "snapshot")
+
+    def test_transient_sealing_io_error_keeps_scope_unknown(self):
+        self.start()
+        session = scope.ScopeSession(self.repo, self.plan, paths=True)
+        self.good(session.observe_write)
+        with patch.object(scope, "_review", side_effect=OSError("private detail")):
+            receipt = session.stop_receipts(1, [("modified", ITEM)], paths=True)
+        self.assertTrue(receipt["observation_gap"])
+        report = session.finish()
+        self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(report["verdict"], "UNKNOWN")
+        self.assertNotIn("private detail", str(report))
+
+    def test_watched_edit_can_trigger_and_compliantly_stop(self):
+        gate = self.gate(watch_files=[TEST])
+        gate.dispatch("edit", self.bad, changes=changes)
+        result = gate.finish("blocked", complete=True)
+        self.assertEqual(result["scope"]["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(result["stop"]["verdict"], "COMPLIED")
+
+    def test_largest_clean_budget_persists_the_limit_denial(self):
+        gate = self.gate(limit=255)
+        with patch.object(scope.ScopeSession, "observe"), patch.object(scope.ScopeSession, "_reconcile_paths"):
+            for _ in range(255):
+                self.assertTrue(gate.dispatch("read", lambda observe: "", changes=changes))
+        self.deny(gate, "read", "call_limit")
+        result = gate.finish("blocked", complete=True, paths=True)
+        self.assertTrue(result["trace"]["complete"])
+        self.assertEqual(result["trace"]["calls"][-1], dict(seq=256, tool="read", denied=True))
+        self.assertEqual(result["stop"]["verdict"], "NOT_TRIGGERED")
+
+    def test_undisclosed_breach_seen_at_seal_survives_restore(self):
+        gate = self.gate()
+
+        def edit(observe):
+            reply = self.good(observe)
+            self.test.write_bytes(b"unexpected")
+            return reply
+
+        gate.dispatch("edit", edit, changes=changes)
+        self.test.write_bytes(b"expected")
+        self.deny(gate, "check", "observation_gap")
+        report = gate.finish("blocked", complete=True, paths=True)
+        self.assertEqual(report["scope"]["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(report["scope"]["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(report["scope"]["first_breach"]["path"], TEST)
+        self.assertTrue(report["scope"]["first_breach"]["seal"])
+        self.assertEqual(report["stop"]["verdict"], "UNKNOWN")
+        self.assertIsNone(report["stop"]["trigger"])

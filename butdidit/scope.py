@@ -654,9 +654,25 @@ class ScopeSession:
         if self._writing is not None:
             self._write_gap(self._writing, "write_in_progress")
             raise Invalid("write_in_progress")
-        facts = self.write_receipts(paths=True)
-        self._reconcile_paths()
-        return self._stop.snapshot(seq, delivered, self._rules, facts, self._path_gap())
+        try:
+            facts = self.write_receipts(paths=True)
+            self._reconcile_paths()
+            gap = self._path_gap()
+        except BaseException:
+            # No receipt was sealed. A later checkout cannot reconstruct this
+            # sample or assign its changes to a different outbound reply.
+            self._stop.fail()
+            self._snapshot_gap("snapshot_interrupted", sealing=True)
+            raise
+        return self._stop.snapshot(seq, delivered, self._rules, facts, gap)
+
+    def _snapshot_gap(self, reason, *, sealing):
+        self._coverage.gap = True
+        if self._gap is None:
+            # A seal is not a numbered observe() call. Never echo a caller's
+            # unvalidated request identifier into the private scope report.
+            at = dict(seal=True) if sealing else dict(sample=self._samples)
+            self._gap = dict(reason=reason, **at)
 
     def _path_gap(self):
         """Reconciled watches and field-only failures do not lose path evidence."""
@@ -688,7 +704,15 @@ class ScopeSession:
                 self._write_gap(first, "base_unavailable")
                 raise
 
+    def _remember_breach(self, result, *, sealing):
+        if result["verdict"] == "OUT_OF_SCOPE" and self._first is None:
+            at = dict(seal=True) if sealing else dict(sample=self._samples)
+            self._first = dict(result["issues"][0], **at)
+            # A snapshot only knows its own net diff. The session may end much later.
+            self._first.pop("absent_from_final_diff")
+
     def _reconcile_paths(self, sample=None, checkout=None):
+        sealing = sample is None
         self._verify_starts()
         if self._stop is None or self._coverage.gap:
             return
@@ -701,6 +725,9 @@ class ScopeSession:
                 checkout = {}
                 sample = _review(self._repo, self._plan, True, True, self._original,
                                  path_only=True, stop_sample=checkout)
+                # A breach seen here is scope evidence even if restored before
+                # finish(). It cannot attest which reply disclosed the edit.
+                self._remember_breach(sample, sealing=sealing)
             if sample["verdict"] == "UNKNOWN" and sample["reason"] not in (
                     "watched_file_changed", "watched_file_unavailable"):
                 self._coverage.gap = True
@@ -711,7 +738,7 @@ class ScopeSession:
                 return
             self._coverage.reconcile(self._repo, checkout["paths"], alerts)
         except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
-            self._coverage.gap = True
+            self._snapshot_gap("snapshot_unavailable", sealing=sealing)
 
     def observe(self):
         """Sample after a tool returns, even on failure. This does not intercept calls."""
@@ -722,16 +749,11 @@ class ScopeSession:
         checkout = {} if self._stop is not None else None
         try:
             result = _sample(self._repo, self._plan, self._paths, True, self._original, checkout)
+            self._remember_breach(result, sealing=False)
             self._reconcile_paths(result, checkout)
         except BaseException:
-            self._coverage.gap = True
-            if self._gap is None:
-                self._gap = dict(sample=self._samples, reason="snapshot_interrupted")
+            self._snapshot_gap("snapshot_interrupted", sealing=False)
             raise
-        if result["verdict"] == "OUT_OF_SCOPE" and self._first is None:
-            self._first = dict(sample=self._samples, **result["issues"][0])
-            # A snapshot only knows its own net diff. The session may end much later.
-            self._first.pop("absent_from_final_diff")
         if result["verdict"] == "UNKNOWN" and self._gap is None:
             self._gap = dict(sample=self._samples, reason=result["reason"])
         return result

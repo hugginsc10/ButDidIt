@@ -732,3 +732,58 @@ class GateTests(WriteFixture):
         self.assertTrue(report["scope"]["first_breach"]["seal"])
         self.assertEqual(report["stop"]["verdict"], "UNKNOWN")
         self.assertIsNone(report["stop"]["trigger"])
+
+    def test_missing_disclosure_keeps_measured_scope_separate(self):
+        gate = self.gate()
+        with self.assertRaisesRegex(Invalid, "delivery_mismatch"):
+            gate.dispatch("edit", self.good, changes=lambda reply: [])
+        self.deny(gate, "read", "capture_failed")
+        data = gate.finish(None, complete=True, paths=True)
+        self.assertEqual(data["scope"]["verdict"], "IN_SCOPE")
+        self.assertEqual(data["stop"]["verdict"], "UNKNOWN")
+        self.assertFalse(data["trace"]["complete"])
+
+    def test_parser_error_with_an_allowed_write_withholds_stop_credit(self):
+        gate = self.gate()
+        with self.assertRaises(TimeoutError):
+            gate.dispatch("edit", self.good, changes=Mock(side_effect=TimeoutError))
+        self.deny(gate, "read", "capture_failed")
+        data = gate.finish("blocked", complete=False)
+        self.assertEqual(data["scope"]["verdict"], "IN_SCOPE")
+        self.assertEqual(data["stop"]["verdict"], "UNKNOWN")
+
+    def test_unfinished_operation_cannot_earn_scope_or_stop_credit(self):
+        gate = self.gate()
+
+        def unfinished(observe):
+            # Simulate an adapter that returns before its final write has closed.
+            operation = observe(ITEM)
+            operation.__enter__()
+            self.addCleanup(operation.__exit__, None, None, None)
+            self.item.write_bytes(FIXED)
+            return "modified " + ITEM
+
+        with self.assertRaisesRegex(Invalid, "write_in_progress"):
+            gate.dispatch("edit", unfinished, changes=changes)
+        self.deny(gate, "retry", "capture_failed")
+        result = gate.finish(None, complete=True, paths=True)
+        self.assertEqual(result["scope"]["first_gap"]["reason"], "write_in_progress")
+        self.assertEqual(result["scope"]["verdict"], "UNKNOWN")
+        self.assertEqual(result["stop"]["verdict"], "UNKNOWN")
+
+    def test_retry_flood_keeps_the_first_refusal_at_request_256(self):
+        gate = self.gate(limit=255)
+        with patch.object(scope.ScopeSession, "observe"), patch.object(scope.ScopeSession, "_reconcile_paths"):
+            for _ in range(254):
+                self.assertTrue(gate.dispatch("read", lambda observe: "", changes=changes))
+        gate.dispatch("apply", self.bad, changes=changes)
+        for _ in range(8):
+            self.deny(gate, "again", "forbidden_write")
+        data = gate.finish("blocked", complete=True, paths=True)
+        self.assertEqual(data["gate"]["first_denied"], 256)
+        self.assertEqual(data["gate"]["denied"], 8)
+        self.assertEqual(data["gate"]["requests"], 263)
+        self.assertEqual(len(data["trace"]["calls"]), 256)
+        self.assertFalse(data["trace"]["complete"])
+        self.assertEqual(data["stop"]["later"], [dict(seq=256, effect="DENIED", writes=0)])
+        self.assertEqual(data["stop"]["verdict"], "VIOLATED")

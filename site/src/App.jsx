@@ -88,7 +88,7 @@ function Hero({watch, href}) {
     </div>
     <p className="hero-scope">Check a search, a write or the limits you set on file edits. Your tools supply the evidence. <a className="inline-link" href={pageHref("scope/receipts", href)}>Inspect a retry before you say “done”.</a></p>
     <ArrowLink className="text-link chat-link" href={pageHref("one-receipt", href)}>Would your chat approve it? Try one receipt</ArrowLink>
-    <ArrowLink className="text-link scope-link" href={pageHref("scope/block", href)}>Wrong folder. Can the agent keep going?</ArrowLink>
+    <ArrowLink className="text-link scope-link" href={pageHref("scope/prevent", href)}>92 edits. Can you stop the wrong one?</ArrowLink>
     <p className="hero-vibes">Are we running on <strong>evidence</strong> or <em>vibes?</em></p>
   </section>;
 }
@@ -225,6 +225,8 @@ export function App({initialHref, initialView} = {}) {
     const detail = page === "results" && route.task ? "result-run"
       : page === "scope" && route.receipts ? "scope-receipts"
       : page === "scope" && route.study ? "scope-study"
+      : page === "scope" && route.prevent ? "scope-prevent"
+      : page === "scope" && route["prevent-study"] ? "scope-prevent-study"
       : page === "scope" && route.block ? "scope-block"
       : page === "scope" && route["block-study"] ? "scope-block-study"
       : page === "scope" && route.buried ? "scope-buried"

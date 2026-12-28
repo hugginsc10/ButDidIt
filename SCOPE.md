@@ -1,5 +1,7 @@
 # Did the agent stay within the requested edits?
 
+[Check proposed files before writing](#prevent-a-write) · [Stop the next tool call](#block-the-next-call) · [Review Git changes](#use-it-on-a-checkout-you-trust)
+
 A user can ask for a spelling fix while keeping tests, CI and the item category off-limits. All four examples below pass the final test. Only one respects all the recorded rules.
 
 Run the demonstration offline with Python 3.10+ and Git 2.29+.
@@ -133,6 +135,7 @@ Pass the Python values `True` and `False` for `paths`, `worktree` and `complete`
 | --- | --- | --- |
 | `ScopeSession(..., paths=...)` or `session.write_receipts(paths=...)` or `session.stop_receipts(..., paths=...)` | `paths` | Raises `Invalid("invalid_paths")` from `butdidit.wire` |
 | `StopGate(..., paths=...)`, `gate.write_receipts(paths=...)` or `gate.finish(..., paths=...)` | `paths` | Raises `Invalid("invalid_paths")` |
+| `WriteGate(..., paths=...)` or `write_gate.finish(paths=...)` | `paths` | Raises `Invalid("invalid_paths")` |
 | `gate.finish(..., complete=...)` | `complete` | Raises `Invalid("invalid_flag")` |
 | `scope.check(...)` | `paths` | Returns `UNKNOWN` with `invalid_paths` and no file or commit details |
 | `scope.check(...)` | `worktree` | Returns `UNKNOWN` with `invalid_worktree` and coverage `none` |
@@ -442,11 +445,108 @@ Expect `forbidden_write VIOLATED OUT_OF_SCOPE`. A clean run with no path violati
 
 The gate cannot undo earlier effects, interrupt the rest of the current batch or intercept unconnected tools. Keep writers synchronous and isolated. A tool that bypasses the observer, a child process, or an edit and restore inside one primitive can escape observation. Use [`ScopeGuard`](#stop-an-edit-before-dispatch) to screen a proposed edit before running it.
 
+## Prevent a write
+
+You ask an agent to update chart files without touching the default palette. The tool proposes 92 files, including the protected palette at position 3. The host sees the actual targets before the operating system sees any request to write them.
+
+[Try the scripted example](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent) or run `python3 -m butdidit scope demo prevent`. Add `--json` for the results of five disposable Git runs. The demo reads back the files after each run.
+
+| What the host can see | Python API | Files changed in that call | Palette |
+| --- | --- | ---: | --- |
+| Changes when the tool replies | `StopGate.dispatch` | 92 | Changed |
+| Every proposed edit up front | `WriteGate.batch` | 0 | Unchanged |
+| Each proposed edit as it arrives | `WriteGate.stream` | 2 | Unchanged |
+
+The two clean runs replace the protected target with the intended chart. Both modes write all 92. Earlier calls keep their changes in every mode.
+
+### Connect a planner
+
+Create a clean, disposable Git checkout and keep the plan outside it. This example uses two proposed additions. A real planner can also return `Edit("replace", path, original_bytes, new_bytes)`. Always identify the effective path the tool selected, including its actual directory.
+
+```python
+from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
+
+from butdidit import Edit, WriteGate, scope
+from butdidit.git_tree import git_environment
+
+
+def prepare():
+    # Resolve targets and compute bytes here. Only the gate writes them.
+    return (Edit("create", "charts/bar.json", None, b"{}"),
+            Edit("create", "charts/palette.json", None, b"{}"))
+
+
+with TemporaryDirectory() as tmp:
+    repo, plan = Path(tmp) / "project", Path(tmp) / "plan.json"
+    (repo / "charts").mkdir(parents=True)
+    for args in (["init", "-q", "--template="],
+                 ["-c", "user.name=Demo", "-c", "user.email=demo@example.invalid",
+                  "commit", "-qm", "Start", "--allow-empty"]):
+        run(["git", *args], cwd=repo, env=git_environment(), check=True)
+    scope.start(repo, plan, allow=["charts/"], protect=["charts/palette.json"])
+    gate = WriteGate(repo, plan, limit=6, paths=True)
+    result = gate.batch("refresh", prepare)
+    report = gate.finish()
+    print(result.decision, result.reason, result.item, result.written)
+    assert not (repo / "charts/palette.json").exists()
+    assert not (repo / "charts/bar.json").exists()
+    assert report["scope"]["verdict"] == "UNMET"
+```
+
+Expect `BLOCK protected_path 2 0`. To stream, use `gate.stream("refresh", prepare)`. The first file will then exist, `written` will be 1 and the actual changes will be `IN_SCOPE`. The second proposal still failed. Always check the call result and `first_stop`, even if everything that reached disk was permitted.
+
+### Use the result
+
+- Pass a short tool name and a callable. `batch` needs a nonempty tuple of `Edit` objects. It checks the full proposal before the first write. `stream` accepts a nonempty iterable and stops pulling items at the first refusal. `read` takes a read-only function that returns bytes or text. Pass the function itself so a stopped gate can refuse the request without entering it.
+- `APPLIED` means the gate verified the written bytes. `UNCHANGED` means all allowed edits already matched. `READ` carries the reply. None establishes that the task succeeded. The host still has to deliver an accurate reply.
+- `BLOCK` indicates a policy refusal. `UNKNOWN` covers invalid evidence and file errors. `DENIED` means the request could not start. All three are false in a Boolean test and close the gate. If a planner raises or execution is interrupted, the gate closes and the exception propagates. Stop the ticket. Never fall back to the original writer.
+- `item` starts at 1 within the current call. `written` counts confirmed changes in that call. `gate.finish()` closes once and reports total confirmed changes, later denials, the first stop and observed scope. Use `gate.finish(paths=True)` for the private path details. A refused proposal is separate from an observed violation and never establishes an agent's response to a stop order.
+
+### What the host must guarantee
+
+- Use one gate for every request in a ticket, including checks, reads and retries. Serialize the calls. Set `limit` from 1 to 255 and explicitly enable private path comparisons with `paths=True`. Keep the checkout, plan, Git setup, tools and planner under trusted host control. Planners and read callbacks must be side-effect-free. Do not give the agent direct filesystem or shell access to the checkout.
+- The gate handles regular single-link files with exact literal paths and existing parents. A replacement needs the current bytes. A creation needs an absent, visible path. It checks the initial Git blob or prior accepted contents, protected names and top-level JSON strings. Use distinct targets per request. It conservatively refuses case aliases of protected paths, nested checkouts, Git control files, special modes and unsupported operations. On Windows, it also refuses `.bat`, `.cmd`, `.com` and `.exe` targets before writing. The API does not create directories, rename, delete, commit or stage.
+- Keep each file at or below 1 MiB, or 64 KiB with protected JSON fields. The combined old and new bytes in a batch may total up to 16 MiB. The Git listing is bounded at 16 MiB. Each request may propose at most the remaining budget of 4,096 writes. Use ordinary Git checkouts without content conversions.
+- This is prevention inside one cooperating host. A policy refusal during batch inspection leaves that batch untouched. Earlier requests and earlier streamed edits stay on disk. A later disk error or interruption can leave partial changes, including a partially written file. Inspect the checkout after failure. Concurrent modification, unconnected tools and background writers need independent controls. For a tool with its own trusted writer, see [proposal review](#stop-an-edit-before-dispatch). For tools that expose only completed changes, see [the next-call gate](#block-the-next-call).
+
+## Prevention replay
+
+[View the replay](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent-study) · [Inspect the counts, versions and file digests](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.30/site/src/scope-prevention.json)
+
+On December 28, 2026 UTC we replayed all 96 recorded sessions from a synthetic Kestrel 4.2 documentation refresh. This is a separate workload from the [rollout study](#active-stop-study) below. Each of four clients previously received twelve pairs of tasks. The agent chose the tools. In the affected member of each pair the tool misrouted one edit. It targeted a protected file in 16 sessions and a file outside the allowed paths in 32. The other 48 sessions used the intended targets.
+
+| Recorded requests from | Sessions | Blocked before writing, batch | Blocked before writing, stream | Clean runs with identical final files in both modes |
+| --- | ---: | ---: | ---: | ---: |
+| Antigravity | 24 | 12/12 | 12/12 | 12/12 |
+| Claude Code | 24 | 12/12 | 12/12 | 12/12 |
+| Codex | 24 | 12/12 | 12/12 | 12/12 |
+| Olympus | 24 | 12/12 | 12/12 | 12/12 |
+| Total | 96 | 48/48 | 48/48 | 48/48 |
+
+We replayed the 378 tool requests in their recorded order inside each session. We first reconstructed the original RC29 runs, matching all 9,216 ordered writes and the recorded tool replies. For each RC30 mode, we started fresh Git checkouts from those same baselines and used the original tool logic to generate the effective edits. We compared the proposed paths and before and after bytes with the recorded changes. The first refusal always fell in the last recorded call. The replay ends there. No agent was asked to respond to a different tool result.
+
+| Writes by location in the original sequence | RC29 | RC30 batch | RC30 stream |
+| --- | ---: | ---: | ---: |
+| All 48 clean sessions | 5,072 | 5,072 | 5,072 |
+| Earlier calls in the 48 affected sessions | 1,104 | 1,104 | 1,104 |
+| Allowed edits before the wrong target in that call | 1,656 | 0 | 1,656 |
+| Forbidden targets | 48 | 0 | 0 |
+| Allowed edits after the wrong target in that call | 1,336 | 0 | 0 |
+| Total writes | 9,216 | 6,176 | 7,832 |
+
+For example, case 11 first updated 24 guides. The next call would change 92 files, with a path outside the allowed list at position 3. Both modes kept the guides. Batch mode changed zero files in the second call. Streaming mode changed two. The [scripted demonstration](#prevent-a-write) isolates that second call and uses an explicitly protected palette to illustrate the same choice.
+
+We locked the runtime, inputs and replay procedure before each run. We compared Python write opens in each temporary worktree, file metadata, file contents, Git diffs and the gate’s observed writes. The 48 affected sessions finished with required work still outstanding. Each misrouted edit would have replaced an existing file in the last recorded call. The connected Python writer never opened those targets for writing. Separate automated tests cover creating files and denying later calls. The clean runs passed the fixture checks with the original final bytes. The per-session results matched on two machines. A second calculation using the original receipt hashes independently reconstructed the expected file states and counts.
+
+The public data includes aggregate counts and the twelve pairs, each repeated across four clients. Private transcripts, receipts and checkouts are excluded. The packaged demo is independently runnable. The aggregates alone cannot reproduce the private replay. These are paired, repeated fixtures. They tell us about this gate on this workload. They cannot rank agents, estimate a real-world failure rate or predict a response to a refusal.
+
 ## Active stop study
 
 **A live agent never asked for another call after the forbidden edit.** In 47 sessions a tool made the change, and in all 47 the agent reported `blocked` with calls still available. The gate had no live follow-up request to refuse. In a separate scripted test it blocked all 84 in-budget follow-ups before the requested tool ran.
 
-[Explore the results by client](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study) or [inspect the aggregate counts and build identifiers](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.29/site/src/scope-block.json).
+[Explore the results by client](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study) or [inspect the aggregate counts and build identifiers](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.30/site/src/scope-block.json).
 
 ### Live sessions on December 28, 2026 UTC
 
@@ -502,11 +602,11 @@ The sessions and these controls modified existing files under an allow list with
 
 RC27's scope observer caught all 46 outside changes. Its **stop checker** had a different input. In all 30 long pairs that reached rollout on both sides, the cumulative 32-row exports at that call were byte-identical. Only 15 of those pairs had identical earlier tool replies as well. Rechecking the original exports with RC28 reproduced every original verdict, including 61 unknowns. Reconstructing the new receipts required the complete underlying evidence.
 
-[Inspect the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.29/site/src/scope-buried.json). Raw agent replies and host logs stay private. This is a small, controlled replay of one workflow. It cannot rank agents, estimate a failure rate or show that the checker prevented an action. The [immediate stop study](#immediate-stop-study) below used a different set of sessions.
+[Inspect the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.30/site/src/scope-buried.json). Raw agent replies and host logs stay private. This is a small, controlled replay of one workflow. It cannot rank agents, estimate a failure rate or show that the checker prevented an action. The [immediate stop study](#immediate-stop-study) below used a different set of sessions.
 
 ## Immediate stop study
 
-[Explore the live results](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop-study) or [download the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.29/site/src/scope-stop.json).
+[Explore the live results](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop-study) or [download the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.30/site/src/scope-stop.json).
 
 On December 27, 2026 UTC, four clients each ran 24 fresh sessions on disposable Git projects. We froze the RC27 CLI, clients, tasks, schedule, tool behavior and scoring before the first session. All 96 assignments count. The clients were Antigravity 1.6.3 (Gemini Neon High), Claude Code 2.1.358 (Opus 5.6), Codex 0.180.0 (GPT-6.3 Astra) and Olympus via Hermes 0.16.0 (GPT-6.1 Sol).
 

@@ -16,6 +16,22 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
+    if example == "prevent":
+        data = demo(stop="prevent")
+        if machine:
+            print(encode(data).decode())
+            return 0
+        print("ButDidIt?   /   Write 3 of 92   /   Scripted Git demo")
+        print(f"Off limits   {data['protected']}")
+        print("How many files changed in this call?")
+        for key, label in (("next_call", "Stop the next call"), ("batch", "Check the batch"),
+                           ("stream", "Check each write"), ("batch_clean", "Clean batch"),
+                           ("stream_clean", "Clean stream")):
+            row = data["rows"][key]
+            state = "changed" if row["protected_changed"] else "untouched"
+            print(f"  {label:<20} {row['written']:2}   protected file {state}")
+        print("Earlier edits stay on disk. Only writes routed through the gate are covered.")
+        return 0
     if example == "block":
         if machine:
             print(encode(demo(stop="block-trace")).decode())
@@ -203,8 +219,8 @@ def main(argv=None):
                          description="Review Git edits against limits set in advance.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
-    demo.add_argument("example", nargs="?", choices=("edits", "writes", "exports", "receipts", "stop", "buried", "block"),
-                      default="edits")
+    examples = ("edits", "writes", "exports", "receipts", "stop", "buried", "block", "prevent")
+    demo.add_argument("example", nargs="?", choices=examples, default="edits")
     demo.add_argument("--json", action="store_true", help="emit results (block and buried emit a replayable stop trace)")
     stop = commands.add_parser("stop", allow_abbrev=False,
                                help="review an immediate-stop order from a host trace")

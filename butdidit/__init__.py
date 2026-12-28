@@ -11,11 +11,13 @@ from .search import SearchCollector, SearchPacket, SearchPlan, SearchResult, col
 from .stop_gate import DispatchResult, StopGate
 from .suite import CASE_IDS, Case, case, run_suite, summarize
 from .wire import seal
+from .write_gate import WriteGate, WriteResult
 
 __all__ = [
-    "DispatchResult", "Edit", "ScopeGuard", "ScopeSession", "StopGate", "check_stop",
+    "DispatchResult", "Edit", "ScopeGuard", "ScopeSession", "StopGate", "WriteGate", "WriteResult",
+    "check_stop",
     "CASE_IDS", "Case", "SearchCollector", "SearchPacket", "SearchPlan", "SearchResult",
     "audit_scanner", "case", "check", "collect_search", "finish_search", "git_head", "run_suite",
     "seal", "search_git", "start_search", "summarize",
 ]
-__version__ = "0.1.0rc29"
+__version__ = "0.1.0rc30"

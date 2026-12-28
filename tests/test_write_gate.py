@@ -283,14 +283,21 @@ class Prevention(WriteFixture):
     def test_cannot_create_existing_guarded_file(self):
         self.rejected((NEW, Edit("create", ITEM, None, FIXED)), "stale_edit")
 
-    def test_case_distinct_guarded_paths_use_their_own_fields(self):
+    def test_json_guards_need_independent_exact_names(self):
         other = self.repo / ITEM.upper()
+        rules = dict(allow=[ITEM, ITEM.upper()],
+                     keep_json=[(ITEM, "category"), (ITEM.upper(), "category")])
         if other.exists():
-            self.skipTest("case-insensitive checkout")
+            # On a case-insensitive checkout a second spelling is not a
+            # second tracked JSON file. Never pin an alias as its own baseline.
+            with self.assertRaisesRegex(Invalid, "guard_path_missing"):
+                self.start(**rules)
+            self.assertFalse(self.plan.exists())
+            self.assertEqual(self.item.read_bytes(), ORIGINAL)
+            return
         other.write_bytes(ORIGINAL.replace(b"private", b"second"))
         self.commit()
-        gate = self.gate(allow=[ITEM, ITEM.upper()],
-                         keep_json=[(ITEM, "category"), (ITEM.upper(), "category")])
+        gate = self.gate(**rules)
         self.assertTrue(gate.batch("lower", lambda: (GOOD,)))
         update = Edit("replace", ITEM.upper(), other.read_bytes(), FIXED.replace(b"private", b"second"))
         self.assertTrue(gate.batch("upper", lambda: (update,)))
@@ -334,6 +341,27 @@ class Prevention(WriteFixture):
     def test_nested_checkout(self):
         (self.test.parent / ".git").mkdir()
         self.rejected((GOOD, BAD), "nested_checkout", allow=[ITEM, "tests/"], protect=[])
+
+    def test_default_report_omits_blocked_target_and_allowed_paths(self):
+        gate = self.gate()
+        self.assertEqual(gate.stream("edit", lambda: (GOOD, BAD)).decision, "BLOCK")
+        report = gate.finish()
+        self.assertEqual(report["first_stop"]["reason"], "protected_path")
+        self.assertNotIn("path", report["first_stop"])
+        self.assertNotIn(TEST, json.dumps(report))
+        self.assertNotIn(ITEM, json.dumps(report))
+
+    def test_preserves_tracked_executable_mode(self):
+        if os.name == "nt":
+            self.skipTest("POSIX executable mode")
+        self.item.chmod(0o755)
+        self.git("config", "core.filemode", "true")
+        self.commit()
+        gate = self.gate()
+        self.assertTrue(gate.batch("edit", lambda: (GOOD,)))
+        self.assertEqual(self.item.read_bytes(), FIXED)
+        self.assertEqual(self.item.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(gate.finish()["scope"]["verdict"], "IN_SCOPE")
 
     def test_special_mode(self):
         if os.name == "nt":

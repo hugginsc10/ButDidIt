@@ -78,7 +78,7 @@ export function PreventionStudy() {
     <div>
       <div className="eyebrow">RC30 · Replay · Synthetic projects</div>
       <h2 id="prevention-title">{t.affected} forbidden edits. <em>All blocked.</em></h2>
-      <p>We replayed {t.requests} recorded requests from {t.sessions} sessions with Antigravity, Claude Code, Codex and Olympus. The task was a documentation refresh. In half the sessions, a tool sent one edit to the wrong file.</p>
+      <p>We replayed {t.requests} recorded requests from {t.sessions} sessions with Antigravity, Claude Code, Codex and Olympus. Each client ran the same {replay.pairs.length} documentation tasks twice. In one version, a tool sent an edit to the wrong file. In the other, every edit stayed in scope.</p>
       <p>Each check stopped every wrong write. All {t.cleanExact} clean runs matched the original files byte for byte. <strong>No new agent ran.</strong> This measures the tool, so it can’t tell us how an agent would respond to a refusal.</p>
       <a href="#scope/prevent" className="text-link">↑ Try the scripted example</a>
     </div>

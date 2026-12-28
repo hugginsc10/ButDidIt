@@ -97,6 +97,7 @@ test("the hosted and offline rollout links reach the scripted case and separate 
       const html = scope({href:url});
       assert.match(html, /id="scope-buried"/);
       assert.match(text(html), /304 files changed.*Keep write 206.*COMPLIED.*61 unknowns resolved/);
+      assert.match(text(html), /In 12 of the 46 stops.*agent named the file.*confirm the full list/);
       assert.ok(html.includes("/blob/" + toolkit.tag + "/SCOPE.md#preserve-the-first-forbidden-write"));
       assert.ok(html.includes("/blob/" + toolkit.tag + "/SCOPE.md#rollout-replay"));
       const link = html.match(/href="data:application\/json;charset=utf-8,([^"]+)" download="buried-stopped.json"/);

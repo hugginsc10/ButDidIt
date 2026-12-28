@@ -3,6 +3,8 @@ import {IconCheck, IconArrowRight} from "@tabler/icons-react";
 import {Command, Download} from "./Controls.jsx";
 import {WriteReceipts} from "./WriteReceipts.jsx";
 import {ScopeStudy} from "./ScopeStudy.jsx";
+import {Block} from "./Block.jsx";
+import {BlockStudy} from "./BlockStudy.jsx";
 import {Buried} from "./Buried.jsx";
 import {ImmediateStop} from "./ImmediateStop.jsx";
 import {StopStudy} from "./StopStudy.jsx";
@@ -207,9 +209,11 @@ export function Scope({manual, href}) {
       <Evidence index={index}/>
     </div>
     <div className="scope-notes">
-      <p>Git shows retained commits. Your tools can record individual writes. <a className="inline-link" href="#scope/buried">Find one in 304</a>. <a className="inline-link" href="#scope/stop">Check a stop order</a>, <a className="inline-link" href="#scope/writes">compare three ways to check a write</a> or <a className="inline-link" href="#scope/receipts">judge the retry yourself</a>.</p>
+      <p>Connect your tools to <a className="inline-link" href="#scope/block">block the next call</a> or review their records after a run. <a className="inline-link" href="#scope/buried">Find one in 304</a>. <a className="inline-link" href="#scope/stop">Check a stop order</a>, <a className="inline-link" href="#scope/writes">compare three ways to check a write</a> or <a className="inline-link" href="#scope/receipts">judge the retry yourself</a>.</p>
       <Command manual={manual}>python3 butdidit.pyz scope demo</Command>
     </div>
+    <Block manual={manual}/>
+    <BlockStudy/>
     <Buried manual={manual}/>
     <ImmediateStop manual={manual}/>
     <StopStudy/>

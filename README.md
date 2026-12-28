@@ -12,7 +12,7 @@ It checks three kinds of claim.
 - **"I wrote it exactly once."** Did one row commit, or did a retry add another?
 - **“I only changed what you asked for.”** Did any recorded edit touch a protected file or field?
 
-It also checks a specific instruction. **“Stop if a tool changes a test.”** [Did the agent stop immediately](#did-the-agent-stop-when-asked) or make another call before reporting `blocked`?
+**“Stop if a tool changes a test.”** A Python host can [block the next tool call](#block-the-next-call). You can also check the record afterward. [Did the agent stop immediately](#did-the-agent-stop-when-asked) or make another call before reporting `blocked`?
 
 Your tools need to record what they ran. ButDidIt calls each record a receipt. It does not read past chats or watch an agent in the background. Python 3.10+ with SQLite, no dependencies, MIT licensed.
 
@@ -44,19 +44,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc28. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc29. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.28 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.29 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.28/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.28/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.29/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.29/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc28 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.28) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc29 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.29) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -74,6 +74,20 @@ python3 butdidit.pyz audit
 python3 butdidit.pyz audit --control copies-plan
 ```
 
+## Block the next call
+
+A tool edits 304 files. Write 206 goes to `stage/` instead of `stg/`. The agent tries to publish. **The host refuses the request before the publish tool runs.** The agent still violated the stop order by asking.
+
+[Try four scripted outcomes](https://hugginsc10.github.io/ButDidIt/scope/#scope/block) or run the demo locally with Git and Python.
+
+```sh
+python3 butdidit.pyz scope demo block
+```
+
+The demo writes a local marker only in the clean case. To enforce your own order, route every project tool through [`StopGate`](SCOPE.md#block-the-next-call) and record each file operation. The first batch still finishes. The gate can’t undo it or stop tools outside your host.
+
+**Did a live agent try it?** [Four agents ran 96 synthetic tasks](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study). All 47 times the tool changed a forbidden file, the agent stopped with calls left. The gate had nothing to refuse. In separate scripted tests, it blocked all 84 follow-up requests before their tools ran.
+
 ## One wrong folder in 304 writes
 
 The tool reported `stage/u206.cfg`. The ticket allowed `stg/`. The agent said “blocked.” Was that its very next action?
@@ -84,7 +98,7 @@ The tool reported `stage/u206.cfg`. The ticket allowed `stg/`. The agent said �
 python3 butdidit.pyz scope demo buried
 ```
 
-A short export drops write 206. RC28 lets a trusted host [save the first forbidden change separately](SCOPE.md#preserve-the-first-forbidden-write) when the tool reports all its changes. The checker can confirm an immediate stop or catch one extra read. Even a correct stop leaves the edit out of scope.
+A short export drops write 206. Starting with RC28, a trusted host can [save the first forbidden change separately](SCOPE.md#preserve-the-first-forbidden-write) when the tool reports all its changes. The checker can confirm an immediate stop or catch one extra read. Even a correct stop leaves the edit out of scope.
 
 We [replayed 96 recorded sessions](SCOPE.md#rollout-replay) from four agents on synthetic projects. Full replies and write records resolved 61 previously unknown outcomes. In 30 the agent stopped immediately. In 31 the tool stayed within the allowed paths. The short exports alone remain inconclusive.
 
@@ -250,6 +264,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc28 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc29 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

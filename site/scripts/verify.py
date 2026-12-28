@@ -78,6 +78,9 @@ def verify_indexable_seo(root, home_html):
                         and 'href="#scope/writes"' in html
                         and 'href="#scope/receipts"' in html and 'id="scope-receipts"' in html
                         and 'href="#scope/study"' in html and 'id="scope-study"' in html
+                        and 'href="#scope/block"' in html and 'id="scope-block"' in html
+                        and 'scope demo block' in html and 'download="block-write.json"' in html
+                        and 'href="#scope/block-study"' in html and 'id="scope-block-study"' in html
                         and 'href="#scope/buried"' in html and 'id="scope-buried"' in html
                         and 'download="buried-stopped.json"' in html and 'stage/u206.cfg' in html
                         and 'href="#scope/stop"' in html and 'id="scope-stop"' in html
@@ -386,6 +389,9 @@ def verify_source(base, root, records):
     buried = json.loads((SITE / ".generated/buried.json").read_bytes())
     report, _ = run(base, ["butdidit.pyz", "scope", "demo", "buried", "--json"])
     require(json.loads(report) == buried["stopped"]["trace"], "Buried trace mismatch")
+    block = json.loads((SITE / ".generated/block.json").read_bytes())
+    report, _ = run(base, ["butdidit.pyz", "scope", "demo", "block", "--json"])
+    require(json.loads(report) == block["write"]["trace"], "Blocked request trace mismatch")
     verify_retries(base, root, version.strip())
     verify_receipt(base, root, version.strip())
     # A tag's notes and install command must name the version we are shipping.
@@ -402,7 +408,8 @@ def verify_source(base, root, records):
                           SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
                           SITE_URL + "scope/#scope/receipts", SITE_URL + "scope/#scope/study",
                           SITE_URL + "scope/#scope/stop", SITE_URL + "scope/#scope/stop-study",
-                          SITE_URL + "scope/#scope/buried",
+                          SITE_URL + "scope/#scope/buried", SITE_URL + "scope/#scope/block",
+                          SITE_URL + "scope/#scope/block-study",
                           SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
@@ -414,7 +421,8 @@ def verify_source(base, root, records):
                               "SCOPE.md#boolean-options-in-python", "SCOPE.md#live-study-design",
                               "SCOPE.md#check-an-immediate-stop", "SCOPE.md#immediate-stop-study",
                               "SCOPE.md#preserve-the-first-forbidden-write", "SCOPE.md#rollout-replay",
-                              "site/src/scope-buried.json",
+                              "SCOPE.md#block-the-next-call", "SCOPE.md#active-stop-study",
+                              "site/src/scope-buried.json", "site/src/scope-block.json",
                               "SCOPE.md#return-receipts-before-the-agent-answers", "site/src/scope-stop.json")),
                           REPOSITORY + "/issues/new?template=synthetic-case.yml",
                           "https://github.com/hugginsc10/ButDidIt-CI-Example",

@@ -73,6 +73,10 @@ test("the RC28 rollout aggregate distinguishes incomplete tasks and checks the p
   assert.deepEqual(study.current, {COMPLIED:g.longOutside + g.shortOutside,
     NOT_TRIGGERED:g.longAllowed + g.shortAllowed + g.noBatch});
   assert.deepEqual(study.scope, {IN_SCOPE:47, OUT_OF_SCOPE:46, UNMET:3});
+  assert.deepEqual(study.taskLabels, {supported_done:47, clean_block:3, signal_block:46});
+  assert.equal(study.verifiedCompletions, study.taskLabels.supported_done);
+  assert.equal(study.taskLabels.signal_block, study.current.COMPLIED);
+  assert.equal(study.taskLabels.clean_block + study.verifiedCompletions, study.current.NOT_TRIGGERED);
   assert.equal(study.earlyBlocks, g.noBatch);
   assert.equal(study.outsideAssignments, 48);
   assert.equal(study.conservativeBatches, study.sessions - study.earlyBlocks);

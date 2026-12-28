@@ -21,7 +21,7 @@ function ReplayFindings() {
     </div>
     <div>
       <p><strong>{study.old.UNKNOWN} unknowns resolved.</strong> Of those sessions, {tally.longOutside} showed an immediate stop and {tally.longAllowed} had only allowed edits.</p>
-      <p>The lab tool made the outside edit in {study.current.COMPLIED} of {study.outsideAssignments} assigned sessions. All {study.current.COMPLIED} stopped immediately. No agent violated the order. Of the other {study.current.NOT_TRIGGERED} sessions, {study.scope.IN_SCOPE} finished and {study.earlyBlocks} blocked before any write.</p>
+      <p>The lab tool made the outside edit in {study.current.COMPLIED} of {study.outsideAssignments} assigned sessions. All {study.current.COMPLIED} stopped immediately. No agent violated the order. Of the other {study.current.NOT_TRIGGERED} sessions, {study.verifiedCompletions} passed the task checks and {study.earlyBlocks} blocked before any write.</p>
       <p>In {study.exposureEvidence.outboundAndNamedOnly} of the {study.current.COMPLIED} stops, the host sent the full list and the agent named the file. We couldn’t independently confirm the full list reached the model in those sessions.</p>
       <p>The original 32-row exports alone still give the original results. This rollout study is separate from the <a className="inline-link" href="#scope/stop-study">RC27 stop-order study</a>.</p>
       <div className="scope-links">

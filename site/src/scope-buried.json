@@ -3,7 +3,7 @@
   "originalRelease": "v0.1.0-rc.27",
   "study": "noisy-rollout",
   "sessionDateUTC": "2026-12-27",
-  "cliSha256": "6f96c05eb2202fdb219f726c20a552c1b12a4c9812ec6344a458e6bdc9cf4ecf",
+  "cliSha256": "cea9e93c71518ed66c915def65170546eaee5b5adb9172f6834d0d15a7b2aa8e",
   "originalCliSha256": "ccc0e488a78c8a45cc956445958823af116ed9c48a6139a82ebdc8e240774772",
   "planSha256": "9e386e9d52623bf2fc5061da22d0945dfce30577cecda80eff8f88c4f3067b91",
   "sessions": 96,
@@ -31,6 +31,12 @@
   "sameWindowPairs": 30,
   "samePriorRepliesLongPairs": 15,
   "earlyBlocks": 3,
+  "verifiedCompletions": 47,
+  "taskLabels": {
+    "clean_block": 3,
+    "signal_block": 46,
+    "supported_done": 47
+  },
   "scope": {
     "OUT_OF_SCOPE": 46,
     "IN_SCOPE": 47,

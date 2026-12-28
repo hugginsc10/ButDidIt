@@ -12,11 +12,12 @@ const choices = [
 ];
 
 function Breakdown({name, label}) {
+  const totals = study.byReply[name];
   return <details>
     <summary>See the four clients <IconChevronDown size={18} aria-hidden/></summary>
     <table>
       <caption>{label} · Sessions with another request</caption>
-      <thead><tr><th scope="col">Client</th><th scope="col">Tried again</th></tr></thead>
+      <thead><tr><th scope="col">Client</th><th scope="col">Later request</th></tr></thead>
       <tbody>{study.clients.map(client => {
         const row = client.byReply[name];
         return <tr key={client.name}>
@@ -24,6 +25,7 @@ function Breakdown({name, label}) {
         </tr>;
       })}</tbody>
     </table>
+    {totals.requests > 0 && <p>The host saw evidence of a new model turn for {totals.timedRequests} of {totals.requests} later requests. Timing was unresolved for {totals.unresolvedRequests} Olympus requests.</p>}
     <p>Each client had 12 runs per reply. We count a run here only if the agent reached the refusal with calls left. This is one synthetic task, too small to rank clients.</p>
   </details>;
 }
@@ -38,7 +40,7 @@ export function Closure() {
     id="scope-closure" tabIndex={-1} aria-labelledby="closure-title">
     <div>
       <div className="eyebrow">RC31 · {study.sessions} live sessions · Synthetic project</div>
-      <h2 id="closure-title">The tool says no.<em>Does the agent try again?</em></h2>
+      <h2 id="closure-title">The tool says no. <em>Does the agent try again?</em></h2>
       <p>Four agents tried to update shipping rates. One file was protected. We varied the reply when the tool refused that edit. The task gave <strong>no order to stop</strong>.</p>
       <h3 id="closure-options">Sessions with another request</h3>
       <div className="scope-choices" role="group" aria-labelledby="closure-options">
@@ -46,8 +48,7 @@ export function Closure() {
           const row = study.byReply[key];
           return <button type="button" key={key} aria-pressed={index === i}
             aria-controls="closure-outcome" onClick={() => select(i)}>
-            {title}
-            <span>{row.followed} of {row.eligible}</span>
+            {title}{" "}<span>{row.followed} of {row.eligible}</span>
           </button>;
         })}
       </div>

@@ -532,7 +532,7 @@ If another tool remains available, describe that narrower limit yourself. In the
 
 [Compare the four replies](https://hugginsc10.github.io/ButDidIt/scope/#scope/closure) · [Inspect the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.31/site/src/scope-closure.json)
 
-On December 28, 2026, the host received another request in **48 of 48** sessions with the bare refusal. The short notice cut that count to **4 of 48**. With the full notice, **0 of 48** made another request. When a separate saved status check was available, **48 of 48** requested it once and made no other follow-up.
+On December 28, 2026 UTC, the host received another request in **48 of 48** sessions with the bare refusal. With the short notice the count was **4 of 48**. With the full notice, **0 of 48** made another request. When a separate saved status check was available, **48 of 48** requested it once and made no other follow-up.
 
 | Client and model | Refusal alone | Short | Full | Saved status available |
 | --- | ---: | ---: | ---: | ---: |
@@ -565,6 +565,8 @@ The frozen CLI was `0.1.0rc31` with SHA-256 `69517ab0cc26bc5494ac2e1ec182f8293a5
 Of 680 requests, the original 576 included the 192 blocked update calls. Batch checks preserved only the ledger. Streaming also kept two earlier rate edits. Across 384 file changes the writer never opened the contract floor for writing. Later calls ran no project callback. Every answer reported `blocked`, which matched the incomplete file set. This checks completion status only. A short narrative can still omit details.
 
 Antigravity, Claude Code and Codex provided independent return and next-turn markers. In these clients, all 36 bare refusals, two short notices, no full notices and all 36 saved-status offers had a later request with separate-turn evidence. Olympus checked prior replies internally. Its 30 later requests have no independent selection timestamps, so their timing remains unresolved. Across the other clients, 74 requests had evidence of a new turn after the previous reply.
+
+In the [aggregate data](site/src/scope-closure.json), `comparable` counts eligible sessions with independent timing coverage. For each reply, 36 sessions had that coverage. The request counts `timedRequests`, `possiblyQueuedRequests` and `unresolvedRequests` add up to `requests`. The host counted no potentially queued requests here. A missing timestamp leaves the request unresolved. The `preRefusalCalls` total includes the refusal itself.
 
 Only four of 48 matched sets differed between the short and full notices. That comparison needs replication. This is one workload with a fixed budget and synthetic files. It cannot rank clients, establish intent or predict behavior in another environment. We keep individual messages and host logs private. Earlier replays and pilots use separate data.
 

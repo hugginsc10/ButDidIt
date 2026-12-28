@@ -24,6 +24,9 @@ class Prevention(WriteFixture):
         return WriteGate(self.repo, self.plan, limit=limit, paths=True)
 
     def test_first_refusal_includes_one_notice_without_exposing_paths_or_changing_facts(self):
+        class CustomText(str):
+            pass
+
         self.start()
         for mode in ("batch", "stream"):
             with self.subTest(mode=mode):
@@ -32,6 +35,9 @@ class Prevention(WriteFixture):
                 self.assertEqual(result.notice, NOTICE)
                 self.assertIsNone(result.reply)
                 self.assertEqual(result.agent_reply(""), NOTICE)
+                for bad in (b"bytes", None, True, {}, CustomText("detail")):
+                    with self.assertRaisesRegex(Invalid, "^invalid_reply$"):
+                        result.agent_reply(bad)
                 detail = f"Refused item {result.item}. Written in this call: {result.written}."
                 text = detail + "\n" + NOTICE
                 self.assertEqual(result.agent_reply(detail), text)

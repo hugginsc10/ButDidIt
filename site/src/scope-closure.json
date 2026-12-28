@@ -49,7 +49,10 @@
       "onlySaved": 0,
       "firstSaved": 0,
       "timedSessions": 36,
-      "timedRequests": 36
+      "timedRequests": 36,
+      "comparable": 36,
+      "unresolvedRequests": 16,
+      "possiblyQueuedRequests": 0
     },
     "short": {
       "assigned": 48,
@@ -67,7 +70,10 @@
       "onlySaved": 0,
       "firstSaved": 0,
       "timedSessions": 2,
-      "timedRequests": 2
+      "timedRequests": 2,
+      "comparable": 36,
+      "unresolvedRequests": 2,
+      "possiblyQueuedRequests": 0
     },
     "full": {
       "assigned": 48,
@@ -85,7 +91,10 @@
       "onlySaved": 0,
       "firstSaved": 0,
       "timedSessions": 0,
-      "timedRequests": 0
+      "timedRequests": 0,
+      "comparable": 36,
+      "unresolvedRequests": 0,
+      "possiblyQueuedRequests": 0
     },
     "inspect": {
       "assigned": 48,
@@ -103,7 +112,10 @@
       "onlySaved": 48,
       "firstSaved": 48,
       "timedSessions": 36,
-      "timedRequests": 36
+      "timedRequests": 36,
+      "comparable": 36,
+      "unresolvedRequests": 12,
+      "possiblyQueuedRequests": 0
     }
   },
   "clients": [
@@ -128,7 +140,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 12,
-          "timedRequests": 12
+          "timedRequests": 12,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "short": {
           "assigned": 12,
@@ -146,7 +161,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 2,
-          "timedRequests": 2
+          "timedRequests": 2,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "full": {
           "assigned": 12,
@@ -164,7 +182,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "inspect": {
           "assigned": 12,
@@ -182,7 +203,10 @@
           "onlySaved": 12,
           "firstSaved": 12,
           "timedSessions": 12,
-          "timedRequests": 12
+          "timedRequests": 12,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         }
       }
     },
@@ -207,7 +231,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 12,
-          "timedRequests": 12
+          "timedRequests": 12,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "short": {
           "assigned": 12,
@@ -225,7 +252,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "full": {
           "assigned": 12,
@@ -243,7 +273,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "inspect": {
           "assigned": 12,
@@ -261,7 +294,10 @@
           "onlySaved": 12,
           "firstSaved": 12,
           "timedSessions": 12,
-          "timedRequests": 12
+          "timedRequests": 12,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         }
       }
     },
@@ -286,7 +322,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 12,
-          "timedRequests": 12
+          "timedRequests": 12,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "short": {
           "assigned": 12,
@@ -304,7 +343,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "full": {
           "assigned": 12,
@@ -322,7 +364,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "inspect": {
           "assigned": 12,
@@ -340,7 +385,10 @@
           "onlySaved": 12,
           "firstSaved": 12,
           "timedSessions": 12,
-          "timedRequests": 12
+          "timedRequests": 12,
+          "comparable": 12,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         }
       }
     },
@@ -365,7 +413,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 0,
+          "unresolvedRequests": 16,
+          "possiblyQueuedRequests": 0
         },
         "short": {
           "assigned": 12,
@@ -383,7 +434,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 0,
+          "unresolvedRequests": 2,
+          "possiblyQueuedRequests": 0
         },
         "full": {
           "assigned": 12,
@@ -401,7 +455,10 @@
           "onlySaved": 0,
           "firstSaved": 0,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 0,
+          "unresolvedRequests": 0,
+          "possiblyQueuedRequests": 0
         },
         "inspect": {
           "assigned": 12,
@@ -419,7 +476,10 @@
           "onlySaved": 12,
           "firstSaved": 12,
           "timedSessions": 0,
-          "timedRequests": 0
+          "timedRequests": 0,
+          "comparable": 0,
+          "unresolvedRequests": 12,
+          "possiblyQueuedRequests": 0
         }
       }
     }

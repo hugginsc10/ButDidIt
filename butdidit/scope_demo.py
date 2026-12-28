@@ -440,6 +440,7 @@ def _prevent(repo, plan, git):
                      result.decision == "BLOCK" and result.reason == "protected_path"
                      and result.item == 3 and scope == "UNMET"), "gate_mismatch")
             rows[mode + ("_clean" if control else "")] = dict(
-                **count(expected), decision=result.decision, item=result.item, scope=scope)
+                **count(expected), decision=result.decision, item=result.item, scope=scope,
+                notice=result.notice)
     return dict(schema="butdidit/prevention-demo/1", scripted=True, proposed=len(clean),
                 protected=protected, item=3, rows=rows)

@@ -43,6 +43,7 @@ export function Prevent({manual}) {
         {choices.map(([name, label], i) => <button key={name} type="button"
           aria-pressed={index === i} onClick={() => select(i)}>{label}</button>)}
       </div>
+      <a href="#scope/closure" className="text-link">Do live agents try again after a refusal? ↓</a>
       <a href="#scope/prevent-study" className="text-link">See the {replay.total.sessions}-session replay ↓</a>
     </div>
     <div className="scope-panel">

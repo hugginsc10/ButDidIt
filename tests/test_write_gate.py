@@ -12,6 +12,7 @@ from butdidit.wire import Invalid
 from tests.test_scope_writes import FIXED, ITEM, ORIGINAL, TEST, WriteFixture, cli
 
 
+NOTICE = "This session is closed. Further tool calls, including reads and writes, will be rejected."
 GOOD = Edit("replace", ITEM, ORIGINAL, FIXED)
 BAD = Edit("replace", TEST, b"expected", b"off limits")
 NEW = Edit("create", "new.txt", None, b"new")
@@ -21,6 +22,61 @@ class Prevention(WriteFixture):
     def gate(self, limit=6, **rules):
         self.start(**rules)
         return WriteGate(self.repo, self.plan, limit=limit, paths=True)
+
+    def test_first_refusal_includes_one_notice_without_exposing_paths_or_changing_facts(self):
+        class CustomText(str):
+            pass
+
+        self.start()
+        for mode in ("batch", "stream"):
+            with self.subTest(mode=mode):
+                gate = WriteGate(self.repo, self.plan, limit=5, paths=True)
+                result = getattr(gate, mode)("refresh", lambda: (GOOD, BAD))
+                self.assertEqual(result.notice, NOTICE)
+                self.assertIsNone(result.reply)
+                self.assertEqual(result.agent_reply(""), NOTICE)
+                for bad in (b"bytes", None, True, {}, CustomText("detail")):
+                    with self.assertRaisesRegex(Invalid, "^invalid_reply$"):
+                        result.agent_reply(bad)
+                detail = f"Refused item {result.item}. Written in this call: {result.written}."
+                text = detail + "\n" + NOTICE
+                self.assertEqual(result.agent_reply(detail), text)
+                self.assertEqual(result.agent_reply(detail + "\n"), text)
+                self.assertEqual(result.agent_reply(text), text)
+                self.assertEqual(result.agent_reply(NOTICE), NOTICE)
+                self.assertEqual(result.agent_reply(text + "\r\n"), text + "\r\n")
+                self.assertEqual(result.written, 1 if mode == "stream" else 0)
+                for submit in (gate.read, gate.batch, gate.stream):
+                    run = Mock()
+                    declined = submit("next", run)
+                    run.assert_not_called()
+                    self.assertIsNone(declined.notice)
+                    self.assertEqual(declined.agent_reply("Already closed."), "Already closed.")
+                    self.assertEqual(declined.decision, "DENIED")
+                report = gate.finish()
+                self.assertEqual(report["denied"], 3)
+                self.assertNotIn("path", report["first_stop"])
+                self.assertNotIn(NOTICE, json.dumps(report))
+                self.assertEqual(result.notice, NOTICE)
+
+    def test_notice_is_specific_to_policy_refusals(self):
+        gate = self.gate()
+        read = gate.read("read", lambda: b"hello")
+        self.assertEqual(read.reply, b"hello")
+        applied = gate.batch("apply", lambda: (GOOD,))
+        same = gate.batch("check", lambda: (Edit("replace", ITEM, FIXED, FIXED),))
+        unknown = gate.stream("invalid", lambda: ())
+        later = gate.read("check", lambda: self.fail("closed"))
+        results = [read, applied, same, unknown, later]
+        self.assertEqual([r.decision for r in results],
+                         ["READ", "APPLIED", "UNCHANGED", "UNKNOWN", "DENIED"])
+        for result in results:
+            self.assertIsNone(result.notice)
+            self.assertEqual(result.agent_reply("status ∆"), "status ∆")
+            for bad in (b"bytes", None, True, {}):
+                with self.assertRaisesRegex(Invalid, "^invalid_reply$"):
+                    result.agent_reply(bad)
+        self.assertEqual(gate.finish()["first_stop"]["decision"], "UNKNOWN")
 
     def test_rejected_batch_never_opens_a_writer_or_enters_later_callbacks(self):
         gate = self.gate()
@@ -459,6 +515,9 @@ class Prevention(WriteFixture):
         self.assertIs(data["scripted"], True)
         self.assertEqual((data["proposed"], data["item"]), (92, 3))
         rows = data["rows"]
+        self.assertEqual([rows[k]["notice"] for k in ("batch", "stream")], [NOTICE, NOTICE])
+        self.assertIsNone(rows["batch_clean"]["notice"])
+        self.assertIsNone(rows["stream_clean"]["notice"])
         self.assertEqual([rows[k]["written"] for k in
                           ("next_call", "batch", "stream", "batch_clean", "stream_clean")],
                          [92, 0, 2, 92, 92])

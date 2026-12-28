@@ -3,6 +3,7 @@ import {IconCheck, IconArrowRight} from "@tabler/icons-react";
 import {Command, Download} from "./Controls.jsx";
 import {WriteReceipts} from "./WriteReceipts.jsx";
 import {ScopeStudy} from "./ScopeStudy.jsx";
+import {Closure} from "./Closure.jsx";
 import {Prevent, PreventionStudy} from "./Prevent.jsx";
 import {Block} from "./Block.jsx";
 import {BlockStudy} from "./BlockStudy.jsx";
@@ -215,6 +216,7 @@ export function Scope({manual, href}) {
     </div>
     <Prevent manual={manual}/>
     <PreventionStudy/>
+    <Closure/>
     <Block manual={manual}/>
     <BlockStudy/>
     <Buried manual={manual}/>

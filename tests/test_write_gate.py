@@ -2,6 +2,8 @@
 
 import json
 import os
+import stat
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from butdidit import Edit, WriteGate, WriteResult, scope
@@ -366,10 +368,41 @@ class Prevention(WriteFixture):
     def test_special_mode(self):
         if os.name == "nt":
             self.skipTest("POSIX permission bits")
-        self.item.chmod(0o2644)
-        if not self.item.stat().st_mode & 0o2000:
-            self.skipTest("special mode unavailable")
-        self.rejected((NEW, GOOD), "special_mode")
+        try:
+            self.item.chmod(0o2644)
+        except PermissionError:
+            pass
+        info = self.item.lstat()
+        if info.st_mode & stat.S_ISGID:
+            self.rejected((NEW, GOOD), "special_mode")
+            return
+        # Some temporary filesystems silently strip setgid. Supply only
+        # that missing metadata bit and still exercise the real batch.
+        kind = type(self.item)
+        lstat = kind.lstat
+        special = SimpleNamespace(**{k: getattr(info, k) for k in dir(info) if k.startswith("st_")})
+        special.st_mode |= stat.S_ISGID
+
+        def with_mode(path):
+            return special if path == self.item else lstat(path)
+
+        with patch.object(kind, "lstat", with_mode):
+            self.rejected((NEW, GOOD), "special_mode")
+
+    def test_read_callback_with_unobserved_write_loses_coverage(self):
+        gate = self.gate()
+
+        def misconfigured_reader():
+            self.item.write_bytes(FIXED)
+            return "ok"
+
+        result = gate.read("inspect", misconfigured_reader)
+        self.assertEqual((result.decision, result.reason), ("UNKNOWN", "observation_gap"))
+        self.assertIsNone(result.reply)
+        self.assertFalse(gate.read("next", lambda: self.fail("did not stop")))
+        report = gate.finish()
+        self.assertEqual((report["written"], report["scope"]["verdict"]), (0, "UNKNOWN"))
+        self.assertEqual(self.item.read_bytes(), FIXED)
 
     def test_watched_file_change_stops_before_planner(self):
         gate = self.gate(watch_files=[TEST])

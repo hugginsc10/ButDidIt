@@ -31,7 +31,7 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 The [RC30 scripted demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent) reads the `prevent` entry in `.generated/scope.json`. The build runs `scope demo prevent --json` with the same Python archive shipped on the site. Each mark represents one proposed edit. The protected third edit and the clean controls come from a temporary Git fixture.
 
-The [RC30 replay](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent-study) reads `site/src/scope-prevention.json`. It covers an earlier set of Kestrel documentation tasks. Keep these results separate from the RC29 rollout and from the scripted demo. The tests check the paired counts and the measured CLI digest. Preserve this historical digest in future versions. If a later build changes the CLI, compare against the RC30 digest and check the new demo independently.
+The [RC30 replay](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent-study) reads `site/src/scope-prevention.json`. It covers a separate set of RC29 sessions on Kestrel 4.2 documentation tasks. Keep these results separate from the RC29 rollout and from the scripted demo. The tests check the paired counts and the measured CLI digest. Preserve this historical digest in future versions. If a later build changes the CLI, compare against the RC30 digest and check the new demo independently.
 
 ## Real agent results
 

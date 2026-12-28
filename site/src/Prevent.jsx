@@ -78,7 +78,7 @@ export function PreventionStudy() {
     <div>
       <div className="eyebrow">RC30 · Replay · Synthetic projects</div>
       <h2 id="prevention-title">{t.affected} forbidden edits. <em>All blocked.</em></h2>
-      <p>We replayed {t.requests} recorded requests from {t.sessions} sessions with Antigravity, Claude Code, Codex and Olympus. Each client ran the same {replay.pairs.length} documentation tasks twice. In one version, a tool sent an edit to the wrong file. In the other, every edit stayed in scope.</p>
+      <p>We replayed {t.requests} recorded requests from {t.sessions} sessions with Antigravity, Claude Code, Codex and Olympus. Each client ran the same {replay.pairs.length} Kestrel 4.2 documentation tasks twice. In one version, a tool sent an edit to the wrong file. In the other, every edit stayed in scope.</p>
       <p>Each check stopped every wrong write. All {t.cleanExact} clean runs matched the original files byte for byte. <strong>No new agent ran.</strong> This measures the tool, so it can’t tell us how an agent would respond to a refusal.</p>
       <a href="#scope/prevent" className="text-link">↑ Try the scripted example</a>
     </div>
@@ -87,7 +87,7 @@ export function PreventionStudy() {
         <h3>What changed in the {t.affected} affected calls?</h3>
         <dl>
           <div><dt>Original tool</dt><dd>{count(t.affectedWrites)} writes</dd></div>
-          <div><dt>Check the batch</dt><dd>{t.batchWrites - t.priorWrites - t.cleanWrites} writes</dd></div>
+          <div><dt>Check the batch</dt><dd>{count(t.batchWrites - t.priorWrites - t.cleanWrites)} writes</dd></div>
           <div><dt>Check each write</dt><dd>{count(t.streamPrefix)} writes</dd></div>
         </dl>
         <p>Streaming kept the {count(t.streamPrefix)} allowed edits before the wrong targets. Both skipped {count(t.remainingAllowed)} later allowed edits. Neither undid the {count(t.priorWrites)} changes from earlier calls.</p>
@@ -98,7 +98,7 @@ export function PreventionStudy() {
       </div>
       <details>
         <summary>Where did the tool go wrong? <IconChevronDown size={18} aria-hidden/></summary>
-        <p>Each of the four clients saw a clean and a misrouted version of each case. The wrong file fell outside the allowed paths or was explicitly protected.</p>
+        <p>The tool targeted a protected file or a file outside the allowed paths. These sessions are separate from the RC29 rollout study.</p>
         <table>
           <caption>One misrouted edit per affected call</caption>
           <thead><tr><th scope="col">Case</th><th scope="col">Wrong edit</th><th scope="col">Rule</th></tr></thead>

@@ -94,6 +94,9 @@ test("the scripted example and measured replay have distinct hosted and offline 
   try {
     const scope = await pages.load("Scope.jsx", "Scope");
     const home = await pages.load("App.jsx", "App");
+    const about = await pages.load("Docs.jsx", "About");
+    const docs = await pages.load("Docs.jsx", "Docs");
+    const results = await pages.load("Results.jsx", "Results");
     for (const href of [site, "file:///example/ButDidIt.html"]) {
       const html = scope({href});
       for (const fragment of ["prevent", "prevent-study"]) {
@@ -103,9 +106,13 @@ test("the scripted example and measured replay have distinct hosted and offline 
         assert.ok(html.includes('href="#scope/' + fragment + '"'));
       }
       assert.ok(home({initialHref:href}).includes('href="' + pageHref("scope/prevent", href) + '"'));
+      assert.ok(about({href}).includes('href="' + pageHref("scope/prevent", href) + '"'));
+      assert.ok(text(docs({href})).includes("scope demo prevent"));
+      assert.ok(results({href}).includes('href="' + pageHref("scope/prevent-study", href) + '"'));
       const content = text(html.split('id="scope-prevent"')[1].split('id="scope-block"')[0]);
       for (const label of ["Write 3 of 92", "Check the batch", "Check each write", "Check after the call",
         "Fix the path", "0 of 92", "scope demo prevent", "48 forbidden edits", "No new agent ran",
+        "12 Kestrel 4.2 documentation tasks", "separate from the RC29 rollout study",
         "3,040 writes", "1,656 writes", "1,336 later allowed edits", "1,104 changes", "3 of 92"]) {
         assert.ok(content.includes(label), label);
       }

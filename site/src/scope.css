@@ -303,6 +303,7 @@
 .prevention-study th,.prevention-study td {text-align:left;padding:7px 3px;border-top:1px solid var(--border)}
 .prevention-study td {font-family:var(--mono);font-size:13px}
 @media(max-width:480px) {
+  .write-map {gap:2px}
   .prevent-demo .scope-body,.prevention-study .scope-body {padding:18px 14px}
   .prevention-study .scope-body dl div {gap:8px}
   .prevention-study details summary {padding-inline:14px}

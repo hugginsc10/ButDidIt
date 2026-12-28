@@ -41,6 +41,15 @@ class GuideTests(unittest.TestCase):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 release_tag(version)
 
+        target, rc, number = __version__.partition("rc")
+        if rc:
+            rows = text(ROOT / "CONTRIBUTING.md").splitlines()
+            for stage, version in (("Release candidate", __version__),
+                                   ("Next candidate, if needed", f"{target}rc{int(number) + 1}")):
+                with self.subTest(stage=stage):
+                    self.assertEqual([row for row in rows if row.startswith(f"| {stage} |")],
+                                     [f"| {stage} | `{release_tag(version)}` | `{version}` |"])
+
     def test_local_links_and_anchors_resolve(self):
         guides = [ROOT / (name + ".md") for name in GUIDES] + sorted((ROOT / "demo").glob("*.md"))
         for guide in guides:

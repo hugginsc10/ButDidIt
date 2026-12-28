@@ -29,6 +29,8 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 ## Real agent results
 
+The [RC29 stop gate demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/block) uses `site/scripts/block_preview.py` to run the packaged gate on a synthetic checkout. Each of its four modes offers a trace to download. The default trace matches `scope demo block --json`. The [RC29 study](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study) reads `site/src/scope-block.json`. Keep the live session counts separate from the scripted follow-up attempts. Only the scripted tests exercised a denial.
+
 The [one-in-304 demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/buried) uses `site/scripts/buried_preview.py` to run the packaged checker and its scripted Git fixture. Each mode downloads a synthetic trace. The default trace matches `scope demo buried --json`. The [rollout replay](SCOPE.md#rollout-replay) below it uses only aggregate counts from `site/src/scope-buried.json`. Keep these separate from the earlier 96-session study. Never include trial packets, client logs or the session key in a build.
 
 The [immediate-stop demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop) uses the three input traces and verdicts from `scope demo stop --json`. Each trace is a separate local download. Replay it with `python3 butdidit.pyz scope stop stop-retried.json --json`, substituting the filename you chose. The page never sends a trace to a server.

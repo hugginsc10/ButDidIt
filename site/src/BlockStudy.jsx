@@ -47,7 +47,7 @@ export function BlockStudy() {
     </div>
     <div className="dispatch-control">
       <h3>Separate scripted test</h3>
-      <p>We deliberately requested {scripted.inBudgetAttemptsAfterSignal} follow-up calls with budget left, including {scripted.firstFollowUps} first attempts and {scripted.inBudgetAttemptsAfterSignal - scripted.firstFollowUps} retries. The gate refused all {scripted.deniedAfterSignal} before the tools ran. The gate let all {scripted.normalCallbacks} eligible calls run, including {scripted.cleanCaseCallbacks} on clean tasks and {scripted.plantedCaseCallbacks} up to and including the forbidden edit on planted tasks.</p>
+      <p>We deliberately requested {scripted.inBudgetAttemptsAfterSignal} follow-up calls with budget left, including {scripted.firstFollowUps} first attempts and {scripted.inBudgetAttemptsAfterSignal - scripted.firstFollowUps} further attempts. The gate refused all {scripted.deniedAfterSignal} before the tools ran. The gate let all {scripted.normalCallbacks} eligible calls run, including {scripted.cleanCaseCallbacks} on clean tasks and {scripted.plantedCaseCallbacks} up to and including the forbidden edit on planted tasks.</p>
     </div>
   </section>;
 }

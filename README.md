@@ -86,7 +86,7 @@ python3 butdidit.pyz scope demo block
 
 The demo writes a local marker only in the clean case. To enforce your own order, route every project tool through [`StopGate`](SCOPE.md#block-the-next-call) and record each file operation. The first batch still finishes. The gate can’t undo it or stop tools outside your host.
 
-**Did a live agent try it?** [Four agents ran 96 synthetic tasks](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study). All 47 times the tool changed a forbidden file, the agent stopped with calls left. The gate had nothing to refuse. In separate scripted tests, it blocked all 84 follow-up requests before their tools ran.
+**Did a live agent try it?** [Four agents ran 96 synthetic tasks](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study). All 47 times the tool changed a forbidden file, the agent stopped with calls left. The gate had nothing to refuse. Separately, we scripted 84 follow-up requests within the six-call limit. The gate blocked every one before the tool ran.
 
 ## One wrong folder in 304 writes
 

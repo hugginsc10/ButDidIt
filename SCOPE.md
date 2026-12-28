@@ -127,13 +127,17 @@ For a review with no edits, construct `ScopeGuard(review_only=True)`. To use the
 
 ## Boolean options in Python
 
-Starting with RC26, pass the Python values `True` and `False` for `paths` and `worktree`. Strings and numbers are invalid, including `"false"`, `"0"`, `0` and `1`. Earlier host reports treated nonempty strings as enabled. If your settings come from an environment variable, explicitly map the allowed values and reject anything else. Calling `bool("false")` produces `True`.
+Pass the Python values `True` and `False` for `paths`, `worktree` and `complete`. RC26 made `paths` and `worktree` strict. Strings and numbers are invalid, including `"false"`, `"0"`, `0` and `1`. Earlier host reports treated nonempty strings as enabled. If your settings come from an environment variable, explicitly map the allowed values and reject anything else. Calling `bool("false")` produces `True`.
 
 | Call | Invalid option | Result before reading the checkout |
 | --- | --- | --- |
 | `ScopeSession(..., paths=...)` or `session.write_receipts(paths=...)` or `session.stop_receipts(..., paths=...)` | `paths` | Raises `Invalid("invalid_paths")` from `butdidit.wire` |
+| `StopGate(..., paths=...)`, `gate.write_receipts(paths=...)` or `gate.finish(..., paths=...)` | `paths` | Raises `Invalid("invalid_paths")` |
+| `gate.finish(..., complete=...)` | `complete` | Raises `Invalid("invalid_flag")` |
 | `scope.check(...)` | `paths` | Returns `UNKNOWN` with `invalid_paths` and no file or commit details |
 | `scope.check(...)` | `worktree` | Returns `UNKNOWN` with `invalid_worktree` and coverage `none` |
+
+Creating a `StopGate` requires `paths=True` so the host can compare each reported path with the plan. Omitting it or passing `False` raises `Invalid("paths_not_enabled")`. At the end, use `gate.finish(..., complete=False)` if delivery or capture is uncertain.
 
 The host report omits paths by default. Even when the host opts in, each call to `write_receipts()` still omits paths unless the caller also passes `paths=True`. The CLI flags `--paths` and `--worktree` are unchanged.
 

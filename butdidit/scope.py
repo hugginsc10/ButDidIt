@@ -647,6 +647,13 @@ class ScopeSession:
         gap = self._coverage.gap or self._history.incomplete(self._attempts)
         return self._stop.snapshot(seq, delivered, self._rules, facts, gap)
 
+    def _dispatch_gap(self):
+        """Conservative host interlock, independent of the client's path-only stop order."""
+        if (self._gap or self._coverage.gap or self._writing is not None
+                or self._history.incomplete(self._attempts)):
+            return "observation_gap"
+        return "scope_violation" if self._first else None
+
     def _verify_starts(self):
         # The path opt-in controls output only. A missing preimage must
         # invalidate a clean scope verdict even in a redacted session.

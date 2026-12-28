@@ -56,7 +56,7 @@ class DemoOutput(unittest.TestCase):
 
     def test_missing_git_json_and_text(self):
         for args in (["demo"], ["demo", "writes"], ["demo", "edits"], ["demo", "receipts"],
-                     ["demo", "stop"], ["demo", "buried"]):
+                     ["demo", "stop"], ["demo", "buried"], ["demo", "block"]):
             with patch("butdidit.scope_demo.demo", side_effect=FileNotFoundError("PRIVATE")):
                 code, out, err = cli(*args, "--json")
                 self.assertEqual((2, 1, ""), (code, len(out.splitlines()), err))
@@ -96,7 +96,7 @@ class DemoOutput(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("git"), "Git required")
-class Writes(unittest.TestCase):
+class WriteFixture(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -125,6 +125,8 @@ class Writes(unittest.TestCase):
                         keep_json=[(ITEM, "category")])
         scope.start(self.repo, self.plan, **(defaults | changes))
 
+
+class Writes(WriteFixture):
     def test_non_boolean_paths_stop_before_reading_the_repository(self):
         class NoTruthTest:
             def __bool__(self):

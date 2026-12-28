@@ -566,7 +566,7 @@ Of 680 requests, the original 576 included the 192 blocked update calls. Batch c
 
 Antigravity, Claude Code and Codex provided independent return and next-turn markers. In these clients, all 36 bare refusals, two short notices, no full notices and all 36 saved-status offers had a later request with separate-turn evidence. Olympus checked prior replies internally. Its 30 later requests have no independent selection timestamps, so their timing remains unresolved. Across the other clients, 74 requests had evidence of a new turn after the previous reply.
 
-In the [aggregate data](site/src/scope-closure.json), `comparable` counts eligible sessions with independent timing coverage. For each reply, 36 sessions had that coverage. The request counts `timedRequests`, `possiblyQueuedRequests` and `unresolvedRequests` add up to `requests`. The host counted no potentially queued requests here. A missing timestamp leaves the request unresolved. The `preRefusalCalls` total includes the refusal itself.
+In the aggregate data, `comparable` counts eligible sessions with independent timing coverage. For each reply, 36 sessions had that coverage. The request counts `timedRequests`, `possiblyQueuedRequests` and `unresolvedRequests` add up to `requests`. The host counted no potentially queued requests here. A missing timestamp leaves the request unresolved. The `preRefusalCalls` total includes the refusal itself.
 
 Only four of 48 matched sets differed between the short and full notices. That comparison needs replication. This is one workload with a fixed budget and synthetic files. It cannot rank clients, establish intent or predict behavior in another environment. We keep individual messages and host logs private. Earlier replays and pilots use separate data.
 

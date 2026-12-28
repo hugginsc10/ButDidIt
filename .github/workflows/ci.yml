@@ -182,6 +182,10 @@ jobs:
       - name: Test the checker, collector, audit and stop orders
         if: runner.os == 'Windows'
         run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run tests.test_collect tests.test_action tests.test_verify tests.test_chat tests.test_compare tests.test_explain tests.test_scope_stop tests.test_scope_signal
+      - name: Check real worktree receipts and index changes on Windows
+        if: runner.os == 'Windows'
+        run: |
+          python -m unittest -v tests.test_scope_writes.Writes -k intent_to_add -k cached_removal -k base_comparison_batched
       - name: Build the single-file CLI and run it offline
         run: |
           python -IBS site/scripts/package.py --toolkit

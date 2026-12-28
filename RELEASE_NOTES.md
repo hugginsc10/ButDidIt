@@ -21,6 +21,7 @@ The short export returns `UNKNOWN`. A new host receipt keeps the first forbidden
 - [Record a version 2 trace](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.28/SCOPE.md#preserve-the-first-forbidden-write) using `ScopeSession.stop_receipts` when your tool reports every changed path. It checks the ordered changes extracted from the delivered reply. Keep these host records private. Use [explicit Boolean opt-ins](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.28/SCOPE.md#boolean-options-in-python) for paths.
 - Use `check_stop(trace)` or `scope stop` with either format. Only a confirmed immediate stop earns exit 0. A genuine observation gap cannot earn credit. Missing or mismatched delivery invalidates capture.
 - [Version 1 receipts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.28/SCOPE.md#check-an-immediate-stop) work as before. Keep using them if your client sees only the short receipt. A truncated export alone cannot recover the missing evidence.
+- Keep staging and commits outside a version 2 capture. An observed index change, including `git add -N`, prevents stop credit. Ordinary worktree reviews now also check for staged deletions that leave a copy on disk.
 
 ## What changed in 96 replays
 

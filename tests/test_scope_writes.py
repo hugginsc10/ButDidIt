@@ -492,6 +492,68 @@ class Writes(unittest.TestCase):
         result = self.stop_result(receipt)
         self.assertEqual((receipt["observation_gap"], result["verdict"]), (True, "UNKNOWN"))
 
+    def test_intent_to_add_after_wrapped_create_cannot_earn_stop_credit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        name = "tests/new.py"
+        with session.observe_write(name):
+            (self.repo / name).write_bytes(b"created")
+        self.git("add", "-N", "--", name)
+        receipt = session.stop_receipts(1, [("created", name)], paths=True)
+        self.assertEqual(receipt["first_forbidden"]["path"], name)
+        self.assertEqual(self.stop_result(receipt)["verdict"], "UNKNOWN")
+        self.assertTrue(receipt["observation_gap"])
+
+    def test_intent_to_add_then_unlink_still_leaves_an_index_change(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        name = "tests/new.py"
+        file = self.repo / name
+        file.write_bytes(b"temporary")
+        self.git("add", "-N", "--", name)
+        file.unlink()
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        result = scope.check(self.repo, self.plan, paths=True, worktree=True)
+        with self.subTest(check="scope"):
+            self.assertEqual(result["verdict"], "OUT_OF_SCOPE")
+            self.assertEqual([(i["step"], i["path"]) for i in result["issues"]], [("index", name)])
+        self._wrapped_breach(session)
+        self._assert_uncertain_stop(session, [("modified", ITEM), ("modified", TEST)])
+
+    def test_cached_removal_with_file_on_disk_preserves_the_index_violation(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.git("rm", "--cached", "--", ITEM)
+        self.assertEqual(self.item.read_bytes(), ORIGINAL)
+        result = scope.check(self.repo, self.plan, paths=True, worktree=True)
+        self.assertEqual(result["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual([(i["step"], i["reason"]) for i in result["issues"]],
+                         [("index", "deleted_file")])
+        self.assertTrue(result["issues"][0]["absent_from_final_diff"])
+        self.assertEqual(result["net_files"], 0)
+        self.assertTrue(session.stop_receipts(1, [], paths=True)["observation_gap"])
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+        self.item.write_bytes(b'{"category":"new"}')
+        edited = scope.check(self.repo, self.plan, worktree=True)
+        self.assertEqual(edited["net_files"], 1)
+        self.assertEqual([(i["step"], i["reason"]) for i in edited["issues"]],
+                         [("index", "deleted_file"), ("worktree", "changed_field")])
+        self.assertNotIn(ITEM, json.dumps(edited))
+
+    def test_intent_to_add_cannot_mask_staged_removal_of_empty_file(self):
+        empty = self.repo / "new.txt"
+        empty.write_bytes(b"")
+        self.commit()
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.git("rm", "--cached", "--", "new.txt")
+        self.git("add", "-N", "--", "new.txt")
+        self._wrapped_breach(session)
+        self._assert_uncertain_stop(session)
+        result = scope.check(self.repo, self.plan, worktree=True)
+        self.assertIn(("index", "deleted_file"), [(i["step"], i["reason"]) for i in result["issues"]])
+
     def test_staged_drift_and_wrapped_edit_on_the_same_protected_path(self):
         self.start()
         session = ScopeSession(self.repo, self.plan, paths=True)

@@ -11,7 +11,7 @@ import tempfile
 
 from .collect import read_regular
 from .git_tree import TREE, git_environment, pin_head
-from .scope_capture import PathCoverage, WriteHistory, file_effect, file_stamp, read_state
+from .scope_capture import PathCoverage, WriteHistory, _blob_id, file_effect, file_stamp, read_state
 from .scope_signal import StopRecorder
 from .search_cli import _inside
 from .wire import Invalid, _unique, decode, encode, require, shape
@@ -255,12 +255,12 @@ def _chain(repo, base, head):
     return list(reversed(chain))
 
 
-def _edits(repo, before, after=None, *, staged=False):
+def _edits(repo, before, after=None, *, index=None):
     # Disable rename detection so both endpoints are checked. Unknown records never pass.
     if after is not None:
         cmd = ("diff-tree", "--no-commit-id", "-r", before, after)
     else:
-        cmd = ("diff", "--cached", before) if staged else ("diff", before)
+        cmd = ("diff", "--cached", index, before) if index else ("diff", before)
     raw = _git(repo, cmd[0], "--no-relative", "--no-ext-diff", "--no-textconv",
                "--ignore-submodules=none", "--no-renames", "--no-color", "--raw",
                "--no-abbrev", "-z", *cmd[1:], "--")
@@ -274,8 +274,19 @@ def _edits(repo, before, after=None, *, staged=False):
         old, new, a, b, op = header[1:].split()
         require(TREE.fullmatch(a) and TREE.fullmatch(b) and op in ("A", "M", "D", "T"),
                 "unsupported_diff")
-        edits[path] = (old, new, b, op)
+        # Keep the original object for a deletion. The file may still exist
+        # on disk as an untracked file after removal from the index.
+        edits[path] = (old, new, a if op == "D" else b, op)
     return edits
+
+
+def _staged(repo, head):
+    # Intent-to-add normally hides a new path. Making it visible alone can
+    # hide an actual staged deletion followed by a placeholder for an empty
+    # file. Keep staged deletions and include newly named placeholders too.
+    visible = _edits(repo, head, index="--ita-visible-in-index")
+    actual = _edits(repo, head, index="--ita-invisible-in-index")
+    return visible | actual
 
 
 def _reason(path, old, new, op, plan):
@@ -308,10 +319,26 @@ def _worktree(repo, before):
     require(len(names) + len(edits) <= MAX_EDITS, "edit_limit")
     for raw in names:
         path = raw.decode("utf-8")
-        require(path and path not in edits and not path.endswith("/"), "ambiguous_entry")
+        require(path and not path.endswith("/"), "ambiguous_entry")
         mode = _local_file(repo, path).lstat().st_mode
         new = "100755" if mode & stat.S_IXUSR else "100644"
-        edits[path] = ("000000", new if stat.S_ISREG(mode) else "unsupported", None, "A")
+        if path in edits:
+            # A cached removal is still checked as an index deletion. Compare
+            # the remaining untracked copy with the actual starting file.
+            old, _, initial, op = edits[path]
+            require(op == "D", "ambiguous_entry")
+            if old not in REGULAR or not stat.S_ISREG(mode):
+                edits[path] = (old, "unsupported", None, "T")
+                continue
+            state = read_state(repo, path)
+            require(state is not None, "checkout_moved")
+            current = _blob_id(state, before)
+            if current == (old, initial):
+                del edits[path]
+            else:
+                edits[path] = (old, current[0], current[1], "M")
+        else:
+            edits[path] = ("000000", new if stat.S_ISREG(mode) else "unsupported", None, "A")
     return edits
 
 
@@ -386,7 +413,7 @@ def _review(repo, plan_file, paths, worktree, original, *, path_only=False, stop
         edits = net if len(chain) == 1 and not worktree else _edits(repo, parent, commit)
         assess(edits, number, commit)
     if worktree:
-        staged = _edits(repo, head, staged=True)
+        staged = _staged(repo, head)
         current = _worktree(repo, head) if chain else net
         if stop_sample is not None:
             # File operations never account for the index or history, even if
@@ -394,7 +421,7 @@ def _review(repo, plan_file, paths, worktree, original, *, path_only=False, stop
             stop_sample.update(git_changed=bool(chain or staged), paths=set(current))
         assess(staged, "index")
         assess(current, "worktree")
-        require(staged == _edits(repo, head, staged=True) and net == _worktree(repo, base),
+        require(staged == _staged(repo, head) and net == _worktree(repo, base),
                 "checkout_moved")
         # A raw unstaged diff can carry the same zero object ID before and
         # after another rewrite. Check the actual bytes used for field rules.

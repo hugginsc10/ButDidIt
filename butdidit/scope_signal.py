@@ -34,9 +34,12 @@ class StopRecorder:
                 if self._first is None:
                     self._first = dict(row, rule=rule)
 
+    def require_open(self):
+        require(not self._failed, "stop_capture_failed")
+
     def snapshot(self, seq, delivered, rules, window, gap):
         # A lost or mismatched reply must never be silently reassigned to a later call.
-        require(not self._failed, "stop_capture_failed")
+        self.require_open()
         self._failed = True
         require(type(seq) is int and self._seq < seq <= MAX_REQUESTS, "invalid_request")
         require(type(delivered) in (list, tuple) and len(delivered) == len(self._pending),

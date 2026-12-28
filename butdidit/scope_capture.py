@@ -33,33 +33,59 @@ def _identity(state):
     return mode, hashlib.sha256(data).digest()
 
 
+def _blob_id(state, base):
+    """Represent a first pre-write state in the Git object format of this repository."""
+    if state is None:
+        return None
+    mode, _, data = state
+    digest = hashlib.new("sha1" if len(base) == 40 else "sha256", usedforsecurity=False)
+    digest.update(f"blob {len(data)}\0".encode("ascii"))
+    digest.update(data)
+    return mode, digest.hexdigest()
+
+
 class PathCoverage:
-    """Keep local stamps separate from exported rows and field checks."""
+    """Keep local file identities separate from exported rows and field checks."""
 
     def __init__(self, plan):
-        self._expected = dict(plan.get("watch", []))
-        self._guarded = {path for path, _ in plan["keep_json"]}
+        self._base = plan["base"]
+        self._watch = dict(plan.get("watch", []))
+        self._expected = {}
+        self._pending = {}
         self._changed = set()
         self.gap = False
 
     def record(self, path, before, after):
-        # A guarded file existed when the clean baseline was pinned.
-        if path in self._expected:
-            if self._expected[path] != (before[1] if before else None):
+        if self.gap:
+            return
+        if path not in self._expected:
+            # Compare once per path at the next sample, even if this call
+            # restores the original bytes and leaves an empty final diff.
+            try:
+                self._pending[path] = _blob_id(before, self._base)
+            except ValueError:
+                # Even an unavailable Git object format must not mask a writer error.
                 self.gap = True
-        elif path in self._guarded and before is None:
+                return
+        stamp = before[1] if before else None
+        if self._expected.get(path, self._watch.get(path, stamp)) != stamp:
             self.gap = True
         self._expected[path] = after[1] if after else None
         if file_effect(before, after) in CHANGES:
             self._changed.add(path)
 
-    def reconcile(self, repo, edits, alerts):
+    def reconcile(self, repo, edits, alerts, base_files):
         # A Git sample or watch alert alone cannot tell us the request or
         # what was disclosed. Never synthesize a stop signal from a snapshot.
         if not edits.issubset(self._changed) or not self._changed.issuperset(alerts):
             self.gap = True
             return
-        for path, expected in self._expected.items():
+        if self._pending:
+            if base_files(repo, self._base, self._pending) != self._pending:
+                self.gap = True
+                return
+            self._pending.clear()
+        for path, expected in (self._watch | self._expected).items():
             _, info = _file(repo, path)
             if (None if info is None else _stamp(info)) != expected:
                 self.gap = True

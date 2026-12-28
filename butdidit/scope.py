@@ -64,6 +64,24 @@ def _clean(repo):
                      "--untracked-files=normal", "--ignore-submodules=none"), "dirty_checkout")
 
 
+def _base_files(repo, base, paths):
+    """Read the exact modes and blob IDs in the pinned commit, including absence."""
+    names = list(paths)
+    files = dict.fromkeys(names)
+    # Even 64 maximum-length literal paths fit comfortably on a Windows command line.
+    for offset in range(0, len(names), 64):
+        batch = names[offset:offset + 64]
+        entries = _git(repo, "ls-tree", "-z", "--full-tree", base, "--", *batch).split(b"\0")
+        require(entries.pop() == b"", "incomplete_base")
+        for row in entries:
+            header, name = row.decode("ascii").split("\t", 1)
+            mode, kind, oid = header.split()
+            require(name in batch and files[name] is None and mode in REGULAR
+                    and kind == "blob" and TREE.fullmatch(oid), "unsupported_base")
+            files[name] = mode, oid
+    return files
+
+
 def _matches(path, rules):
     return any(path.startswith(r) if r.endswith("/") else path == r for r in rules)
 
@@ -488,6 +506,10 @@ class ScopeSession:
         self._history = WriteHistory()
         self._stop = StopRecorder() if paths else None
         self._coverage = PathCoverage(plan) if paths else None
+        if paths and plan.get("watch"):
+            changes = {}
+            _watch(repo, plan, changes)
+            self._coverage.gap = bool(changes)
         self._attempts = 0
         self._writing = None
         self._samples = 0
@@ -583,6 +605,7 @@ class ScopeSession:
         """
         _validate_paths(paths)
         require(paths and self._stop is not None, "paths_not_enabled")
+        self._stop.require_open()
         if self._writing is not None:
             self._write_gap(self._writing, "write_in_progress")
             raise Invalid("write_in_progress")
@@ -608,7 +631,7 @@ class ScopeSession:
                 self._coverage.gap = True
                 return
             alerts = sample.get("watch", {}).get("details", {})
-            self._coverage.reconcile(self._repo, edits, alerts)
+            self._coverage.reconcile(self._repo, edits, alerts, _base_files)
         except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
             self._coverage.gap = True
 

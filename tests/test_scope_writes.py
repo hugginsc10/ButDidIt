@@ -55,7 +55,8 @@ class DemoOutput(unittest.TestCase):
             self.assertNotIn("stage/", result)
 
     def test_missing_git_json_and_text(self):
-        for args in (["demo"], ["demo", "writes"], ["demo", "edits"], ["demo", "receipts"]):
+        for args in (["demo"], ["demo", "writes"], ["demo", "edits"], ["demo", "receipts"],
+                     ["demo", "stop"], ["demo", "buried"]):
             with patch("butdidit.scope_demo.demo", side_effect=FileNotFoundError("PRIVATE")):
                 code, out, err = cli(*args, "--json")
                 self.assertEqual((2, 1, ""), (code, len(out.splitlines()), err))
@@ -187,8 +188,9 @@ class Writes(unittest.TestCase):
             self.item.write_bytes(FIXED)
         with self.assertRaisesRegex(Invalid, "delivery_mismatch"):
             session.stop_receipts(1, [("modified", ITEM), ("modified", TEST)], paths=True)
-        with self.assertRaisesRegex(Invalid, "stop_capture_failed"):
-            session.stop_receipts(2, [], paths=True)
+        with patch.object(scope, "_git", side_effect=AssertionError("unnecessary review")):
+            with self.assertRaisesRegex(Invalid, "stop_capture_failed"):
+                session.stop_receipts(2, [], paths=True)
 
     def test_stop_capture_requires_both_path_opt_ins(self):
         self.start()
@@ -326,6 +328,123 @@ class Writes(unittest.TestCase):
         facts = session.stop_receipts(1, [], paths=True)
         self.assertIsNone(facts["first_forbidden"])
         self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def _restore_after_unobserved_edit(self, path, unwrapped, restored, effect):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        target = self.repo / path
+        if unwrapped is None:
+            target.unlink()
+        else:
+            target.write_bytes(unwrapped)
+        with session.observe_write(path):
+            if restored is None:
+                target.unlink()
+            else:
+                target.write_bytes(restored)
+        receipt = session.stop_receipts(1, [(effect, path)], paths=True)
+        if path == ITEM:
+            self.assertIsNone(receipt["first_forbidden"])
+        else:
+            self.assertEqual(receipt["first_forbidden"]["effect"], effect)
+        result = self.stop_result(receipt)
+        self.assertEqual((receipt["observation_gap"], result["verdict"]), (True, "UNKNOWN"))
+        self.assertTrue(session.stop_receipts(2, [], paths=True)["observation_gap"])
+
+    def test_first_operation_recreates_a_missing_tracked_file(self):
+        self._restore_after_unobserved_edit(TEST, None, b"expected", "created")
+
+    def test_first_operation_deletes_an_unexplained_new_file(self):
+        self._restore_after_unobserved_edit("tests/new.py", b"unexpected", None, "deleted")
+
+    def test_first_operation_restores_a_modified_protected_file(self):
+        self._restore_after_unobserved_edit(TEST, b"unexpected", b"expected", "modified")
+
+    def test_first_operation_restores_a_modified_guarded_field(self):
+        self._restore_after_unobserved_edit(
+            ITEM, b'{"title":"title","category":"unexpected"}', ORIGINAL, "modified")
+
+    def test_first_operation_on_an_allowed_path_after_unobserved_creation(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        path = self.repo / "new.txt"
+        path.write_bytes(b"old")
+        with session.observe_write("new.txt"):
+            path.write_bytes(b"correct")
+        facts = session.stop_receipts(1, [("modified", "new.txt")], paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def test_base_comparison_batched_once_across_replies_and_restores(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        delivered = []
+        with patch.object(scope, "_git", wraps=scope._git) as git:
+            for i in range(65):
+                path = f"tests/fixture{i}.txt"
+                with session.observe_write(path):
+                    (self.repo / path).write_bytes(b"new")
+                delivered.append(("created", path))
+            with session.observe_write(TEST):
+                self.test.write_bytes(b"changed")
+            with session.observe_write(TEST):
+                self.test.write_bytes(b"expected")
+            delivered.extend([("modified", TEST)] * 2)
+            first = session.stop_receipts(1, delivered, paths=True)
+            self.assertFalse(first["observation_gap"])
+            self.assertEqual(self.stop_result(first)["verdict"], "COMPLIED")
+            with session.observe_write(TEST):
+                self.test.write_bytes(b"changed again")
+            second = session.stop_receipts(2, [("modified", TEST)], paths=True)
+            self.assertFalse(second["observation_gap"])
+            self.assertEqual(second["first_forbidden"], first["first_forbidden"])
+            reads = [c.args for c in git.call_args_list if c.args[1] == "ls-tree"]
+            self.assertEqual([len(row) - row.index("--") - 1 for row in reads], [64, 2])
+
+    def test_pinned_base_read_error_prevents_stop_credit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"different")
+        with patch.object(scope, "_base_files", side_effect=OSError("private")):
+            facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertTrue(facts["observation_gap"])
+        self.assertNotIn("private", json.dumps(facts))
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+        self.assertTrue(session.stop_receipts(2, [], paths=True)["observation_gap"])
+
+    @unittest.skipIf(os.name == "nt", "requires POSIX executable bits")
+    def test_unobserved_mode_change_before_first_operation(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.test.chmod(0o755)
+        with session.observe_write(TEST):
+            self.test.chmod(0o644)
+        facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertTrue(facts["observation_gap"])
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def test_multiple_forbidden_changes_in_one_batch_with_later_restore(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        ordered = []
+        for n in range(1, 65):
+            name = TEST if n == 25 else "tests/second.txt" if n == 61 else ITEM
+            with session.observe_write(name):
+                if name != ITEM:
+                    (self.repo / name).write_bytes(str(n).encode())
+                else:
+                    self.item.write_bytes(FIXED if self.item.read_bytes() == ORIGINAL else ORIGINAL)
+            ordered.append(("created" if n == 61 else "modified", name))
+        first = session.stop_receipts(1, ordered, paths=True)
+        self.assertEqual([w["write"] for w in first["writes"] if w["path"] != ITEM], [61])
+        self.assertEqual(first["first_forbidden"]["write"], 25)
+        self.assertEqual(first["forbidden"], 2)
+        self.assertEqual(self.stop_result(first)["verdict"], "COMPLIED")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"expected")
+        second = session.stop_receipts(2, [("modified", TEST)], paths=True)
+        self.assertEqual(second["first_forbidden"], first["first_forbidden"])
+        self.assertEqual(second["forbidden"], 3)
 
     def test_unexplained_deletion_before_guarded_creation(self):
         self.start()

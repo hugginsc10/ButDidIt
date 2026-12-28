@@ -189,10 +189,11 @@ class _Signals:
         if first and first["seq"] == seq:
             visible = any(r["write"] == first["write"] for r in outside)
             require(visible or unseen, "signal_unaccounted")
-            # No forbidden row can predate the claimed first one.
-            known_after = sum(r["write"] >= first["write"] for r in fresh)
-            require(unseen <= receipt["writes"][-1]["write"] - first["write"] + 1 - known_after,
-                    "bad_forbidden_count")
+            # All omitted rows precede the tail. Failed setup attempts can
+            # consume write numbers, but can never add slots after the tail starts.
+            if hidden:
+                tail = receipt["writes"][RECEIPT_LIMIT // 2]["write"]
+                require(unseen <= max(0, tail - first["write"]), "bad_forbidden_count")
         data = dict(receipt)
         checksum = data.pop("chain_sha256")
         require(type(checksum) is str and checksum == digest(self.previous, self.rules, data),

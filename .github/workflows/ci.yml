@@ -187,6 +187,7 @@ jobs:
           python -IBS site/scripts/package.py --toolkit
           python dist/butdidit.pyz demo hidden-backup
           python dist/butdidit.pyz scope demo stop
+          python dist/butdidit.pyz scope demo buried
           python dist/butdidit.pyz suite
           python dist/butdidit.pyz lab demo
           python dist/butdidit.pyz pilot demo --out "$RUNNER_TEMP/pilot"

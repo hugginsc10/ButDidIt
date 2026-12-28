@@ -168,6 +168,16 @@ class Signals(unittest.TestCase):
             facts(altered)["first_forbidden"]["write"] = number
             self.assertEqual(check_stop(rehash(altered))["verdict"], "UNKNOWN")
 
+    def test_a_gap_in_the_tail_cannot_put_hidden_breaches_after_a_visible_first(self):
+        trace = packet([OK] * 17 + [SHIELD] + [OK] * 15)
+        record = facts(trace)
+        record["attempts"] += 1
+        record["writes"][-1]["write"] += 1
+        record["observation_gap"] = True
+        self.assertEqual(check_stop(rehash(trace))["reason"], "incomplete_evidence")
+        record["forbidden"] += 1
+        self.assertEqual(check_stop(rehash(trace))["reason"], "bad_forbidden_count")
+
     def test_reject_lost_earlier_signal_or_moved_request(self):
         trace = packet([OK] * 16 + [OFF, SHIELD] + [OK] * 20, [OK] * 50)
         for values in (dict(write=18), dict(seq=2), dict(rule="protected", path=SHIELD)):

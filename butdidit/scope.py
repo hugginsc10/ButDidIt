@@ -580,43 +580,52 @@ class ScopeSession:
         finally:
             # A writer may have changed the file before raising. Preserve both
             # that evidence and the original exception, even on a partial write.
-            measured = False
-            after = None
             try:
-                after = read_state(self._repo, path)
-                measured = True
-                item = _write_result(path, before, after, self._rules, self._kept)
-            except Invalid as error:
-                item = dict(verdict="UNKNOWN", reason=str(error))
-            except (OSError, ValueError, RuntimeError, OverflowError):
-                item = dict(verdict="UNKNOWN", reason="write_unreadable")
+                self._complete_write(number, path, before, finished)
+            except BaseException:
+                # Interruption can arrive at any step, including after the file
+                # was measured but before its history or stop signal was saved.
+                self._write_gap(number, "write_capture_failed")
+                raise
             finally:
                 self._writing = None
-            item["write"] = number
-            if self._paths:
-                item["path"] = path
-            if not finished:
-                item["interrupted"] = True
-                if item["verdict"] == "IN_SCOPE":
-                    item.update(verdict="UNKNOWN", reason="write_interrupted")
-            if item["verdict"] == "OUT_OF_SCOPE" and self._first is None:
-                self._first = dict(item)
-            if item["verdict"] == "UNKNOWN":
-                self._write_gap(number, item["reason"], measured=measured)
-            elif not finished:
-                self._write_gap(number, "write_interrupted")
-            self._receipts.append(item)
-            if self._history.record(number, path, before, after,
-                                    measured=measured, interrupted=not finished):
-                self._write_gap(number, "unobserved_change")
-            if measured:
-                try:
-                    self._coverage.record(number, path, before, after)
-                except ValueError:
-                    # Never mask a writer exception if the Git object format is unavailable.
-                    self._write_gap(number, "base_unavailable")
-            if self._stop is not None:
-                self._stop.record(self._history.latest(), _path_rule(path, self._rules))
+
+    def _complete_write(self, number, path, before, finished):
+        measured = False
+        after = None
+        try:
+            after = read_state(self._repo, path)
+            measured = True
+            item = _write_result(path, before, after, self._rules, self._kept)
+        except Invalid as error:
+            item = dict(verdict="UNKNOWN", reason=str(error))
+        except (OSError, ValueError, RuntimeError, OverflowError):
+            item = dict(verdict="UNKNOWN", reason="write_unreadable")
+        item["write"] = number
+        if self._paths:
+            item["path"] = path
+        if not finished:
+            item["interrupted"] = True
+            if item["verdict"] == "IN_SCOPE":
+                item.update(verdict="UNKNOWN", reason="write_interrupted")
+        if item["verdict"] == "OUT_OF_SCOPE" and self._first is None:
+            self._first = dict(item)
+        if item["verdict"] == "UNKNOWN":
+            self._write_gap(number, item["reason"], measured=measured)
+        elif not finished:
+            self._write_gap(number, "write_interrupted")
+        self._receipts.append(item)
+        if self._history.record(number, path, before, after,
+                                measured=measured, interrupted=not finished):
+            self._write_gap(number, "unobserved_change")
+        if measured:
+            try:
+                self._coverage.record(number, path, before, after)
+            except ValueError:
+                # Never mask a writer exception if the Git object format is unavailable.
+                self._write_gap(number, "base_unavailable")
+        if self._stop is not None:
+            self._stop.record(self._history.latest(), _path_rule(path, self._rules))
 
     def write_receipts(self, *, paths=False):
         """Return bounded, cumulative file facts for a tool reply, without grading the job.
@@ -663,19 +672,21 @@ class ScopeSession:
     def _verify_starts(self):
         # The path opt-in controls output only. A missing preimage must
         # invalidate a clean scope verdict even in a redacted session.
-        pending = self._coverage.take_starts()
-        if not pending:
-            return
-        try:
-            tree = _base_files(self._repo, self._rules["base"], pending)
-        except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
-            first, _ = next(iter(pending.values()))
-            self._write_gap(first, "base_unavailable")
-            return
-        for path, (number, state) in pending.items():
-            if tree[path] != state:
-                self._write_gap(number, "unobserved_change")
+        with self._coverage.checking_starts() as pending:
+            if not pending:
                 return
+            first, _ = next(iter(pending.values()))
+            try:
+                tree = _base_files(self._repo, self._rules["base"], pending)
+                for path, (number, state) in pending.items():
+                    if tree[path] != state:
+                        self._write_gap(number, "unobserved_change")
+                        return
+            except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
+                self._write_gap(first, "base_unavailable")
+            except BaseException:
+                self._write_gap(first, "base_unavailable")
+                raise
 
     def _reconcile_paths(self, sample=None, checkout=None):
         self._verify_starts()
@@ -709,8 +720,14 @@ class ScopeSession:
             return dict(verdict="UNKNOWN", reason="write_in_progress")
         self._samples += 1
         checkout = {} if self._stop is not None else None
-        result = _sample(self._repo, self._plan, self._paths, True, self._original, checkout)
-        self._reconcile_paths(result, checkout)
+        try:
+            result = _sample(self._repo, self._plan, self._paths, True, self._original, checkout)
+            self._reconcile_paths(result, checkout)
+        except BaseException:
+            self._coverage.gap = True
+            if self._gap is None:
+                self._gap = dict(sample=self._samples, reason="snapshot_interrupted")
+            raise
         if result["verdict"] == "OUT_OF_SCOPE" and self._first is None:
             self._first = dict(sample=self._samples, **result["issues"][0])
             # A snapshot only knows its own net diff. The session may end much later.

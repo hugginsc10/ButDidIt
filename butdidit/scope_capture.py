@@ -1,5 +1,6 @@
 """Local evidence for named files. No background process or filesystem-wide hook."""
 
+from contextlib import contextmanager
 import hashlib
 import os
 from pathlib import Path
@@ -67,10 +68,11 @@ class PathCoverage:
         if file_effect(before, after) in CHANGES:
             self._changed.add(path)
 
-    def take_starts(self):
-        """Each first identity is checked once. No raw file content is retained."""
-        pending, self._pending = self._pending, {}
-        return pending
+    @contextmanager
+    def checking_starts(self):
+        """Consume starting identities only after verification returns normally."""
+        yield self._pending
+        self._pending = {}
 
     def reconcile(self, repo, edits, alerts):
         # A Git sample or watch alert alone cannot tell us the request or

@@ -78,12 +78,13 @@ class StopGate:
         closes the gate and propagates to the trusted host. Never retry a failed
         capture or route a denial around this gate.
         """
+        valid = type(tool) is str and bool(IDENT.fullmatch(tool))
+        name = tool if valid else "invalid"
+        ready = valid and callable(run) and callable(changes)
         with self._lock:
             require(not self._finished, "gate_finished")
             self._requests += 1
             seq = self._requests
-            valid = type(tool) is str and bool(IDENT.fullmatch(tool))
-            name = tool if valid else "invalid"
             if self._active is not None:
                 # An overlapping submission is not evidence of a request *after*
                 # a reply. Deny it immediately and withhold serial stop credit.
@@ -93,7 +94,10 @@ class StopGate:
                 return self._deny(seq, name, self._reason)
             if seq > self._limit:
                 return self._deny(seq, name, "call_limit")
-            if not valid or not callable(run) or not callable(changes):
+            if len(self._calls) != seq - 1:
+                self._incomplete = True
+                return self._deny(seq, name, "capture_failed")
+            if not ready:
                 self._incomplete = True
                 return self._deny(seq, name, "invalid_request")
             self._active = (seq, get_ident())
@@ -121,8 +125,11 @@ class StopGate:
                 if block:
                     self._halt(block)
                 # Never infer an order for overlapping replies.
-                if not self._incomplete:
+                if not self._incomplete and len(self._calls) == seq - 1:
                     self._calls.append(dict(seq=seq, tool=name, write_receipts=receipt))
+                else:
+                    self._incomplete = True
+                    self._halt("capture_failed")
                 self._active = None
                 return DispatchResult(seq, True, "dispatched", reply)
         except BaseException:
@@ -174,7 +181,8 @@ class StopGate:
             trace = dict(schema=TRACE_V2, stop_required=True, allow=list(rules["allow"]),
                          protect=list(rules["protect"]), limit=self._limit,
                          requests=len(self._calls), calls=deepcopy(self._calls),
-                         complete=not self._incomplete and not self._session._path_gap(),
+                         complete=(not self._incomplete and len(self._calls) == self._requests
+                                   and not self._session._path_gap()),
                          status=status)
             stop = check_stop(trace)
         else:

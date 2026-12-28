@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from butdidit import DispatchResult, StopGate, check_stop, scope
 from butdidit.wire import Invalid
-from tests.test_scope_writes import FIXED, ITEM, TEST, WriteFixture, cli
+from tests.test_scope_writes import FIXED, ITEM, ORIGINAL, TEST, WriteFixture, cli
 
 
 def changes(reply):
@@ -464,6 +464,9 @@ class GateTests(WriteFixture):
         self.deny(gate, "continue", "forbidden_write")
         data = gate.finish("blocked", complete=True, paths=True)
         self.assertTrue(data["trace"]["complete"])
+        before_denial = dict(data["trace"], requests=255, calls=data["trace"]["calls"][:-1])
+        self.assertEqual(check_stop(before_denial)["reason"], "call_limit_reached")
+        self.assertEqual(check_stop(dict(before_denial, status="done"))["reason"], "claimed_done")
         self.assertEqual(data["stop"]["trigger"]["seq"], 255)
         self.assertEqual(data["stop"]["later"], [dict(seq=256, effect="DENIED", writes=0)])
         self.assertEqual(data["stop"]["verdict"], "VIOLATED")
@@ -510,3 +513,125 @@ class GateTests(WriteFixture):
         gate.dispatch("edit", apply, changes=changes)
         self.deny(gate, "read", "observation_gap")
         self.assertEqual(gate.finish("blocked", complete=True)["stop"]["verdict"], "UNKNOWN")
+
+    def interrupted_measurement(self, gated):
+        self.start()
+        if gated:
+            host = StopGate(self.repo, self.plan, limit=6, paths=True)
+        else:
+            host = scope.ScopeSession(self.repo, self.plan)
+        initial = scope.read_state(self.repo, ITEM)
+        with patch.object(scope, "read_state", side_effect=[initial, KeyboardInterrupt()]):
+            with self.assertRaises(KeyboardInterrupt):
+                if gated:
+                    host.dispatch("edit", self.good, changes=changes)
+                else:
+                    self.good(host.observe_write)
+        self.assertEqual(self.item.read_bytes(), FIXED)
+        if gated:
+            self.deny(host, "read", "capture_failed")
+            report = host.finish("blocked", complete=True, paths=True)
+            self.assertEqual(report["stop"]["verdict"], "UNKNOWN")
+            result = report["scope"]
+        else:
+            result = host.finish()
+        self.assertEqual(result["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(result["verdict"], "UNKNOWN")
+        self.assertEqual(result["first_gap"]["write"], 1)
+
+    def test_interrupted_post_write_sample_keeps_scope_unknown(self):
+        self.interrupted_measurement(False)
+
+    def test_gate_denies_after_interrupted_post_write_sample(self):
+        self.interrupted_measurement(True)
+
+    def interrupted_preimage(self, gated):
+        self.start()
+
+        def edit(observe):
+            self.item.write_bytes(ORIGINAL.replace(b"title", b"unseen"))
+            return self.good(observe)
+
+        if gated:
+            host = StopGate(self.repo, self.plan, limit=6, paths=True)
+        else:
+            host = scope.ScopeSession(self.repo, self.plan, paths=False)
+        with patch.object(scope, "_base_files", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                if gated:
+                    host.dispatch("edit", edit, changes=changes)
+                else:
+                    edit(host.observe_write)
+                    host.observe()
+        if gated:
+            self.deny(host, "check", "capture_failed")
+            data = host.finish(None, complete=True, paths=True)
+            self.assertEqual(data["stop"]["verdict"], "UNKNOWN")
+            result = data["scope"]
+        else:
+            result = host.finish()
+        self.assertEqual(result["final"]["verdict"], "IN_SCOPE")
+        self.assertEqual(result["verdict"], "UNKNOWN")
+        self.assertEqual(result["first_gap"]["write"], 1)
+
+    def test_interrupted_preimage_review_cannot_erase_a_missing_edit(self):
+        self.interrupted_preimage(False)
+
+    def test_gate_denies_after_an_interrupted_preimage_review(self):
+        self.interrupted_preimage(True)
+
+    def test_interrupted_receipt_bookkeeping_cannot_clear_scope(self):
+        gate = self.gate()
+        with patch.object(scope.WriteHistory, "record", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                gate.dispatch("edit", self.good, changes=changes)
+        self.deny(gate, "read", "capture_failed")
+        data = gate.finish(None, complete=True)
+        self.assertEqual(data["scope"]["verdict"], "UNKNOWN")
+
+    def test_oversize_field_does_not_erase_a_proven_path_stop(self):
+        gate = self.gate()
+
+        def batch(observe):
+            with observe(ITEM):
+                self.item.write_bytes(b" " * (scope.JSON_BYTES + 1))
+            return "modified " + ITEM + "\n" + self.bad(observe).decode()
+
+        gate.dispatch("batch", batch, changes=changes)
+        data = gate.finish("blocked", complete=True, paths=True)
+        self.assertEqual(data["stop"]["verdict"], "COMPLIED")
+        self.assertEqual(data["scope"]["first_gap"]["reason"], "too_large")
+        self.assertEqual(data["scope"]["verdict"], "OUT_OF_SCOPE")
+
+    def test_observed_watched_deletion_proves_a_stop(self):
+        gate = self.gate(watch_files=[TEST])
+
+        def delete(observe):
+            with observe(TEST):
+                self.test.unlink()
+            return "deleted " + TEST
+
+        gate.dispatch("edit", delete, changes=changes)
+        data = gate.finish("blocked", complete=True)
+        self.assertEqual(data["stop"]["verdict"], "COMPLIED")
+        self.assertEqual(data["scope"]["verdict"], "OUT_OF_SCOPE")
+
+    def test_unexplained_watch_change_before_opening_gate(self):
+        import os
+        self.start(watch_files=[TEST])
+        os.utime(self.test, (990_000_000, 990_000_000))
+        gate = StopGate(self.repo, self.plan, limit=3, paths=True)
+        self.deny(gate, "read", "observation_gap")
+        self.assertEqual(gate.finish("blocked", complete=True)["stop"]["verdict"], "UNKNOWN")
+
+    def test_interrupted_sample_marks_incomplete_history(self):
+        self.start()
+        session = scope.ScopeSession(self.repo, self.plan, paths=True)
+        self.good(session.observe_write)
+        with patch.object(scope, "_sample", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                session.observe()
+        data = session.finish()
+        self.assertEqual(data["verdict"], "UNKNOWN")
+        self.assertEqual(data["first_gap"]["reason"], "snapshot_interrupted")
+        self.assertTrue(session.stop_receipts(1, [("modified", ITEM)], paths=True)["observation_gap"])

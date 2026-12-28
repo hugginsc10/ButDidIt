@@ -266,6 +266,18 @@ class GateTests(WriteFixture):
             gate.finish("maybe", complete=True)
         self.assertEqual(gate.finish(None, complete=False)["gate"]["requests"], 0)
 
+    def test_interrupted_final_snapshot_keeps_gate_closed(self):
+        gate = self.gate()
+        with patch.object(scope.ScopeSession, "finish", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                gate.finish("blocked", complete=True)
+        with self.assertRaisesRegex(Invalid, "gate_finished"):
+            gate.finish("blocked", complete=False)
+        read = Mock()
+        with self.assertRaisesRegex(Invalid, "gate_finished"):
+            gate.dispatch("read", read, changes=changes)
+        read.assert_not_called()
+
     def test_reentrant_callback_denies_even_before_first_signal(self):
         gate = self.gate()
 

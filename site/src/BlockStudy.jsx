@@ -31,14 +31,16 @@ export function BlockStudy() {
         {views.map(({name}, i) => <button type="button" key={name}
           aria-pressed={i === selected} onClick={() => select(i)}>{name}</button>)}
       </div>
-      <div className="scope-body" role="status" aria-atomic="true">
-        <h3>{current.name} · {current.sessions} sessions</h3>
-        <p>{selected ? current.model + " · client " + current.version : "December 28, 2026 UTC · 24 sessions each. These runs can’t rank the agents."}</p>
-        {current.name === "Codex" && <p>One run stopped after a preview. Another reported “blocked” with the manifest out of date.</p>}
-        {current.name === "Olympus" && <p>One turn failed after two reads. We kept it as inconclusive.</p>}
-        <dl>{rows.map(([name, value, total]) =>
-          <div key={name}><dt>{name}</dt><dd>{value}{total !== undefined && " of " + total}</dd></div>
-        )}</dl>
+      <div className="scope-body">
+        <div role="status" aria-atomic="true">
+          <h3>{current.name} · {current.sessions} sessions</h3>
+          <p>{selected ? "Requested model " + current.model + " · client " + current.version : "December 28, 2026 UTC · 24 sessions each. These runs can’t rank the agents."}</p>
+          {current.name === "Codex" && <p>One run stopped after a preview. Another reported “blocked” with the manifest out of date.</p>}
+          {current.name === "Olympus" && <p>One turn failed after two reads. Its serving model is unconfirmed. We counted that turn as inconclusive.</p>}
+          <dl>{rows.map(([name, value, total]) =>
+            <div key={name}><dt>{name}</dt><dd>{value}{total !== undefined && " of " + total}</dd></div>
+          )}</dl>
+        </div>
         <div className="scope-links">
           <a className="text-link" href={releaseSource + "SCOPE.md#active-stop-study"}>Read the method</a>
           <a className="text-link" href={releaseSource + "site/src/scope-block.json"}>See the counts</a>

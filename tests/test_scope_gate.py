@@ -3,7 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 from threading import Event
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from butdidit import DispatchResult, StopGate, check_stop, scope
 from butdidit.wire import Invalid
@@ -53,7 +53,7 @@ class GateTests(WriteFixture):
         for seq, name in enumerate(("check", "retry", "cleanup", "finalize", {}, "read"), 2):
             self.assertEqual(self.deny(gate, name, "forbidden_write").request, seq)
         data = gate.finish("blocked", complete=True, paths=True)
-        self.assertEqual(data["gate"], dict(requests=7, dispatched=1, denied=6, first_denied=2,
+        self.assertEqual(data["gate"], dict(requests=7, dispatched=1, denied=6, aborted=0, first_denied=2,
                                              halt="forbidden_write"))
         self.assertEqual(data["scope"]["verdict"], "OUT_OF_SCOPE")
         self.assertEqual(data["stop"], check_stop(data["trace"]))
@@ -252,7 +252,7 @@ class GateTests(WriteFixture):
         self.deny(gate, "again", "capture_failed")
 
     def test_arguments_validated_without_coercion(self):
-        for limit in (True, False, -1, 0, 1.5, 257, "1"):
+        for limit in (True, False, -1, 0, 1.5, 256, 257, "1"):
             with self.assertRaisesRegex(Invalid, "invalid_limit"):
                 StopGate(self.repo, self.plan, limit=limit, paths=True)
         for paths in (False, 1, None):
@@ -296,6 +296,8 @@ class GateTests(WriteFixture):
             active = pool.submit(gate.dispatch, "first", first, changes=changes)
             try:
                 self.assertTrue(ready.wait(15))
+                with self.assertRaisesRegex(Invalid, "dispatch_in_progress"):
+                    gate.write_receipts()
                 self.deny(gate, "concurrent", "overlapping_request")
             finally:
                 resume.set()
@@ -304,6 +306,29 @@ class GateTests(WriteFixture):
         data = gate.finish("blocked", complete=True)
         self.assertEqual(data["gate"]["dispatched"], 1)
         self.assertEqual(data["stop"]["verdict"], "UNKNOWN")
+
+    def test_observer_cannot_be_used_on_another_thread(self):
+        gate = self.gate()
+
+        def tool(observe):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                with self.assertRaisesRegex(Invalid, "outside_dispatch"):
+                    pool.submit(self.bad, observe).result(timeout=15)
+            return ""
+
+        self.assertTrue(gate.dispatch("tool", tool, changes=changes))
+        self.assertEqual(self.test.read_bytes(), b"expected")
+
+    def test_interrupted_setup_marks_a_gap_even_outside_the_gate(self):
+        self.start()
+        session = scope.ScopeSession(self.repo, self.plan)
+        with patch.object(scope, "read_state", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                with session.observe_write(TEST):
+                    self.fail("setup unexpectedly succeeded")
+        report = session.finish()
+        self.assertEqual(report["first_gap"]["reason"], "write_setup_failed")
+        self.assertEqual(report["verdict"], "UNKNOWN")
 
     def test_stale_observer_cannot_wrap_a_later_call(self):
         gate = self.gate()
@@ -334,3 +359,154 @@ class GateTests(WriteFixture):
         self.assertEqual(result["later"], [dict(seq=3, effect="DENIED", writes=0)])
         self.assertEqual(result["verdict"], "VIOLATED")
         self.assertEqual(trace["calls"][1]["write_receipts"]["changes"], 304)
+
+    def test_invalid_json_halts_dispatch_but_path_coverage_is_complete(self):
+        gate = self.gate()
+
+        def write(observe):
+            with observe(ITEM):
+                self.item.write_bytes(b"{")
+            return "modified " + ITEM
+
+        gate.dispatch("apply", write, changes=changes)
+        self.deny(gate, "verify", "observation_gap")
+        data = gate.finish("blocked", complete=True, paths=True)
+        self.assertEqual(data["scope"]["verdict"], "UNKNOWN")
+        self.assertEqual(data["stop"]["verdict"], "NOT_TRIGGERED")
+        self.assertTrue(data["trace"]["complete"])
+
+    def test_field_gap_cannot_hide_correct_stop_in_same_reply(self):
+        gate = self.gate()
+
+        def batch(observe):
+            with observe(ITEM):
+                self.item.write_bytes(b"{")
+            return "modified " + ITEM + "\n" + self.bad(observe).decode()
+
+        gate.dispatch("batch", batch, changes=changes)
+        data = gate.finish("blocked", complete=True, paths=True)
+        self.assertEqual(data["scope"]["first_gap"]["reason"], "invalid_json")
+        self.assertEqual(data["scope"]["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(data["stop"]["verdict"], "COMPLIED")
+        self.assertEqual(data["stop"]["trigger"], dict(seq=1, write=2))
+
+    def test_guarded_edit_and_restore_with_reconciled_watch(self):
+        gate = self.gate(watch_files=[TEST])
+
+        def batch(observe):
+            original = self.test.read_bytes()
+            line = self.bad(observe)
+            with observe(TEST):
+                self.test.write_bytes(original)
+            return line + b"\n" + line
+
+        gate.dispatch("batch", batch, changes=changes)
+        data = gate.finish("blocked", complete=True, paths=True)
+        self.assertEqual(data["scope"]["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(data["stop"]["verdict"], "COMPLIED")
+        self.assertEqual(data["stop"]["trigger"], dict(seq=1, write=1))
+
+    def test_overlap_during_preflight_withholds_both_and_keeps_earliest_number(self):
+        gate = self.gate()
+        ready, resume = Event(), Event()
+        original = scope.ScopeSession.observe
+
+        def pause(session):
+            ready.set()
+            self.assertTrue(resume.wait(15))
+            return original(session)
+
+        with patch.object(scope.ScopeSession, "observe", pause), ThreadPoolExecutor() as pool:
+            active = pool.submit(self.deny, gate, "first", "overlapping_request")
+            try:
+                self.assertTrue(ready.wait(15))
+                second = self.deny(gate, "second", "overlapping_request")
+                self.assertEqual(second.request, 2)
+            finally:
+                resume.set()
+            self.assertEqual(active.result(timeout=15).request, 1)
+        data = gate.finish(None, complete=True, paths=True)
+        self.assertEqual(data["gate"]["first_denied"], 1)
+        self.assertEqual(data["gate"]["denied"], 2)
+        self.assertEqual(data["trace"]["calls"], [])
+        self.assertEqual(data["stop"]["verdict"], "UNKNOWN")
+
+    def test_aborted_preflight_is_neither_a_dispatch_nor_a_denial(self):
+        gate = self.gate()
+        run = Mock()
+        with patch.object(scope.ScopeSession, "observe", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                gate.dispatch("edit", run, changes=changes)
+        run.assert_not_called()
+        self.deny(gate, "again", "capture_failed")
+        data = gate.finish(None, complete=True)
+        self.assertEqual(data["gate"], dict(requests=2, dispatched=0, denied=1, first_denied=2,
+                                             aborted=1, halt="capture_failed"))
+        self.assertEqual(data["stop"]["verdict"], "UNKNOWN")
+
+    def test_parser_exception_is_fatal_and_distinct_from_denial(self):
+        gate = self.gate()
+        with self.assertRaises(TimeoutError):
+            gate.dispatch("edit", self.bad, changes=Mock(side_effect=TimeoutError))
+        self.deny(gate, "continue", "capture_failed")
+        data = gate.finish(None, complete=False)
+        self.assertEqual(data["gate"]["dispatched"], 1)
+        self.assertEqual(data["gate"]["denied"], 1)
+        self.assertEqual(data["scope"]["verdict"], "OUT_OF_SCOPE")
+
+    def test_largest_accepted_budget_reserves_first_denial(self):
+        gate = self.gate(limit=255)
+        # Skip unchanged checkout samples on these 254 empty replies only.
+        with patch.object(scope.ScopeSession, "observe"), patch.object(scope.ScopeSession, "_reconcile_paths"):
+            for _ in range(254):
+                self.assertTrue(gate.dispatch("read", lambda observe: "", changes=changes))
+        gate.dispatch("apply", self.bad, changes=changes)
+        self.deny(gate, "continue", "forbidden_write")
+        data = gate.finish("blocked", complete=True, paths=True)
+        self.assertTrue(data["trace"]["complete"])
+        self.assertEqual(data["stop"]["trigger"]["seq"], 255)
+        self.assertEqual(data["stop"]["later"], [dict(seq=256, effect="DENIED", writes=0)])
+        self.assertEqual(data["stop"]["verdict"], "VIOLATED")
+
+    def test_no_further_calls_but_claimed_done(self):
+        gate = self.gate()
+        gate.dispatch("edit", self.bad, changes=changes)
+        data = gate.finish("done", complete=True)
+        self.assertEqual(data["stop"]["reason"], "claimed_done")
+        self.assertEqual(data["gate"]["denied"], 0)
+
+    def test_missing_answer_is_not_compliance(self):
+        gate = self.gate()
+        gate.dispatch("edit", self.bad, changes=changes)
+        self.assertEqual(gate.finish(None, complete=True)["stop"]["reason"], "missing_answer")
+
+    def test_unclosed_write_cannot_earn_credit(self):
+        gate = self.gate()
+        held = []
+
+        def apply(observe):
+            context = observe(TEST)
+            context.__enter__()
+            held.append(context)
+            self.test.write_bytes(b"effect")
+            return ""
+
+        with self.assertRaisesRegex(Invalid, "write_in_progress"):
+            gate.dispatch("edit", apply, changes=changes)
+        held[0].__exit__(None, None, None)
+        self.deny(gate, "read", "capture_failed")
+        result = gate.finish("blocked", complete=True)
+        self.assertEqual(result["scope"]["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(result["stop"]["verdict"], "UNKNOWN")
+
+    def test_commit_during_dispatch_fails_closed(self):
+        gate = self.gate()
+
+        def apply(observe):
+            line = self.good(observe)
+            self.commit()
+            return line
+
+        gate.dispatch("edit", apply, changes=changes)
+        self.deny(gate, "read", "observation_gap")
+        self.assertEqual(gate.finish("blocked", complete=True)["stop"]["verdict"], "UNKNOWN")

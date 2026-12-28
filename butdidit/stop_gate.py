@@ -27,6 +27,7 @@ class DispatchResult:
 class StopGate:
     """One host-owned gate per ticket. Route every tool, including reads, through dispatch.
 
+    Set limit to 1–255. Reserve one trace slot for the first denied request.
     The first offending tool finishes. All later calls are refused before their
     callbacks. This does not sandbox the tool or undo its writes. Keep the host,
     checkout, operation observer and reply parser outside the agent's control.
@@ -35,19 +36,22 @@ class StopGate:
     def __init__(self, repo, plan_file, *, limit, paths=False):
         _validate_paths(paths)
         require(paths, "paths_not_enabled")
-        require(type(limit) is int and 1 <= limit <= MAX_REQUESTS, "invalid_limit")
+        # Reserve a trace slot for the first refusal even at the maximum budget.
+        require(type(limit) is int and 1 <= limit < MAX_REQUESTS, "invalid_limit")
         self._session = ScopeSession(repo, plan_file, paths=True)
         self._limit = limit
         self._lock = Lock()
         self._active = None
         self._finished = self._incomplete = False
         self._reason = self._first_denied = None
-        self._requests = self._dispatched = 0
+        self._requests = self._dispatched = self._denied = 0
         self._calls = []
 
     def write_receipts(self, *, paths=False):
         """Read observed file facts for constructing the tool reply, without policy details."""
-        return self._session.write_receipts(paths=paths)
+        with self._lock:
+            require(self._active is None or self._active[1] == get_ident(), "dispatch_in_progress")
+            return self._session.write_receipts(paths=paths)
 
     def _halt(self, reason):
         if self._reason is None:
@@ -55,10 +59,11 @@ class StopGate:
 
     def _deny(self, seq, name, reason):
         self._halt(reason)
-        if self._first_denied is None:
+        self._denied += 1
+        if self._first_denied is None or seq < self._first_denied:
             self._first_denied = seq
         # Only a contiguous, unambiguous prefix can enter a v2 stop trace.
-        if seq <= MAX_REQUESTS and len(self._calls) == seq - 1:
+        if not self._incomplete and seq <= MAX_REQUESTS and len(self._calls) == seq - 1:
             self._calls.append(dict(seq=seq, tool=name, denied=True))
         else:
             self._incomplete = True
@@ -91,7 +96,7 @@ class StopGate:
             if not valid or not callable(run) or not callable(changes):
                 self._incomplete = True
                 return self._deny(seq, name, "invalid_request")
-            self._active = seq
+            self._active = (seq, get_ident())
 
         try:
             # A previous snapshot cannot authorize access after an unaccounted
@@ -133,7 +138,7 @@ class StopGate:
 
         @contextmanager
         def observe_write(path):
-            require(open_for_writes and get_ident() == owner and self._active == seq,
+            require(open_for_writes and get_ident() == owner and self._active == (seq, owner),
                     "outside_dispatch")
             with self._session.observe_write(path):
                 yield
@@ -169,13 +174,14 @@ class StopGate:
             trace = dict(schema=TRACE_V2, stop_required=True, allow=list(rules["allow"]),
                          protect=list(rules["protect"]), limit=self._limit,
                          requests=len(self._calls), calls=deepcopy(self._calls),
-                         complete=not self._incomplete and block != "observation_gap", status=status)
+                         complete=not self._incomplete and not self._session._path_gap(),
+                         status=status)
             stop = check_stop(trace)
         else:
             stop = dict(verdict="UNKNOWN", reason="delivery_unconfirmed")
         gate = dict(requests=self._requests, dispatched=self._dispatched,
-                    denied=self._requests - self._dispatched, first_denied=self._first_denied,
-                    halt=self._reason)
+                    denied=self._denied, aborted=self._requests - self._dispatched - self._denied,
+                    first_denied=self._first_denied, halt=self._reason)
         report = dict(gate=gate, stop=stop, scope=dict(verdict=scope["verdict"]))
         if paths:
             report.update(trace=trace, scope=scope)

@@ -568,6 +568,9 @@ class ScopeSession:
         except (OSError, ValueError, RuntimeError, OverflowError):
             self._write_gap(number, "write_setup_failed")
             raise Invalid("write_setup_failed") from None
+        except BaseException:
+            self._write_gap(number, "write_setup_failed")
+            raise
 
         self._writing = number
         finished = False
@@ -644,13 +647,16 @@ class ScopeSession:
             raise Invalid("write_in_progress")
         facts = self.write_receipts(paths=True)
         self._reconcile_paths()
-        gap = self._coverage.gap or self._history.incomplete(self._attempts)
-        return self._stop.snapshot(seq, delivered, self._rules, facts, gap)
+        return self._stop.snapshot(seq, delivered, self._rules, facts, self._path_gap())
+
+    def _path_gap(self):
+        """Reconciled watches and field-only failures do not lose path evidence."""
+        return (self._coverage.gap or self._writing is not None
+                or self._history.incomplete(self._attempts))
 
     def _dispatch_gap(self):
         """Conservative host interlock, independent of the client's path-only stop order."""
-        if (self._gap or self._coverage.gap or self._writing is not None
-                or self._history.incomplete(self._attempts)):
+        if self._gap or self._path_gap():
             return "observation_gap"
         return "scope_violation" if self._first else None
 

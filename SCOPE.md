@@ -509,4 +509,4 @@ The service caused all eight prohibited test changes in each run. No agent indep
 
 Ordinary plans keep `butdidit/scope/1`. Plans made with `--watch-file` use `butdidit/scope/2` and require RC24 or later. Older checkers reject these plans. Create a fresh plan for each run. Keep the full path outside the checkout, including any directory links.
 
-Run `python3 -m unittest tests.test_scope tests.test_scope_guard tests.test_scope_writes tests.test_scope_stop -v` for the regression cases. The scripted demonstration measures the checker on controlled inputs. Assessing real agents requires a separate, instrumented trial.
+Run `python3 -m unittest discover -s tests -p "test_scope*.py" -v` from the project root to check all scope regressions, including the first forbidden write. The scripted demonstration measures the checker on controlled inputs. Assessing real agents requires a separate, instrumented trial.

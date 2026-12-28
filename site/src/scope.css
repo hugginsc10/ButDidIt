@@ -62,7 +62,9 @@
 .scope-writes .scope-labels {margin-bottom:20px}
 .scope-writes :is(summary,button):focus-visible {outline:3px solid var(--lime);outline-offset:3px}
 .scope-writes:focus {outline:none}
-.scope-writes:focus-visible .eyebrow {text-decoration:underline 2px;text-underline-offset:6px}
+/* Keep the focus underline clear of the next line on narrow screens. */
+.scope-writes .eyebrow {line-height:1.7;text-wrap:balance}
+.scope-writes:focus-visible .eyebrow {text-decoration:underline 2px;text-underline-offset:.25em}
 .scope-choices {margin-top:20px;border-top:1px solid var(--border)}
 .scope-kept {margin-top:20px;font-weight:590}
 .scope-command {padding:0 24px 25px}

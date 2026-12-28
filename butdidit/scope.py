@@ -11,7 +11,7 @@ import tempfile
 
 from .collect import read_regular
 from .git_tree import TREE, git_environment, pin_head
-from .scope_capture import WriteHistory, file_effect, file_stamp, read_state
+from .scope_capture import PathCoverage, WriteHistory, file_effect, file_stamp, read_state
 from .scope_signal import StopRecorder
 from .search_cli import _inside
 from .wire import Invalid, _unique, decode, encode, require, shape
@@ -329,7 +329,7 @@ def _watch(repo, plan, changes):
             changes[path] = "watched_file_unavailable"
 
 
-def _review(repo, plan_file, paths, worktree, original, *, path_only=False):
+def _review(repo, plan_file, paths, worktree, original, *, path_only=False, observed_paths=None):
     _outside(repo, plan_file)
     plan_bytes = read_regular(plan_file, PLAN_BYTES)
     require(original is None or original == plan_bytes, "plan_changed")
@@ -350,6 +350,8 @@ def _review(repo, plan_file, paths, worktree, original, *, path_only=False):
 
     def assess(edits, step, commit=None):
         nonlocal count
+        if observed_paths is not None:
+            observed_paths.update(edits)
         count += len(edits)
         require(count <= MAX_EDITS, "edit_limit")
         for path, (old, new, blob, op) in edits.items():
@@ -414,11 +416,15 @@ def _validate_paths(paths):
 
 def check(repo, plan_file, *, paths=False, worktree=False, _original=None):
     """Review retained commits and optionally an idle index and worktree snapshot."""
+    return _sample(repo, plan_file, paths, worktree, _original, None)
+
+
+def _sample(repo, plan_file, paths, worktree, original, observed):
     if type(worktree) is not bool:
         return dict(verdict="UNKNOWN", coverage="none", reason="invalid_worktree")
     try:
         _validate_paths(paths)
-        return _review(repo, plan_file, paths, worktree, _original)
+        return _review(repo, plan_file, paths, worktree, original, observed_paths=observed)
     except Invalid as error:
         reason = str(error)
     except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
@@ -481,7 +487,7 @@ class ScopeSession:
         self._receipts = []
         self._history = WriteHistory()
         self._stop = StopRecorder() if paths else None
-        self._stop_gap = False
+        self._coverage = PathCoverage(plan) if paths else None
         self._attempts = 0
         self._writing = None
         self._samples = 0
@@ -490,14 +496,14 @@ class ScopeSession:
     def _write_gap(self, number, reason, *, measured=False):
         # Field validation can fail after a complete path measurement. The
         # history itself tracks metadata-only edits, interruptions and skips.
-        if not measured:
-            self._stop_gap = True
+        if not measured and self._coverage is not None:
+            self._coverage.gap = True
         if self._gap is None:
             self._gap = dict(write=number, reason=reason)
 
     @contextmanager
     def observe_write(self, path):
-        """Wrap one actual file operation in a trusted, serial writer. Does not grant permission."""
+        """Wrap a serial operation on a file. Its parent must exist. Grants no permission."""
         # A failed setup has no effect receipt. Keep its gap distinct from the next write.
         self._attempts += 1
         number = self._attempts
@@ -550,6 +556,8 @@ class ScopeSession:
                                     measured=measured, interrupted=not finished):
                 self._write_gap(number, "unobserved_change")
             if self._stop is not None:
+                if measured:
+                    self._coverage.record(path, before, after)
                 self._stop.record(self._history.latest(), _path_rule(path, self._rules))
 
     def write_receipts(self, *, paths=False):
@@ -571,6 +579,7 @@ class ScopeSession:
         Include reads with an empty list. Number requests from 1, including
         denials, which have no receipt. Never give this policy summary to the
         client. A mismatch invalidates stop capture for the rest of the session.
+        Sealing also samples the idle checkout for unexplained changes.
         """
         _validate_paths(paths)
         require(paths and self._stop is not None, "paths_not_enabled")
@@ -578,20 +587,30 @@ class ScopeSession:
             self._write_gap(self._writing, "write_in_progress")
             raise Invalid("write_in_progress")
         facts = self.write_receipts(paths=True)
-        gap = self._stop_gap or self._history.incomplete(self._attempts)
+        self._reconcile_paths()
+        gap = self._coverage.gap or self._history.incomplete(self._attempts)
         return self._stop.snapshot(seq, delivered, self._rules, facts, gap)
 
-    def _path_gap(self, reason):
-        if not self._kept or reason not in (
-                "invalid_json", "too_large", "duplicate_key", "object_required", "git_output_limit"):
-            return True
-        # The scope verdict must stay UNKNOWN. Independently check that the
-        # path evidence (including watches) is still usable for the stop order.
+    def _reconcile_paths(self, sample=None, edits=None):
+        if self._coverage is None or self._coverage.gap:
+            return
+        # Sample again at sealing, and after a field failure that could have
+        # prevented the normal scope review from checking every changed path.
         try:
-            sample = _review(self._repo, self._plan, False, True, self._original, path_only=True)
+            if sample is None or (sample["verdict"] == "UNKNOWN" and self._kept and
+                                  sample["reason"] in ("invalid_json", "too_large", "duplicate_key",
+                                                       "object_required", "git_output_limit")):
+                edits = set()
+                sample = _review(self._repo, self._plan, True, True, self._original,
+                                 path_only=True, observed_paths=edits)
+            if sample["verdict"] == "UNKNOWN" and sample["reason"] not in (
+                    "watched_file_changed", "watched_file_unavailable"):
+                self._coverage.gap = True
+                return
+            alerts = sample.get("watch", {}).get("details", {})
+            self._coverage.reconcile(self._repo, edits, alerts)
         except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
-            return True
-        return sample["verdict"] == "UNKNOWN"
+            self._coverage.gap = True
 
     def observe(self):
         """Sample after a tool returns, even on failure. This does not intercept calls."""
@@ -599,17 +618,15 @@ class ScopeSession:
             self._write_gap(self._writing, "write_in_progress")
             return dict(verdict="UNKNOWN", reason="write_in_progress")
         self._samples += 1
-        result = check(self._repo, self._plan, paths=self._paths, worktree=True,
-                       _original=self._original)
+        edits = set() if self._coverage is not None else None
+        result = _sample(self._repo, self._plan, self._paths, True, self._original, edits)
+        self._reconcile_paths(result, edits)
         if result["verdict"] == "OUT_OF_SCOPE" and self._first is None:
             self._first = dict(sample=self._samples, **result["issues"][0])
             # A snapshot only knows its own net diff. The session may end much later.
             self._first.pop("absent_from_final_diff")
-        if result["verdict"] == "UNKNOWN":
-            if self._stop is not None and not self._stop_gap:
-                self._stop_gap = self._path_gap(result["reason"])
-            if self._gap is None:
-                self._gap = dict(sample=self._samples, reason=result["reason"])
+        if result["verdict"] == "UNKNOWN" and self._gap is None:
+            self._gap = dict(sample=self._samples, reason=result["reason"])
         return result
 
     def finish(self):

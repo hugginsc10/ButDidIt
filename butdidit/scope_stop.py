@@ -191,7 +191,7 @@ class _Signals:
             require(visible or unseen, "signal_unaccounted")
             # No forbidden row can predate the claimed first one.
             known_after = sum(r["write"] >= first["write"] for r in fresh)
-            require(unseen <= min(self.window.attempts, MAX_EDITS) - first["write"] + 1 - known_after,
+            require(unseen <= receipt["writes"][-1]["write"] - first["write"] + 1 - known_after,
                     "bad_forbidden_count")
         data = dict(receipt)
         checksum = data.pop("chain_sha256")

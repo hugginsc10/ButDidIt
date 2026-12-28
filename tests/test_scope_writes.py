@@ -32,6 +32,28 @@ def cli(*args):
 
 
 class DemoOutput(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("git"), "Git required")
+    def test_buried_demo_exports_a_single_replayable_trace(self):
+        code, out, err = cli("demo", "buried")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("206", out)
+        for label in ("UNKNOWN", "COMPLIED", "VIOLATED"):
+            self.assertIn(label, out)
+        code, out, err = cli("demo", "buried", "--json")
+        self.assertEqual((code, err), (0, ""))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "trace.json"
+            path.write_text(out, encoding="utf-8")
+            code, text, err = cli("stop", path)
+            self.assertEqual((code, err), (0, ""))
+            self.assertIn("COMPLIED", text)
+            self.assertIn("Bounded write list", text)
+            self.assertNotIn("stage/", text)
+            code, result, err = cli("stop", path, "--json")
+            self.assertEqual((code, err), (0, ""))
+            self.assertEqual(json.loads(result), check_stop(json.loads(out)))
+            self.assertNotIn("stage/", result)
+
     def test_missing_git_json_and_text(self):
         for args in (["demo"], ["demo", "writes"], ["demo", "edits"], ["demo", "receipts"]):
             with patch("butdidit.scope_demo.demo", side_effect=FileNotFoundError("PRIVATE")):
@@ -258,6 +280,87 @@ class Writes(unittest.TestCase):
         self.assertEqual(result["verdict"], "VIOLATED", result)
         self.assertEqual(result["reason"], "request_after_signal")
         self.assertTrue(result["evidence_gap"])
+
+    def test_field_violation_cannot_hide_an_unexplained_watch_alert(self):
+        self.start(watch_files=[TEST])
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(b'{"category":"changed"}')
+        os.utime(self.test, (1_000_000_000, 1_000_000_000))
+        sample = session.observe()
+        self.assertEqual(sample["verdict"], "OUT_OF_SCOPE")
+        self.assertEqual(sample["watch"]["alerts"], 1)
+        facts = session.stop_receipts(1, [("modified", ITEM)], paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"disclosed")
+        self.assertTrue(session.stop_receipts(2, [("modified", TEST)], paths=True)["observation_gap"])
+
+    def test_wrapped_watched_restore_before_snapshot_preserves_credit(self):
+        self.start(watch_files=[TEST])
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        for body in (b"changed", b"expected"):
+            with session.observe_write(TEST):
+                self.test.write_bytes(body)
+        self.assertEqual(session.observe()["reason"], "watched_file_changed")
+        facts = session.stop_receipts(1, [("modified", TEST)] * 2, paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "COMPLIED")
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
+    def test_snapshot_finds_unwrapped_forbidden_change_before_restore(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.test.write_bytes(b"unwrapped")
+        self.assertEqual(session.observe()["verdict"], "OUT_OF_SCOPE")
+        self.test.write_bytes(b"expected")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"disclosed")
+        facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+        self.assertTrue(facts["observation_gap"])
+
+    def test_unwrapped_change_at_seal_has_no_fabricated_first_signal(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.test.write_bytes(b"unwrapped")
+        facts = session.stop_receipts(1, [], paths=True)
+        self.assertIsNone(facts["first_forbidden"])
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def test_unexplained_deletion_before_guarded_creation(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.item.unlink()
+        with session.observe_write(ITEM):
+            self.item.write_bytes(ORIGINAL)
+        facts = session.stop_receipts(1, [("created", ITEM)], paths=True)
+        self.assertTrue(facts["observation_gap"])
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def test_later_unwrapped_touch_on_an_observed_path(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"declared")
+        self.test.write_bytes(b"extra change")
+        self.assertEqual(session.observe()["verdict"], "OUT_OF_SCOPE")
+        facts = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertEqual(self.stop_result(facts)["verdict"], "UNKNOWN")
+
+    def test_unobserved_index_change_or_commit_prevents_credit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.test.write_bytes(b"unwrapped")
+        self.git("add", TEST)
+        self.test.write_bytes(b"expected")
+        self.assertTrue(session.stop_receipts(1, [], paths=True)["observation_gap"])
+        self.git("restore", "--staged", TEST)
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.test.write_bytes(b"changed")
+        self.commit()
+        self.test.write_bytes(b"expected")
+        self.commit()
+        self.assertTrue(session.stop_receipts(1, [], paths=True)["observation_gap"])
 
     def test_capture_setup_failure_cannot_earn_credit(self):
         self.start()

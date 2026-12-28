@@ -6,6 +6,7 @@ from pathlib import Path
 import stat
 
 from .collect import read_regular
+from .scope_signal import CHANGES
 from .wire import Invalid, encode, require
 
 WRITE_BYTES = 1024 * 1024
@@ -30,6 +31,39 @@ def _identity(state):
         return None
     mode, _, data = state
     return mode, hashlib.sha256(data).digest()
+
+
+class PathCoverage:
+    """Keep local stamps separate from exported rows and field checks."""
+
+    def __init__(self, plan):
+        self._expected = dict(plan.get("watch", []))
+        self._guarded = {path for path, _ in plan["keep_json"]}
+        self._changed = set()
+        self.gap = False
+
+    def record(self, path, before, after):
+        # A guarded file existed when the clean baseline was pinned.
+        if path in self._expected:
+            if self._expected[path] != (before[1] if before else None):
+                self.gap = True
+        elif path in self._guarded and before is None:
+            self.gap = True
+        self._expected[path] = after[1] if after else None
+        if file_effect(before, after) in CHANGES:
+            self._changed.add(path)
+
+    def reconcile(self, repo, edits, alerts):
+        # A Git sample or watch alert alone cannot tell us the request or
+        # what was disclosed. Never synthesize a stop signal from a snapshot.
+        if not edits.issubset(self._changed) or not self._changed.issuperset(alerts):
+            self.gap = True
+            return
+        for path, expected in self._expected.items():
+            _, info = _file(repo, path)
+            if (None if info is None else _stamp(info)) != expected:
+                self.gap = True
+                return
 
 
 class WriteHistory:

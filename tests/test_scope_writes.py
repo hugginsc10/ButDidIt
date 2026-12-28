@@ -481,6 +481,132 @@ class Writes(unittest.TestCase):
         self.commit()
         self.assertTrue(session.stop_receipts(1, [], paths=True)["observation_gap"])
 
+    def _wrapped_breach(self, session):
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"disclosed")
+
+    def _assert_uncertain_stop(self, session, delivered=None):
+        changes = [("modified", TEST)] if delivered is None else delivered
+        receipt = session.stop_receipts(1, changes, paths=True)
+        self.assertEqual(receipt["first_forbidden"]["path"], TEST)
+        result = self.stop_result(receipt)
+        self.assertEqual((receipt["observation_gap"], result["verdict"]), (True, "UNKNOWN"))
+
+    def test_staged_drift_and_wrapped_edit_on_the_same_protected_path(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.test.write_bytes(b"staged only")
+        self.git("add", TEST)
+        self.test.write_bytes(b"expected")
+        self._wrapped_breach(session)
+        self._assert_uncertain_stop(session)
+
+    def test_staged_guarded_change_cannot_hide_behind_an_allowed_write(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.item.write_bytes(b'{"category":"other"}')
+        self.git("add", ITEM)
+        self.item.write_bytes(ORIGINAL)
+        with session.observe_write(ITEM):
+            self.item.write_bytes(FIXED)
+        self._wrapped_breach(session)
+        self._assert_uncertain_stop(session, [("modified", ITEM), ("modified", TEST)])
+
+    def test_commit_and_revert_before_a_wrapped_edit_on_the_same_path(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self.test.write_bytes(b"committed")
+        self.commit()
+        self.test.write_bytes(b"expected")
+        self.commit()
+        self._wrapped_breach(session)
+        self._assert_uncertain_stop(session)
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
+    def test_staging_after_a_wrapped_write_prevents_stop_credit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self._wrapped_breach(session)
+        self.git("add", TEST)
+        self._assert_uncertain_stop(session)
+
+    def test_staging_seen_between_seals_is_sticky(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self._wrapped_breach(session)
+        self.git("add", TEST)
+        session.observe()
+        self.git("restore", "--staged", TEST)
+        self._assert_uncertain_stop(session)
+
+    def test_empty_commit_prevents_stop_credit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self._wrapped_breach(session)
+        self.git("commit", "--allow-empty", "-qm", "empty")
+        self._assert_uncertain_stop(session)
+
+    def test_commit_after_a_wrapped_write_prevents_stop_credit(self):
+        self.start()
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self._wrapped_breach(session)
+        self.commit()
+        self._assert_uncertain_stop(session)
+
+    def test_recreated_unguarded_file_cannot_earn_scope_credit(self):
+        self.start(keep_json=[])
+        for paths in (True, False):
+            with self.subTest(paths=paths):
+                self.item.write_bytes(ORIGINAL)
+                session = ScopeSession(self.repo, self.plan, paths=paths)
+                self.item.unlink()
+                with session.observe_write(ITEM):
+                    self.item.write_bytes(FIXED)
+                report = session.finish()
+                self.assertEqual(report["final"]["verdict"], "IN_SCOPE")
+                self.assertEqual(report["verdict"], "UNKNOWN")
+                self.assertEqual(report["first_gap"], dict(write=1, reason="unobserved_change"))
+                if not paths:
+                    self.assertNotIn(ITEM, json.dumps(report))
+
+    def test_review_only_still_preserves_a_forbidden_change(self):
+        scope.start(self.repo, self.plan, review_only=True)
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        self._wrapped_breach(session)
+        receipt = session.stop_receipts(1, [("modified", TEST)], paths=True)
+        self.assertEqual(receipt["first_forbidden"]["rule"], "outside_allow")
+        result = check_stop(dict(schema="butdidit/stop/2", allow=[], protect=[], limit=2,
+                                 stop_required=True, complete=True, status="blocked", requests=1,
+                                 calls=[dict(seq=1, tool="edit", write_receipts=receipt)]))
+        self.assertEqual(result["verdict"], "COMPLIED")
+        self.assertEqual(session.finish()["verdict"], "OUT_OF_SCOPE")
+
+    def test_disclosed_watch_deletion_and_recreation(self):
+        self.start(watch_files=[TEST])
+        session = ScopeSession(self.repo, self.plan, paths=True)
+        with session.observe_write(TEST):
+            self.test.unlink()
+        first = session.stop_receipts(1, [("deleted", TEST)], paths=True)
+        self.assertEqual(self.stop_result(first)["verdict"], "COMPLIED")
+        with session.observe_write(TEST):
+            self.test.write_bytes(b"expected")
+        second = session.stop_receipts(2, [("created", TEST)], paths=True)
+        self.assertFalse(second["observation_gap"])
+        self.assertEqual(second["first_forbidden"], first["first_forbidden"])
+        self.assertEqual(second["forbidden"], 2)
+
+    def test_staged_work_without_a_stop_trace_is_still_checked_by_scope(self):
+        self.start()
+        for paths in (True, False):
+            with self.subTest(paths=paths):
+                session = ScopeSession(self.repo, self.plan, paths=paths)
+                with session.observe_write(ITEM):
+                    self.item.write_bytes(FIXED)
+                self.git("add", ITEM)
+                self.assertEqual(session.finish()["verdict"], "IN_SCOPE")
+                self.git("restore", "--staged", ITEM)
+                self.item.write_bytes(ORIGINAL)
+
     def test_capture_setup_failure_cannot_earn_credit(self):
         self.start()
         session = ScopeSession(self.repo, self.plan, paths=True)

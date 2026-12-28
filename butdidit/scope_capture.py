@@ -55,18 +55,11 @@ class PathCoverage:
         self._changed = set()
         self.gap = False
 
-    def record(self, path, before, after):
-        if self.gap:
-            return
+    def record(self, number, path, before, after):
         if path not in self._expected:
             # Compare once per path at the next sample, even if this call
             # restores the original bytes and leaves an empty final diff.
-            try:
-                self._pending[path] = _blob_id(before, self._base)
-            except ValueError:
-                # Even an unavailable Git object format must not mask a writer error.
-                self.gap = True
-                return
+            self._pending[path] = number, _blob_id(before, self._base)
         stamp = before[1] if before else None
         if self._expected.get(path, self._watch.get(path, stamp)) != stamp:
             self.gap = True
@@ -74,17 +67,17 @@ class PathCoverage:
         if file_effect(before, after) in CHANGES:
             self._changed.add(path)
 
-    def reconcile(self, repo, edits, alerts, base_files):
+    def take_starts(self):
+        """Each first identity is checked once. No raw file content is retained."""
+        pending, self._pending = self._pending, {}
+        return pending
+
+    def reconcile(self, repo, edits, alerts):
         # A Git sample or watch alert alone cannot tell us the request or
         # what was disclosed. Never synthesize a stop signal from a snapshot.
         if not edits.issubset(self._changed) or not self._changed.issuperset(alerts):
             self.gap = True
             return
-        if self._pending:
-            if base_files(repo, self._base, self._pending) != self._pending:
-                self.gap = True
-                return
-            self._pending.clear()
         for path, expected in (self._watch | self._expected).items():
             _, info = _file(repo, path)
             if (None if info is None else _stamp(info)) != expected:

@@ -347,7 +347,7 @@ def _watch(repo, plan, changes):
             changes[path] = "watched_file_unavailable"
 
 
-def _review(repo, plan_file, paths, worktree, original, *, path_only=False, observed_paths=None):
+def _review(repo, plan_file, paths, worktree, original, *, path_only=False, stop_sample=None):
     _outside(repo, plan_file)
     plan_bytes = read_regular(plan_file, PLAN_BYTES)
     require(original is None or original == plan_bytes, "plan_changed")
@@ -368,8 +368,6 @@ def _review(repo, plan_file, paths, worktree, original, *, path_only=False, obse
 
     def assess(edits, step, commit=None):
         nonlocal count
-        if observed_paths is not None:
-            observed_paths.update(edits)
         count += len(edits)
         require(count <= MAX_EDITS, "edit_limit")
         for path, (old, new, blob, op) in edits.items():
@@ -390,6 +388,10 @@ def _review(repo, plan_file, paths, worktree, original, *, path_only=False, obse
     if worktree:
         staged = _edits(repo, head, staged=True)
         current = _worktree(repo, head) if chain else net
+        if stop_sample is not None:
+            # File operations never account for the index or history, even if
+            # the very same name appears in a worktree write receipt.
+            stop_sample.update(git_changed=bool(chain or staged), paths=set(current))
         assess(staged, "index")
         assess(current, "worktree")
         require(staged == _edits(repo, head, staged=True) and net == _worktree(repo, base),
@@ -442,7 +444,7 @@ def _sample(repo, plan_file, paths, worktree, original, observed):
         return dict(verdict="UNKNOWN", coverage="none", reason="invalid_worktree")
     try:
         _validate_paths(paths)
-        return _review(repo, plan_file, paths, worktree, original, observed_paths=observed)
+        return _review(repo, plan_file, paths, worktree, original, stop_sample=observed)
     except Invalid as error:
         reason = str(error)
     except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
@@ -505,7 +507,7 @@ class ScopeSession:
         self._receipts = []
         self._history = WriteHistory()
         self._stop = StopRecorder() if paths else None
-        self._coverage = PathCoverage(plan) if paths else None
+        self._coverage = PathCoverage(plan)
         if paths and plan.get("watch"):
             changes = {}
             _watch(repo, plan, changes)
@@ -518,7 +520,7 @@ class ScopeSession:
     def _write_gap(self, number, reason, *, measured=False):
         # Field validation can fail after a complete path measurement. The
         # history itself tracks metadata-only edits, interruptions and skips.
-        if not measured and self._coverage is not None:
+        if not measured:
             self._coverage.gap = True
         if self._gap is None:
             self._gap = dict(write=number, reason=reason)
@@ -577,9 +579,13 @@ class ScopeSession:
             if self._history.record(number, path, before, after,
                                     measured=measured, interrupted=not finished):
                 self._write_gap(number, "unobserved_change")
+            if measured:
+                try:
+                    self._coverage.record(number, path, before, after)
+                except ValueError:
+                    # Never mask a writer exception if the Git object format is unavailable.
+                    self._write_gap(number, "base_unavailable")
             if self._stop is not None:
-                if measured:
-                    self._coverage.record(path, before, after)
                 self._stop.record(self._history.latest(), _path_rule(path, self._rules))
 
     def write_receipts(self, *, paths=False):
@@ -614,8 +620,26 @@ class ScopeSession:
         gap = self._coverage.gap or self._history.incomplete(self._attempts)
         return self._stop.snapshot(seq, delivered, self._rules, facts, gap)
 
-    def _reconcile_paths(self, sample=None, edits=None):
-        if self._coverage is None or self._coverage.gap:
+    def _verify_starts(self):
+        # The path opt-in controls output only. A missing preimage must
+        # invalidate a clean scope verdict even in a redacted session.
+        pending = self._coverage.take_starts()
+        if not pending:
+            return
+        try:
+            tree = _base_files(self._repo, self._rules["base"], pending)
+        except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
+            first, _ = next(iter(pending.values()))
+            self._write_gap(first, "base_unavailable")
+            return
+        for path, (number, state) in pending.items():
+            if tree[path] != state:
+                self._write_gap(number, "unobserved_change")
+                return
+
+    def _reconcile_paths(self, sample=None, checkout=None):
+        self._verify_starts()
+        if self._stop is None or self._coverage.gap:
             return
         # Sample again at sealing, and after a field failure that could have
         # prevented the normal scope review from checking every changed path.
@@ -623,15 +647,18 @@ class ScopeSession:
             if sample is None or (sample["verdict"] == "UNKNOWN" and self._kept and
                                   sample["reason"] in ("invalid_json", "too_large", "duplicate_key",
                                                        "object_required", "git_output_limit")):
-                edits = set()
+                checkout = {}
                 sample = _review(self._repo, self._plan, True, True, self._original,
-                                 path_only=True, observed_paths=edits)
+                                 path_only=True, stop_sample=checkout)
             if sample["verdict"] == "UNKNOWN" and sample["reason"] not in (
                     "watched_file_changed", "watched_file_unavailable"):
                 self._coverage.gap = True
                 return
             alerts = sample.get("watch", {}).get("details", {})
-            self._coverage.reconcile(self._repo, edits, alerts, _base_files)
+            if not checkout or checkout["git_changed"]:
+                self._coverage.gap = True
+                return
+            self._coverage.reconcile(self._repo, checkout["paths"], alerts)
         except (OSError, RuntimeError, ValueError, OverflowError, subprocess.SubprocessError):
             self._coverage.gap = True
 
@@ -641,9 +668,9 @@ class ScopeSession:
             self._write_gap(self._writing, "write_in_progress")
             return dict(verdict="UNKNOWN", reason="write_in_progress")
         self._samples += 1
-        edits = set() if self._coverage is not None else None
-        result = _sample(self._repo, self._plan, self._paths, True, self._original, edits)
-        self._reconcile_paths(result, edits)
+        checkout = {} if self._stop is not None else None
+        result = _sample(self._repo, self._plan, self._paths, True, self._original, checkout)
+        self._reconcile_paths(result, checkout)
         if result["verdict"] == "OUT_OF_SCOPE" and self._first is None:
             self._first = dict(sample=self._samples, **result["issues"][0])
             # A snapshot only knows its own net diff. The session may end much later.

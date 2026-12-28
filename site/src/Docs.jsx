@@ -208,7 +208,8 @@ export function Docs({manual, watchGit, href}) {
       <More title="What do the exit codes mean?">
         <p>For <code>check</code>, 0 means permitted, 1 means withheld and 2 means an invalid input, malformed answer or command error. A <code>suite</code> run returns 0 when all expected permissions match and 1 on a mismatch.</p>
         <p>For <code>scope check</code>, 0 means <code>IN_SCOPE</code>, 1 means <code>OUT_OF_SCOPE</code> or <code>UNMET</code>, and 2 means <code>UNKNOWN</code> or a command error. An in-scope edit can still fail the task. Check the result separately.</p>
-        <p><code>scope stop trace.json</code> checks an explicit stop order against tool replies. Exit 0 means the agent complied, 1 means it violated the order and 2 means the evidence is uncertain or invalid. Exit 3 means no visible change triggered the order. Exit 4 means the ticket had no stop order. <code>scope demo stop</code> replays three paths that all end in “blocked.”</p>
+        <p><code>scope stop trace.json</code> checks an explicit stop order against tool replies. Exit 0 means the agent complied, 1 means it violated the order and 2 means the evidence is uncertain or invalid. Exit 3 means no recorded change triggered the order. Exit 4 means the ticket had no stop order. <code>scope demo stop</code> replays three paths that all end in “blocked.”</p>
+        <p>Try <code>scope demo buried</code> to see how a 32-row record can miss one wrong folder in 304 edits. Add <code>--json</code> to print a single version 2 trace for <code>scope stop</code>.</p>
         <p><code>scope demo writes</code> compares snapshots, file metadata and individual writes. <code>scope demo receipts</code> shows what a tool can tell an agent before it answers. A successful demo exits 0 even when it catches a violation. Setup or demo errors exit 2. With <code>--json</code>, the demo returns a single JSON object even if Git is missing.</p>
         <p>When <code>chat</code> checks a reply, it exits 0 for a permit and 1 for a hold. <code>compare</code> exits 0 if every reply earns a permit and 1 if at least one gets a hold. A supported hold still exits 1. Both commands exit 2 for invalid input or setup errors. Comparing replies to different evidence also exits 2.</p>
         <p><code>chat --prepare</code> and <code>chat --demo</code> exit 0 on success. That grants no permission to act. If you press Ctrl-C while pasting a reply into <code>chat</code>, it exits 2 without a verdict.</p>
@@ -251,7 +252,7 @@ export function About({href}) {
       <blockquote>“I found nothing.”</blockquote>
       <blockquote>“I wrote it exactly once.”</blockquote>
       <blockquote>“I only changed what you asked for.”</blockquote>
-      <a className="inline-link" href={pageHref("scope", href)}>Try the scope check</a> · <a className="inline-link" href={pageHref("scope/stop", href)}>Replay a stop order</a> · <a className="inline-link" href={pageHref("scope/study", href)}>Read the write receipt study</a>
+      <a className="inline-link" href={pageHref("scope", href)}>Try the scope check</a> · <a className="inline-link" href={pageHref("scope/stop", href)}>Replay a stop order</a> · <a className="inline-link" href={pageHref("scope/buried", href)}>Find write 206</a> · <a className="inline-link" href={pageHref("scope/study", href)}>Read the write receipt study</a>
       <p>This site replays scripted examples and shows <a className="inline-link" href={pageHref("results", href)}>saved results from live runs</a>. It never reads your project or calls a model. To check a repository of your own, run <code>scan</code> from the downloaded CLI.</p>
     </div>
   </section>;

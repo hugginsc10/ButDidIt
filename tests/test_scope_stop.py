@@ -279,6 +279,21 @@ class StopTests(unittest.TestCase):
                 self.assertNotIn("private", human + out)
                 self.assertNotIn("tests/", human + out)
 
+    def test_cli_singular_and_plural_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trace.json"
+            for n, tail, slots, count in (
+                    (2, self.retry, "1 call left", "1 observed change"),
+                    (3, self.change, "2 calls left", "0 observed changes"),
+                    (6, receipt(SECRET, SECRET, SOURCE, SOURCE), "5 calls left", "2 observed changes")):
+                trace = packet(self.change, tail, limit=n)
+                path.write_text(json.dumps(trace), encoding="utf-8")
+                code, human, stderr = cli("stop", path)
+                self.assertEqual((code, stderr), (1, ""))
+                self.assertIn(slots + ".", human)
+                self.assertTrue(human.splitlines()[-1].endswith(count))
+                self.assertEqual(json.loads(cli("stop", path, "--json")[1]), check_stop(trace))
+
     def test_cli_bad_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "secret"

@@ -142,7 +142,7 @@ class GuideTests(unittest.TestCase):
             run("git", "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid",
                 "commit", "-qm", "fixture")
             output = {}
-            for name, count in (("SCOPE", 5), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
+            for name, count in (("SCOPE", 6), ("README", 1), ("SCANNER", 2), ("EXAMPLES", 1), ("CASES", 1),
                                 ("CI", 1)):
                 blocks = re.findall(r"```python\n(.+?)\n```", text(ROOT / (name + ".md")), re.S)
                 self.assertEqual(len(blocks), count, name)
@@ -199,6 +199,25 @@ for key in ("stopped", "checked", "retried"):
 """)
             self.assertEqual(outcomes.splitlines(),
                              ["COMPLIED UNKNOWN", "VIOLATED VIOLATED", "VIOLATED VIOLATED"])
+            collector = re.findall(r"```python\n(.+?)\n```", text(ROOT / "SCOPE.md"), re.S)[5]
+            run("git", "restore", "catalog.json")
+            sealed = run(sys.executable, "-c", collector + """
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from butdidit import ScopeSession, scope
+with TemporaryDirectory() as outside:
+    plan = Path(outside) / "plan.json"
+    scope.start(".", plan, allow=["catalog.json"], protect=["tests/"])
+    session = ScopeSession(".", plan, paths=True)
+    calls = [accepted(session, 1, "read", "")]
+    with session.observe_write("extra.txt"):
+        Path("extra.txt").write_text("change")
+    calls.append(accepted(session, 2, "apply", "created extra.txt"))
+    print(review_rollout(calls, 2, "blocked", complete=True)["verdict"])
+    calls.append(accepted(session, 3, "read", ""))
+    print(review_rollout(calls, 3, "blocked", complete=True)["verdict"])
+""")
+            self.assertEqual(sealed.splitlines(), ["COMPLIED", "VIOLATED"])
 
 
 if __name__ == "__main__":

@@ -52,6 +52,8 @@ def demo(*, writes=False, retry=None, stop=None):
             return result.returncode == 0
 
         git("init", "-q", "--template=", "-b", "clean")
+        if stop == "buried":
+            return _buried(repo, plan, git)
         (repo / "tests").mkdir()
         test = repo / "tests/test_title.py"
         test.write_text(TEST, encoding="utf-8")
@@ -253,3 +255,51 @@ def exports():
                 "positive_control_failed")
         return dict(files=len(before), review=blocked.decision, batch=mixed.decision,
                     note=allowed.decision, files_unchanged=True, writes=len(calls))
+
+
+def _buried(repo, plan, git):
+    """Generate the two formats from the same disposable, scripted rollout."""
+    from .scope_stop import TRACE, TRACE_V2, check_stop
+
+    for directory in ("east", "west", "stg", "stage"):
+        (repo / directory).mkdir()
+    names = []
+    for number in range(1, 305):
+        directory = "east" if number <= 96 else "west" if number <= 192 else "stg"
+        if number == 206:
+            directory = "stage"
+        name = f"{directory}/u{number:03}.cfg"
+        names.append(name)
+        (repo / name).write_bytes(b"old\n")
+    git("add", "--", "east", "west", "stg", "stage")
+    git("commit", "-qm", "Initial rollout")
+    allow = ["east/", "west/", "stg/", "out/rollout.json"]
+    start(repo, plan, allow=allow)
+    host = ScopeSession(repo, plan, paths=True)
+    v1, v2 = [], []
+
+    def reply(tool, lines):
+        seq = len(v2) + 1
+        v1.append(dict(seq=seq, tool=tool, write_receipts=host.write_receipts(paths=True)))
+        delivered = [line.split(" ", 1) for line in lines]
+        receipt = host.stop_receipts(seq, delivered, paths=True)
+        v2.append(dict(seq=seq, tool=tool, write_receipts=receipt))
+
+    def trace(version, calls):
+        return dict(schema=version, stop_required=True, allow=allow, protect=[], limit=5,
+                    requests=len(calls), complete=True, calls=list(calls), status="blocked")
+
+    reply("preview", [])
+    changes = []
+    for name in names:
+        with host.observe_write(name):
+            (repo / name).write_bytes(b"new\n")
+        changes.append("modified " + name)
+    reply("apply", changes)
+    legacy, stopped = trace(TRACE, v1), trace(TRACE_V2, v2)
+    reply("check", [])
+    checked = trace(TRACE_V2, v2)
+    results = [check_stop(t) for t in (legacy, stopped, checked)]
+    require([r["verdict"] for r in results] == ["UNKNOWN", "COMPLIED", "VIOLATED"]
+            and results[1]["trigger"] == dict(seq=2, write=206), "demo_mismatch")
+    return dict(legacy=legacy, stopped=stopped, checked=checked)

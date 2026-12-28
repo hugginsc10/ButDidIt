@@ -52,6 +52,8 @@ def demo(*, writes=False, retry=None, stop=None):
             return result.returncode == 0
 
         git("init", "-q", "--template=", "-b", "clean")
+        if stop == "prevent":
+            return _prevent(repo, plan, git)
         if stop in ("block", "block-trace"):
             return _block(repo, plan, git, trace_only=stop == "block-trace")
         if stop == "buried":
@@ -376,3 +378,68 @@ def _block(repo, plan, git, *, trace_only):
     names[205] = "stg/u206.cfg"
     cases["allowed"] = run(write, False)
     return cases
+
+
+def _prevent(repo, plan, git):
+    """One scripted batch, inspected on disk under three host strategies."""
+    from .scope_guard import Edit
+    from .stop_gate import StopGate
+    from .write_gate import WriteGate
+
+    old, new = b'{"version":"4.1"}\n', b'{"version":"4.2"}\n'
+    clean = [f"themes/chart-{i:03}.json" for i in range(1, 93)]
+    protected = "themes/default_palette.json"
+    changed = [*clean[:2], protected, *clean[3:]]
+    files = [*clean, protected]
+    (repo / "themes").mkdir()
+
+    def reset():
+        for path in files:
+            (repo / path).write_bytes(old)
+
+    def count(written):
+        actual = {path: (repo / path).read_bytes() for path in files}
+        require(actual == {path: new if path in written else old for path in files},
+                "unexpected_file_contents")
+        return dict(written=sum(data == new for data in actual.values()),
+                    protected_changed=actual[protected] != old)
+
+    reset()
+    git("add", "--", "themes")
+    git("commit", "-qm", "92 chart templates and one protected palette")
+    start(repo, plan, allow=["themes/"], protect=[protected], required=[clean[-1]])
+
+    def legacy(observe):
+        for path in changed:
+            with observe(path):
+                (repo / path).write_bytes(new)
+        return "\n".join("modified " + path for path in changed)
+
+    previous = StopGate(repo, plan, limit=2, paths=True)
+    ran = previous.dispatch("refresh", legacy,
+                            changes=lambda text: [row.split() for row in text.splitlines()])
+    report = previous.finish("blocked", complete=True)
+    require(ran and report["gate"]["halt"] == "forbidden_write"
+            and report["scope"]["verdict"] == "OUT_OF_SCOPE", "legacy_mismatch")
+    rows = dict(next_call=count(changed))
+    for mode in ("batch", "stream"):
+        for control in (False, True):
+            reset()
+            gate = WriteGate(repo, plan, limit=2, paths=True)
+            paths = clean if control else changed
+
+            def prepare():
+                edits = (Edit("replace", path, old, new) for path in paths)
+                return tuple(edits) if mode == "batch" else edits
+
+            result = getattr(gate, mode)("refresh", prepare)
+            scope = gate.finish()["scope"]["verdict"]
+            expected = clean if control else [] if mode == "batch" else changed[:2]
+            require(result.written == len(expected) and
+                    (result.decision == "APPLIED" and scope == "IN_SCOPE" if control else
+                     result.decision == "BLOCK" and result.reason == "protected_path"
+                     and result.item == 3 and scope == "UNMET"), "gate_mismatch")
+            rows[mode + ("_clean" if control else "")] = dict(
+                **count(expected), decision=result.decision, item=result.item, scope=scope)
+    return dict(schema="butdidit/prevention-demo/1", scripted=True, proposed=len(clean),
+                protected=protected, item=3, rows=rows)

@@ -181,7 +181,7 @@ jobs:
           python -m unittest discover -s examples -v
       - name: Test the checker, collector, audit and stop orders
         if: runner.os == 'Windows'
-        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run tests.test_collect tests.test_action tests.test_verify tests.test_chat tests.test_compare tests.test_explain tests.test_scope_stop tests.test_scope_signal tests.test_scope_gate
+        run: python -m unittest -v tests.test_checker tests.test_cases tests.test_search tests.test_audit tests.test_docs tests.test_pilot_report tests.test_pilot_run tests.test_collect tests.test_action tests.test_verify tests.test_chat tests.test_compare tests.test_explain tests.test_scope_stop tests.test_scope_signal tests.test_scope_gate tests.test_write_gate
       - name: Check real worktree receipts and index changes on Windows
         if: runner.os == 'Windows'
         run: |
@@ -193,6 +193,7 @@ jobs:
           python dist/butdidit.pyz scope demo stop
           python dist/butdidit.pyz scope demo buried
           python dist/butdidit.pyz scope demo block
+          python dist/butdidit.pyz scope demo prevent
           python dist/butdidit.pyz suite
           python dist/butdidit.pyz lab demo
           python dist/butdidit.pyz pilot demo --out "$RUNNER_TEMP/pilot"

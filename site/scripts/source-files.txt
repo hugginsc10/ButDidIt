@@ -46,12 +46,14 @@ butdidit/scope_demo.py
 butdidit/scope_guard.py
 butdidit/scope_signal.py
 butdidit/scope_stop.py
+butdidit/scope_writer.py
 butdidit/search.py
 butdidit/search_cli.py
 butdidit/stop_gate.py
 butdidit/suite.py
 butdidit/verify.py
 butdidit/wire.py
+butdidit/write_gate.py
 demo/ButDidIt.mp4
 demo/ButDidIt.vtt
 demo/hidden-backup.jpg
@@ -111,4 +113,5 @@ tests/test_search.py
 tests/test_sqlite_write.py
 tests/test_two_zeros.py
 tests/test_verify.py
+tests/test_write_gate.py
 two_zeros.py

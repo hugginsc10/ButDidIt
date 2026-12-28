@@ -139,7 +139,7 @@ const pages = [
     name: "Check the scope of AI agent edits",
     title: "Did your AI agent stay in scope? · ButDidIt?",
     description:
-      "Can a Python tool stop a wrong file edit before it happens? Compare two checks, explore a replay of 96 sessions and see how four agents handled a stop order.",
+      "Stop a forbidden file edit in a Python tool. See whether four AI agents tried again after a refusal in 192 live sessions on a synthetic project.",
   },
 ];
 

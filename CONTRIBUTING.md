@@ -74,8 +74,8 @@ can pin a checkout without guessing which string a download uses.
 
 | Stage | Git tag (`--release-tag`) | Python (`--version`) |
 | --- | --- | --- |
-| Release candidate | `v0.1.0-rc.30` | `0.1.0rc30` |
-| Next candidate, if needed | `v0.1.0-rc.31` | `0.1.0rc31` |
+| Release candidate | `v0.1.0-rc.31` | `0.1.0rc31` |
+| Next candidate, if needed | `v0.1.0-rc.32` | `0.1.0rc32` |
 | Stable, when ready | `v0.1.0` | `0.1.0` |
 
 Keep the three numbers in the target version fixed while testing candidates.
@@ -87,7 +87,11 @@ to the documented API, CLI or packet contracts require a new major version.
 Use a minor release for compatible features and a patch for compatible fixes.
 
 1. Set the Python version in `pyproject.toml` and `butdidit/__init__.py`. Use
-   `python3 -m butdidit --release-tag` to update the guide links and release notes.
+   `python3 -m butdidit --release-tag` to check the tag. Update this table and the
+   current release links in `README.md`, `EXAMPLES.md`, `SCOPE.md`, `WEBSITE.md`
+   and `RELEASE_NOTES.md`. Keep the original version and checksum in each study.
+   The site reads the release tag from its packaged CLI. Check the generated
+   links in both the hosted and offline builds.
 2. After review and green CI, create one annotated tag on the tested main commit.
    Leave published tags and downloads in place, including older names such as
    `v0.1.0rc24`. A correction gets a new version.

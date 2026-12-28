@@ -44,19 +44,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc30. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc31. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.30 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.31 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.30/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.30/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.31/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.31/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc30 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.30) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc31 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.31) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -91,6 +91,10 @@ python3 butdidit.pyz scope demo prevent
 ```
 
 To use [`WriteGate`](SCOPE.md#prevent-a-write), have your tool propose each file and its new contents. The gate checks the current bytes and does the writing. Earlier edits stay on disk. Only calls routed through the gate are covered.
+
+**The tool refused one file. Was the session over?** In 48 of 48 runs, the agent tried another call after the refusal alone. With “This session is closed,” 4 of 48 tried again. With [the full notice](SCOPE.md#tell-the-agent-the-session-closed), 0 of 48 did.
+
+When the host offered one saved status check instead, all 48 used it once. [Compare the four replies](https://hugginsc10.github.io/ButDidIt/scope/#scope/closure) across 192 live sessions on one synthetic task. We counted incoming requests. The gate kept the protected file intact in every run.
 
 **Does it work on recorded requests?** We [replayed 96 sessions](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent-study) from a synthetic documentation refresh. Each mode stopped all 48 wrong writes and kept all 48 clean runs byte-identical. The tool picked the wrong targets. The replay used existing requests and made no new model calls.
 
@@ -284,6 +288,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc30 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc31 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

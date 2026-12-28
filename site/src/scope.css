@@ -309,3 +309,21 @@
   .prevention-study details summary {padding-inline:14px}
   .prevention-study td {font-size:12px}
 }
+
+.closure-study h3 {font-size:17px;letter-spacing:-.02em;line-height:1.4;margin:22px 0 12px}
+.closure-study .scope-choices {margin-top:0}
+.closure-study .scope-choices span {font:520 14px var(--mono)}
+.closure-study .closure-key {margin-top:12px;font-size:14px}
+.closure-study blockquote,.closure-study .closure-empty {margin:12px 0 18px;padding:14px 16px;color:var(--white);background:#181f17;
+  border-left:3px solid var(--lime);font:480 14px/1.6 var(--mono);white-space:normal}
+.closure-study .closure-empty {background:#1b2025;border-color:var(--dim)}
+.closure-study .scope-body dl {margin-bottom:0}
+.closure-study .scope-panel {align-self:start}
+.closure-study .scope-links {gap:4px 18px}
+.closure-study .scope-links a {margin-top:0}
+.closure-study td,.closure-study th:last-child {text-align:right}
+@media (max-width:480px) {
+  .closure-study .scope-choices span {font-size:13px}
+  .closure-study .scope-tag {font-size:11px;line-height:1.6}
+  .closure-study .scope-panel {margin-top:18px}
+}

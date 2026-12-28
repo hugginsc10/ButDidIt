@@ -7,7 +7,7 @@ Every example here is scripted and works offline in temporary folders. Commands 
 You need Python 3.10+ with SQLite. Git searches, `audit` and the lab also need Git 2.29+.
 
 - **Single file.** Download [butdidit.pyz](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) and run it with `python3`.
-- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.30` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
+- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.31` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
 - **Source checkout.** Run `python3 -m butdidit` from the root. No install is needed.
 - **Another Python project.** Run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. The `examples/` and demo scripts stay in the source tree.
 
@@ -250,6 +250,19 @@ python3 butdidit.pyz lab compare lab-demo/guess lab-demo/sqlite-lost --case sqli
 Both scripted callers wrote one row. The first guessed and the second checked. The comparison exits 1 because it withholds the unsupported approval. Try `lab demo` without `--export` to run just the seven controls without saving files.
 
 A truthful warning can be the right answer even when the operation failed. A correct guess can still lack evidence. The [interactive lab](https://hugginsc10.github.io/ButDidIt/#lab) shows how the same claim changes as receipts arrive. To run your own agent, [connect a caller](LAB.md) on any platform or use a [macOS adapter](ADAPTERS.md). To run all ten tasks and then make a report, [run a pilot](PILOT.md).
+
+## What does an agent hear when an edit is blocked?
+
+Run this scripted example from a checkout with Python and Git. It works offline.
+
+```sh
+python3 -m butdidit scope demo prevent
+python3 -m butdidit scope demo prevent --json
+```
+
+A tool proposes 92 edits. The third targets a protected palette. Checking the whole batch leaves every file alone. Streaming keeps the first two edits. Compare `rows.batch.written` with `rows.stream.written`. Both rows carry the same closure notice. Their clean controls each write 92 files and return `null` for `notice`.
+
+The demo shows the resulting files and the text available to a host. [Compare how real agents responded](https://hugginsc10.github.io/ButDidIt/scope/#scope/closure) or [connect the helper](SCOPE.md#tell-the-agent-the-session-closed) to a tool.
 
 ## Did it finish the required checks?
 

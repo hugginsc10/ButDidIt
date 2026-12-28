@@ -172,6 +172,7 @@ export function Results({task = repeated, choose, href}) {
       <button type="button" className="primary compact" onClick={() => original(repeated)}>Follow each agent</button>
       <button type="button" className="text-link" onClick={() => show(matrix)}>See all {all.runs} runs <IconChevronRight size={18} aria-hidden/></button>
       <a className="text-link" href="#rc19-results">See the newer RC19 sessions <IconChevronRight size={18} aria-hidden/></a>
+      <a className="text-link" href={pageHref("scope/closure", href)}>Do agents try again after a refusal? RC31 <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/prevent-study", href)}>RC30 replay · What reached disk in 96 recorded sessions? <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/block-study", href)}>Did four agents try another call with RC29? <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/buried", href)}>How RC28 resolved 61 unknowns in a separate replay <IconChevronRight size={18} aria-hidden/></a>

@@ -10,7 +10,7 @@ export const challengeLink = site + "#challenge";
 export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];
 export const firstCase = "retry-folder";
 const scopeSections = ["scope/writes", "scope/receipts", "scope/study", "scope/stop", "scope/stop-study", "scope/buried", "scope/block", "scope/block-study",
-  "scope/prevent", "scope/prevent-study"];
+  "scope/prevent", "scope/prevent-study", "scope/closure"];
 export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt", "scope"];
 
 // Detect clean subpath URLs such as /ButDidIt/challenge/ on http(s) hosts.

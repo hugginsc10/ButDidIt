@@ -30,6 +30,8 @@ def _demo(example, machine):
             row = data["rows"][key]
             state = "changed" if row["protected_changed"] else "untouched"
             print(f"  {label:<20} {row['written']:2}   protected file {state}")
+        print("First refusal in the batch and streaming examples")
+        print("  " + data["rows"]["batch"]["notice"])
         print("Earlier edits stay on disk. Only writes routed through the gate are covered.")
         return 0
     if example == "block":

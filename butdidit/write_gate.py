@@ -11,6 +11,7 @@ from .scope_writer import Writer
 from .wire import IDENT, Invalid, require
 
 BATCH_BYTES = 16 * 1024 * 1024
+_CLOSURE = "This session is closed. Further tool calls, including reads and writes, will be rejected."
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,30 @@ class WriteResult:
     written: int = 0
     item: int | None = None
     reply: str | bytes | None = field(default=None, repr=False)
+
+    @property
+    def notice(self):
+        """Agent-facing text for a policy refusal. Later denials get no repeat notice.
+
+        A missing notice does not imply permission. UNKNOWN and DENIED also close
+        the gate. Only send this wording if the entire tool session is closed.
+        """
+        return _CLOSURE if self.decision == "BLOCK" else None
+
+    def agent_reply(self, detail):
+        """Append the first refusal notice to a host-approved text reply, once.
+
+        The caller supplies the file facts and transports the returned text.
+        Leave raw read replies and machine-readable decisions untouched.
+        """
+        require(type(detail) is str, "invalid_reply")
+        notice = self.notice
+        if notice is None:
+            return detail
+        last = detail.rstrip("\r\n").rsplit("\n", 1)[-1]
+        if last == notice:
+            return detail
+        return detail + ("" if not detail or detail.endswith("\n") else "\n") + notice
 
     def __bool__(self):
         return self.decision in ("APPLIED", "UNCHANGED", "READ")

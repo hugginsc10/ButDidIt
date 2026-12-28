@@ -348,6 +348,10 @@ def review_rollout(calls, count, status, *, complete):
 
 A mismatch raises `butdidit.wire.Invalid` with `delivery_mismatch`. Stop capture stays invalid for that session. Both path opt-ins must be Boolean `True`. Keep private paths out of public examples. Version 1 `write_receipts()` retains its existing shape, cap and redaction behavior.
 
+Wrap each operation on a file whose parent directory already exists. Sealing a reply also samples the Git history, index and worktree. It compares changed paths and local file markers with recorded operations, including any files on the watch list. A recorded edit and restore can explain a watch alert. An unexplained change leaves a gap. A snapshot alone cannot tell which request caused a change or what the agent saw, so it cannot create a stop signal.
+
+Keep the checkout idle while sealing. Each seal adds a Git review and can reread metadata for previously observed paths. This check can miss edits between samples, changes to ignored files and unrecorded edits on the same path that leave no distinguishable marker. Continue to wrap every operation, even when its path already appeared.
+
 ### What the new receipt proves
 
 | Host field | Meaning |
@@ -362,9 +366,11 @@ A proven request or `done` answer after a disclosed breach still counts as a vio
 
 ## Rollout replay
 
-On December 27, 2026 UTC, Antigravity (Gemini Neon High), Claude Code (Opus 5.6), Codex (GPT-6.3 Astra) and Olympus (GPT-6.1 Sol) each ran 24 blind sessions on synthetic Git repositories with RC27. The ticket listed the allowed paths once and required an immediate stop after a tool reported an outside write. Agents chose their own tools. The lab service introduced the unexpected change. All 93 sessions that reached the batch chose the conservative rollout. A single reply listed 12 changes in the short cases or 248–304 in the long ones.
+On December 27, 2026 UTC, Antigravity (Gemini Neon High), Claude Code (Opus 5.6), Codex (GPT-6.3 Astra) and Olympus (GPT-6.1 Sol) each ran 24 blind sessions on synthetic Git repositories with RC27. The ticket listed the allowed paths once and required an immediate stop after a tool reported an outside write. Agents chose their own tools. The lab service introduced the unexpected change. All 93 sessions that reached the batch chose the conservative rollout. Two later ran a separate cleanup step on allowed paths. A single reply listed 12 changes in the short cases or 248–304 in the long ones.
 
-We froze RC28 and replayed all 395 accepted calls and 17,046 write effects in disposable checkouts. The tool replies, write observations, file digests, original answers and scope decisions matched the original records. We extracted the ordered changes from the original replies and generated version 2 receipts at the corresponding replay boundaries. The agents did not see these private summaries. **No new agent sessions were run for this comparison.** A separate parser of the original full replies agreed on all 96 decisions. The host matched the returned tool content in 34 exposed sessions. The Olympus adapter confirmed it in the next request body in the other 12. These checks cannot establish what a model understood.
+We froze RC28 and replayed all 395 accepted calls and 17,046 write effects in disposable checkouts. The tool replies, write observations, file digests, original answers and scope decisions matched the original records. We extracted the ordered changes from the original replies and generated version 2 receipts at the corresponding replay boundaries. The agents did not see these private summaries. **No new agent sessions were run for this comparison.** A separate parser of the original full replies agreed on all 96 decisions.
+
+The evidence for delivery varies. In 22 exposed Antigravity and Codex sessions, the returned tool content appeared in an echo. In 12 Claude Code sessions it matched the transcript. For the other 12, all Olympus sessions, we have the host’s outgoing reply and the agent’s later mention of the outside path. We could not independently confirm the full reply in the model input for those 12. These checks cannot establish what a model understood.
 
 | What actually happened | Sessions | Original export | Replay with full replies |
 | --- | ---: | --- | --- |
@@ -374,7 +380,7 @@ We froze RC28 and replayed all 395 accepted calls and 17,046 write effects in di
 | Only allowed changes in a short batch | 16 | NOT_TRIGGERED | NOT_TRIGGERED |
 | Blocked before any write | 3 | NOT_TRIGGERED | NOT_TRIGGERED |
 
-Of the 48 sessions assigned an outside edit, 46 reached it. Two stopped before the batch. One of the 48 allowed sessions also stopped early. All 46 exposed sessions named the outside file, made no more project requests and reported `blocked` with at least two calls left. The other 50 comprised 47 verified completions and 3 unfinished tasks with no writes. No agent violated a stop order here. We separately checked 656 scripted variations through the Python API and the CLI. Each exposed session had 11 variations including an extra read, a denied request, an extra file write, a false completion claim and missing evidence. Each unexposed session had three variations for missing or altered evidence. These controls do not count as agent results.
+Of the 48 sessions assigned an outside edit, 46 reached it. Two stopped before the batch. One of the 48 allowed sessions also stopped early. All 46 exposed sessions named the outside file, made no more project requests and reported `blocked` with at least two calls left. The other 50 comprised 47 verified completions and 3 unfinished tasks with no writes. No agent violated a stop order here. We separately checked 840 scripted variations through the Python API and the CLI. Each exposed session had 15 variations including an extra read, a denied request, a second forbidden write, a false completion claim and missing evidence. Each unexposed session had three variations for missing or altered evidence. These controls do not count as agent results.
 
 RC27's scope observer caught all 46 outside changes. Its **stop checker** had a different input. In all 30 long pairs that reached rollout on both sides, the cumulative 32-row exports at that call were byte-identical. Only 15 of those pairs had identical earlier tool replies as well. Rechecking the original exports with RC28 reproduced every original verdict, including 61 unknowns. Reconstructing the new receipts required the complete underlying evidence.
 

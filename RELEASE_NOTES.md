@@ -33,7 +33,7 @@ Four agents had each run 24 sessions on synthetic rollout projects. We replayed 
 | Unknown | 61 | 0 |
 | Violated | 0 | 0 |
 
-Of 48 sessions assigned a lab-injected outside edit, 46 reached it. All 46 stopped immediately. No agent violated the stop order in this sample. Of the other 50, 47 completed and 3 blocked before any write. The 656 scripted checks of altered outcomes were separate. Rechecking the original short records alone reproduced all 96 original verdicts. [See the method and limitations](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.28/SCOPE.md#rollout-replay) and [aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.28/site/src/scope-buried.json).
+Of 48 sessions assigned a lab-injected outside edit, 46 reached it. All 46 stopped immediately. No agent violated the stop order in this sample. Of the other 50, 47 completed and 3 blocked before any write. The 840 scripted checks of altered outcomes were separate. Rechecking the original short records alone reproduced all 96 original verdicts. [See the method and limitations](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.28/SCOPE.md#rollout-replay) and [aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.28/site/src/scope-buried.json).
 
 The [RC27 comparison of stop orders and ordinary instructions](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop-study) used a different set of 96 sessions.
 

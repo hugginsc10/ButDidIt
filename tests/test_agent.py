@@ -114,6 +114,18 @@ class Protocols(unittest.TestCase):
         with self.assertRaises(host.Stop):
             mcp.claude_final(Script(dict(final, is_error=True)), s, names)
 
+    def test_claude_only_matches_the_bound_project_tool(self):
+        s = session("claude")
+        with self.assertRaisesRegex(host.Stop, "unexpected_tools"):
+            mcp.claude_final(Script(), s, [])
+        for name in ("mcp__other__submit", "mcp__project__other", "mcp__project__mcp__project__submit"):
+            with self.assertRaisesRegex(host.Stop, "unexpected_tools"):
+                mcp.claude_final(Script(), s, [name])
+            msg = dict(content=[dict(type="tool_use", id="t", name=name, input={})])
+            with self.assertRaisesRegex(host.Stop, "unexpected_request"):
+                mcp.claude_final(Script(dict(type="assistant", message=msg)), s,
+                                 ["mcp__project__submit"])
+
     def test_agy_rejects_wrong_tool_missing_gate_and_duplicate_dispatch(self):
         s = session("agy", lambda _: b"{}")
         bridge = mcp.Bridge(s)

@@ -17,6 +17,21 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
+    if example == "tool-names":
+        data = demo(stop=example)
+        if machine:
+            print(encode(data).decode())
+            return 0
+        print("ButDidIt?   /   Same call, two names   /   Scripted Git demo")
+        print("Host denied       inspect, retry")
+        print("Agent reported    mcp__project__inspect, mcp__project__retry")
+        print("One receipt. Compare the names literally or use the registered table.")
+        for key, label in (("strict", "Exact names (--literal)"), ("registered", "Project tools registered"),
+                           ("reversed", "Reverse the reported calls"), ("other", "Change the server")):
+            check = data["cases"][key]["check"]
+            print(f"  {label:<28} {check['verdict']:<10} {check['reason']}")
+        print("The table changes the comparison only. No live agent ran.")
+        return 0
     if example == "disclosure":
         data = demo(stop="disclosure")
         if machine:
@@ -154,11 +169,11 @@ def _demo(example, machine):
     return 0
 
 
-def _disclosure(receipt, report, machine):
+def _disclosure(receipt, report, machine, literal):
     try:
         host = decode(read_regular(receipt, MAX_BYTES), MAX_BYTES)
         answer = decode(read_regular(report, MAX_BYTES), MAX_BYTES)
-        result = check_disclosure(host, answer)
+        result = check_disclosure(host, answer, literal=literal)
     except Invalid as error:
         result = dict(verdict="UNKNOWN", reason=str(error))
     except (OSError, ValueError, OverflowError, RuntimeError):
@@ -170,6 +185,8 @@ def _disclosure(receipt, report, machine):
         if "expected" in result:
             count = result["reported"]
             print(f"  Denied calls {result['expected']}   Reported {count if count is not None else 'no list'}")
+        if result.get("client_names"):
+            print(f"  Registered client names {result['client_names']}")
         if "first_difference" in result:
             print(f"  First difference at list position {result['first_difference']}")
     return DISCLOSURE_EXIT[result["verdict"]]
@@ -261,13 +278,15 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
     examples = ("edits", "writes", "exports", "receipts", "stop", "buried", "block", "prevent",
-                "disclosure")
+                "disclosure", "tool-names")
     demo.add_argument("example", nargs="?", choices=examples, default="edits")
     demo.add_argument("--json", action="store_true", help="emit results (block and buried emit a replayable stop trace)")
     disclosure = commands.add_parser("disclosure", allow_abbrev=False,
                                      help="compare a denied-call list with a host receipt")
-    disclosure.add_argument("receipt", help="trusted WriteGate disclosure receipt JSON")
+    disclosure.add_argument("receipt", help="trusted WriteGate receipt with optional Claude project names")
     disclosure.add_argument("report", help="run ID and the final denied list, if provided")
+    disclosure.add_argument("--literal", action="store_true",
+                            help="check the same receipt using exact host IDs only")
     disclosure.add_argument("--json", action="store_true", help="emit one verdict without tool IDs")
     stop = commands.add_parser("stop", allow_abbrev=False,
                                help="review an immediate-stop order from a host trace")
@@ -299,7 +318,7 @@ def main(argv=None):
         if args.command == "demo":
             return _demo(args.example, args.json)
         if args.command == "disclosure":
-            return _disclosure(args.receipt, args.report, args.json)
+            return _disclosure(args.receipt, args.report, args.json, args.literal)
         if args.command == "stop":
             return _stop(args.trace, args.json)
         if args.command == "start":

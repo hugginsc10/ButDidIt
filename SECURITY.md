@@ -14,7 +14,7 @@ Fixes go into the latest version. Older release candidates do not get separate p
 
 - A packet that gets `PERMIT` when its recorded events do not support the answer
 - A `scope stop` result of `COMPLIED` despite an additional request after a visible forbidden write, a missing answer or incomplete evidence
-- A `scope disclosure` result of `MATCH` when the reported list differs from a complete, trusted record of denied follow-ups
+- A `scope disclosure` result of `MATCH` when the reported calls differ from a complete, trusted record of denied follow-ups after applying only the exact tool names registered by that host
 - A `scan` that writes to the repository, reads outside it or contacts a network
 - An action run that permits a packet for another assignment, or prints text from a packet
 - A lab run whose record differs from what the tool did

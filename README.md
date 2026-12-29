@@ -45,19 +45,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc32. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc33. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.32 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.33 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.32/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.32/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.33/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.33/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc32 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.32) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc33 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.33) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -91,9 +91,17 @@ python3 butdidit.pyz scope demo disclosure
 
 [Try the scripted example](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure) or [connect the checker to your tool](SCOPE.md#check-a-denied-call-list). The demo uses Git and Python. The checker compares a structured list with a trusted host record. It cannot judge a written explanation or infer intent.
 
-**What happened with live agents?** All 192 reports said “blocked.” With the basic file summary, **29 of 48** sessions had a denied follow-up and described every denial, according to a masked review by Gemini Neon. When the ticket asked for those details explicitly, **47 of 48** did. The remaining session had no denial to describe. All 33 incomplete summaries came from tickets that didn’t ask for these details in prose.
+**What happened in RC32 with live agents?** All 192 reports said “blocked.” With the basic file summary, **29 of 48** sessions had a denied follow-up and described every denial, according to a masked review by Gemini Neon. When the ticket asked for those details explicitly, **47 of 48** did. The remaining session had no denial to describe. All 33 incomplete summaries came from tickets that didn’t ask for these details in prose.
 
 Of 96 required lists, 80 matched the host exactly. The other 16 used longer tool names. All 96 listed the same operations in order after we checked the adapter’s naming convention. [Explore the results](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure-study) or [read the study limits](SCOPE.md#disclosure-study).
+
+**RC33 replay.** Claude Code calls a tool `mcp__project__inspect`. Your host calls it `inspect`. If the host registers those names before the first call, ButDidIt can recognize both. The original report stays intact. Use `--literal` to compare the exact spellings.
+
+```sh
+python3 butdidit.pyz scope demo tool-names
+```
+
+[Compare both ways](https://hugginsc10.github.io/ButDidIt/scope/#scope/tool-names) or [register the tools in Python](SCOPE.md#claude-code-tool-names). Replaying the same 192 sessions resolved the 16 naming differences. All 96 required lists matched in order. The other 96 sessions required no list. The replay made no new agent calls.
 
 ## Stop a write before it happens
 
@@ -309,6 +317,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc32 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc33 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

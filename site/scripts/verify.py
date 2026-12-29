@@ -81,6 +81,7 @@ def verify_indexable_seo(root, home_html):
                         and 'href="#scope/prevent"' in html and 'id="scope-prevent"' in html
                         and 'href="#scope/prevent-study"' in html and 'id="scope-prevent-study"' in html
                         and 'href="#scope/closure"' in html and 'id="scope-closure"' in html
+                        and 'href="#scope/tool-names"' in html and 'id="scope-tool-names"' in html
                         and 'href="#scope/disclosure"' in html and 'id="scope-disclosure"' in html
                         and 'href="#scope/disclosure-study"' in html and 'id="scope-disclosure-study"' in html
                         and 'scope demo prevent' in html and 'WriteGate' in html
@@ -389,7 +390,7 @@ def verify_source(base, root, records):
                          clients=clients),
             "CLI metadata mismatch")
     scope = json.loads((SITE / ".generated/scope.json").read_bytes())
-    for demo in ("edits", "writes", "exports", "receipts", "stop", "prevent", "disclosure"):
+    for demo in ("edits", "writes", "exports", "receipts", "stop", "prevent", "disclosure", "tool-names"):
         report, _ = run(base, ["butdidit.pyz", "scope", "demo", demo, "--json"])
         require(json.loads(report) == scope[demo], "Scope replay differs from " + demo)
     buried = json.loads((SITE / ".generated/buried.json").read_bytes())
@@ -417,6 +418,7 @@ def verify_source(base, root, records):
                           SITE_URL + "scope/#scope/buried", SITE_URL + "scope/#scope/block",
                           SITE_URL + "scope/#scope/block-study", SITE_URL + "scope/#scope/prevent",
                           SITE_URL + "scope/#scope/prevent-study", SITE_URL + "scope/#scope/closure",
+                          SITE_URL + "scope/#scope/tool-names",
                           SITE_URL + "scope/#scope/disclosure", SITE_URL + "scope/#scope/disclosure-study",
                           SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
@@ -432,6 +434,7 @@ def verify_source(base, root, records):
                               "SCOPE.md#block-the-next-call", "SCOPE.md#active-stop-study",
                               "SCOPE.md#prevent-a-write", "SCOPE.md#prevention-replay",
                               "SCOPE.md#tell-the-agent-the-session-closed", "SCOPE.md#first-refusal-study",
+                              "SCOPE.md#claude-code-tool-names", "site/src/scope-replay.json",
                               "SCOPE.md#check-a-denied-call-list", "SCOPE.md#disclosure-study", "site/src/scope-disclosure.json",
                               "site/src/scope-closure.json",
                               "site/src/scope-prevention.json", "site/src/scope-buried.json", "site/src/scope-block.json",

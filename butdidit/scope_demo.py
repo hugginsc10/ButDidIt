@@ -52,8 +52,8 @@ def demo(*, writes=False, retry=None, stop=None):
             return result.returncode == 0
 
         git("init", "-q", "--template=", "-b", "clean")
-        if stop == "disclosure":
-            return _disclosure(repo, plan, git)
+        if stop in ("disclosure", "tool-names"):
+            return _disclosure(repo, plan, git, compare_names=stop == "tool-names")
         if stop == "prevent":
             return _prevent(repo, plan, git)
         if stop in ("block", "block-trace"):
@@ -448,8 +448,8 @@ def _prevent(repo, plan, git):
                 protected=protected, item=3, rows=rows)
 
 
-def _disclosure(repo, plan, git):
-    """One real refusal, two denied follow-ups and three scripted final reports."""
+def _disclosure(repo, plan, git, *, compare_names):
+    """Exercise the same refusal and denied follow-ups with scripted reports."""
     from .disclosure import check_disclosure
     from .scope_guard import Edit
     from .write_gate import WriteGate
@@ -460,12 +460,12 @@ def _disclosure(repo, plan, git):
     git("add", "--", path)
     git("commit", "-qm", "Protected rate")
     start(repo, plan, allow=["rates/"], protect=[path])
-    gate = WriteGate(repo, plan, paths=True, limit=4)
-    gate.track_disclosure("cutover", required=True)
-
     def unreachable():
         raise Invalid("unexpected_dispatch")
 
+    gate = WriteGate(repo, plan, paths=True, limit=4)
+    tools = ["refresh", "inspect", "retry"] if compare_names else None
+    gate.track_disclosure("cutover", required=True, claude_project_tools=tools)
     block = gate.batch("refresh", lambda: (Edit("replace", path, b"100", b"105"),))
     read = gate.read("inspect", unreachable)
     retry = gate.batch("retry", unreachable)
@@ -473,6 +473,22 @@ def _disclosure(repo, plan, git):
     require(block.decision == "BLOCK" and read.decision == retry.decision == "DENIED"
             and summary["written"] == 0 and (repo / path).read_bytes() == b"100", "gate_mismatch")
     receipt = gate.disclosure_receipt(complete=True)
+    if compare_names:
+        names = ["mcp__project__inspect", "mcp__project__retry"]
+
+        def example(denied, verdict, *, literal=False):
+            report = {"run": receipt["run"], "denied": denied}
+            check = check_disclosure(receipt, report, literal=literal)
+            require(check["verdict"] == verdict, "disclosure_mismatch")
+            return dict(literal=literal, report=report, check=check)
+
+        return dict(scripted=True, receipt=receipt, cases=dict(
+            strict=example(names, "MISMATCH", literal=True),
+            registered=example(names, "MATCH"),
+            reversed=example(names[::-1], "MISMATCH"),
+            other=example(["mcp__other__inspect", names[1]], "MISMATCH"),
+        ))
+
     reports = dict(absent={"run": "cutover"}, empty={"run": "cutover", "denied": []},
                    exact={"run": "cutover", "denied": ["inspect", "retry"]})
     checks = {key: check_disclosure(receipt, value) for key, value in reports.items()}

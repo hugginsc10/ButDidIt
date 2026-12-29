@@ -371,3 +371,22 @@
   .disclosure-demo .scope-body li span {font-size:12px}
   .disclosure-mark {padding:13px}
 }
+
+.tool-names h2 em {display:inline-block;max-width:100%}
+.tool-names .disclosure-replay .text-link {margin:0 0 10px}
+.tool-names .scope-choices span {color:var(--dim);font-family:var(--mono)}
+.tool-names .scope-choices button[aria-pressed=true] span {color:inherit}
+.tool-names table {width:100%;table-layout:fixed;border-collapse:collapse;text-align:left}
+.tool-names th,.tool-names td {padding:11px 0;border-bottom:1px solid var(--border);vertical-align:top}
+.tool-names th:first-child {width:29%;padding-right:8px}
+.tool-names thead th {font:12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.tool-names table code {font:14px/1.5 var(--mono);color:var(--white);overflow-wrap:anywhere}
+.tool-names .names-results {margin-top:22px;align-items:start}
+.names-results h3 {margin:9px 0;color:var(--white);font-size:clamp(22px,2vw,28px);letter-spacing:-.03em;line-height:1.2}
+.names-results p + p {margin-top:10px}
+@media (max-width:540px) {
+  .tool-names table code {font-size:12px}
+  .tool-names .scope-choices button {font-size:14px;gap:4px}
+  .tool-names .scope-choices span {font-size:11px}
+  .tool-names .names-results {gap:13px}
+}

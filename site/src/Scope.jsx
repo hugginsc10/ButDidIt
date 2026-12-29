@@ -5,6 +5,7 @@ import {WriteReceipts} from "./WriteReceipts.jsx";
 import {ScopeStudy} from "./ScopeStudy.jsx";
 import {DisclosureStudy} from "./DisclosureStudy.jsx";
 import {Disclosure} from "./Disclosure.jsx";
+import {ToolNames} from "./ToolNames.jsx";
 import {Closure} from "./Closure.jsx";
 import {Prevent, PreventionStudy} from "./Prevent.jsx";
 import {Block} from "./Block.jsx";
@@ -221,6 +222,7 @@ export function Scope({manual, href}) {
     <Closure/>
     <Disclosure manual={manual}/>
     <DisclosureStudy/>
+    <ToolNames manual={manual}/>
     <Block manual={manual}/>
     <BlockStudy/>
     <Buried manual={manual}/>

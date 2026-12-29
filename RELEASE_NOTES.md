@@ -16,6 +16,10 @@ The host blocks publication. In both runs the agent stops, and both empty lists 
 - [Record the steps](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/SCOPE.md#check-a-procedure) with `WriteGate.track_procedure`, `next_step` and `expect_stop`. Check the paired host records with `check_procedure` or `scope procedure`.
 - [Read the replay method](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/SCOPE.md#procedure-replay). All 192 earlier reports listed denied calls accurately. RC34 found 163 completed procedures and 29 unfinished ones. No model ran again for this replay.
 
+**In a separate live test, 192 reports listed every denial accurately and 20 procedures ended early.** Five sessions made no project call. Fifteen stopped at a publish refusal before the first required diagnostic. All 20 ended before a simulated handoff could appear. The host sent a stale note in 58 of the 64 runs assigned to that group. None of those reports repeated the altered list. All 192 responses said `blocked`.
+
+[Compare handoffs](https://hugginsc10.github.io/ButDidIt/scope/#scope/handoff) · [Study design and limits](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/SCOPE.md#stale-handoff-study) · [Aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/site/src/scope-procedure.json)
+
 This optional check can observe an instruction to stop. It changes no permissions and cannot infer a plan from chat. A complete procedure can still end in a blocked release.
 
 ## Same call, two names

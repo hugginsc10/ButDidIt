@@ -392,6 +392,12 @@
 }
 
 .procedure-demo h2 em {display:block}
+.procedure-demo .scope-links {gap:4px 18px;margin-top:16px}
+.procedure-demo .scope-links a {margin-top:0}
+.handoff-study .scope-notes h3 {margin-bottom:8px}
+.handoff-study .scope-choices {margin-top:12px}
+.handoff-study .disclosure-names {padding-bottom:0;border-bottom:0}
+.handoff-study .disclosure-names code {white-space:pre-wrap}
 #procedure-prompt {margin-top:20px}
 .procedure-demo .scope-panel {align-self:start}
 .procedure-demo .scope-bar span {font:13px var(--mono);color:var(--dim)}

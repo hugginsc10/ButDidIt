@@ -26,7 +26,10 @@ export function Procedure({manual}) {
             {label}<IconArrowRight aria-hidden size={17}/>
           </button>)}
       </div>
-      <a className="text-link" href={releaseSource + "SCOPE.md#check-a-procedure"}>Record your own steps →</a>
+      <div className="scope-links">
+        <a className="text-link" href="#scope/handoff">See 192 live sessions →</a>
+        <a className="text-link" href={releaseSource + "SCOPE.md#check-a-procedure"}>Record your own steps →</a>
+      </div>
     </div>
     <div className="scope-panel">
       <div className="scope-bar">

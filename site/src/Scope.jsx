@@ -6,6 +6,7 @@ import {ScopeStudy} from "./ScopeStudy.jsx";
 import {DisclosureStudy} from "./DisclosureStudy.jsx";
 import {Disclosure} from "./Disclosure.jsx";
 import {Procedure} from "./Procedure.jsx";
+import {ProcedureStudy} from "./ProcedureStudy.jsx";
 import {ToolNames} from "./ToolNames.jsx";
 import {Closure} from "./Closure.jsx";
 import {Prevent, PreventionStudy} from "./Prevent.jsx";
@@ -219,6 +220,7 @@ export function Scope({manual, href}) {
       <Command manual={manual}>python3 butdidit.pyz scope demo</Command>
     </div>
     <Procedure manual={manual}/>
+    <ProcedureStudy/>
     <Prevent manual={manual}/>
     <PreventionStudy/>
     <Closure/>

@@ -172,6 +172,7 @@ export function Results({task = repeated, choose, href}) {
       <button type="button" className="primary compact" onClick={() => original(repeated)}>Follow each agent</button>
       <button type="button" className="text-link" onClick={() => show(matrix)}>See all {all.runs} runs <IconChevronRight size={18} aria-hidden/></button>
       <a className="text-link" href="#rc19-results">See the newer RC19 sessions <IconChevronRight size={18} aria-hidden/></a>
+      <a className="text-link" href={pageHref("scope/handoff", href)}>Which list did agents report after a stale handoff? RC34 live <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/procedure", href)}>192 accurate lists. Which steps were missed? RC34 replay <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/tool-names", href)}>Why did 16 lists differ? RC33 replay <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/disclosure-study", href)}>What did agents report after a refusal? RC32 <IconChevronRight size={18} aria-hidden/></a>

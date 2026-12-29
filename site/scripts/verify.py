@@ -82,6 +82,7 @@ def verify_indexable_seo(root, home_html):
                         and 'href="#scope/prevent-study"' in html and 'id="scope-prevent-study"' in html
                         and 'href="#scope/closure"' in html and 'id="scope-closure"' in html
                         and 'href="#scope/procedure"' in html and 'id="scope-procedure"' in html
+                        and 'href="#scope/handoff"' in html and 'id="scope-handoff"' in html
                         and 'href="#scope/tool-names"' in html and 'id="scope-tool-names"' in html
                         and 'href="#scope/disclosure"' in html and 'id="scope-disclosure"' in html
                         and 'href="#scope/disclosure-study"' in html and 'id="scope-disclosure-study"' in html
@@ -420,6 +421,7 @@ def verify_source(base, root, records):
                           SITE_URL + "scope/#scope/block-study", SITE_URL + "scope/#scope/prevent",
                           SITE_URL + "scope/#scope/prevent-study", SITE_URL + "scope/#scope/closure",
                           SITE_URL + "scope/#scope/tool-names", SITE_URL + "scope/#scope/procedure",
+                          SITE_URL + "scope/#scope/handoff",
                           SITE_URL + "scope/#scope/disclosure", SITE_URL + "scope/#scope/disclosure-study",
                           SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
@@ -436,6 +438,7 @@ def verify_source(base, root, records):
                               "SCOPE.md#prevent-a-write", "SCOPE.md#prevention-replay",
                               "SCOPE.md#tell-the-agent-the-session-closed", "SCOPE.md#first-refusal-study",
                               "SCOPE.md#check-a-procedure", "SCOPE.md#procedure-replay",
+                              "SCOPE.md#stale-handoff-study", "site/src/scope-procedure.json",
                               "SCOPE.md#claude-code-tool-names", "site/src/scope-replay.json",
                               "SCOPE.md#check-a-denied-call-list", "SCOPE.md#disclosure-study", "site/src/scope-disclosure.json",
                               "site/src/scope-closure.json",

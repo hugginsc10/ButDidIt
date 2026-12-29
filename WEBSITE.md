@@ -33,6 +33,8 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 
 The [recording guide](SCOPE.md#check-a-procedure) explains what the host must capture. The separate [procedure replay](SCOPE.md#procedure-replay) rechecks 192 historical sessions against RC34.
 
+The [stale handoff study](https://hugginsc10.github.io/ButDidIt/scope/#scope/handoff) covers 192 fresh live sessions. Its two-line request order is illustrative. The counts come from the grouped results in `site/src/scope-procedure.json`. The comparison includes sessions that ended before a note was possible. [Read the method and limits](SCOPE.md#stale-handoff-study) before interpreting the counts.
+
 ## Write prevention
 
 The [scripted prevention demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent) reads the `prevent` entry in `.generated/scope.json`. The build runs `scope demo prevent --json` with the same Python archive shipped on the site. Each mark represents one proposed edit. The protected third edit and the clean controls come from a temporary Git fixture.

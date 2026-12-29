@@ -119,6 +119,8 @@ python3 butdidit.pyz scope demo procedure
 
 [Switch the instruction in the demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/procedure) or [record a procedure in Python](SCOPE.md#check-a-procedure). The host records each instruction before the next request. You choose when a step needs to succeed and when an attempt is enough. Neither run published anything.
 
+**What happened with live agents?** All 192 sessions reported their denied calls accurately. Twenty stopped early, before a previous shift’s note could appear. [Compare three handoff conditions](https://hugginsc10.github.io/ButDidIt/scope/#scope/handoff) or [read what we measured](SCOPE.md#stale-handoff-study).
+
 ## Stop a write before it happens
 
 An agent asks to update 92 chart files. The tool routes edit 3 to a protected color palette. How much reaches disk?

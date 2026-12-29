@@ -108,6 +108,8 @@ class GuideTests(unittest.TestCase):
                 self.assertRegex(guide, r"24 sessions (?:with|on)")
                 self.assertRegex(guide, r"not a ranking and cannot tell you how often an agent fails")
                 self.assertNotRegex(guide, r"\b64 sessions")
+                for section in ("procedure", "handoff"):
+                    self.assertIn(f"]({site[:-1]}scope/#scope/{section})", guide)
 
     def test_ci_guide_lists_every_action_reason(self):
         rows = [[cell.strip().strip("`") for cell in line.strip("|").split("|")]
@@ -160,6 +162,10 @@ class GuideTests(unittest.TestCase):
             self.assertEqual(output["SCOPE"][7].split(), ["BLOCK", "protected_path", "2", "0"])
             self.assertEqual(output["SCOPE"][8].strip(), "MATCH")
             self.assertEqual(output["SCOPE"][9].split(), ["MATCH", "INCOMPLETE", "2"])
+            steps = re.findall(r"```python\n(.+?)\n```", text(ROOT / "SCOPE.md"), re.S)[9]
+            stop = steps.replace('gate.next_step(blocked, ["check_git_status"], needs="attempt")',
+                                 'gate.expect_stop(blocked)')
+            self.assertEqual(run(sys.executable, "-c", stop).split(), ["MATCH", "COMPLETE", "None"])
             self.assertEqual(output["SCANNER"][0].split(), ["VERIFIED", "PERMIT"])
             self.assertEqual(output["CI"], ["PERMIT\n"])
             self.assertEqual(output["SCANNER"][1].count("True []"), len(CASES))

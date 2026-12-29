@@ -227,6 +227,7 @@ export function App({initialHref, initialView} = {}) {
       : page === "scope" && route.receipts ? "scope-receipts"
       : page === "scope" && route.study ? "scope-study"
       : page === "scope" && route.procedure ? "scope-procedure"
+      : page === "scope" && route.handoff ? "scope-handoff"
       : page === "scope" && route["tool-names"] ? "scope-tool-names"
       : page === "scope" && route["disclosure-study"] ? "scope-disclosure-study"
       : page === "scope" && route.disclosure ? "scope-disclosure"

@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {readPage, restorePage} from "../src/links.js";
 import {scheduleRouteFocus} from "../src/routeFocus.js";
 
 function scene() {
@@ -65,4 +66,20 @@ test("a new route can move focus but cancelled and missing destinations cannot",
   schedule({route: {}});
   frame();
   assert.deepEqual(log, [["focus", {preventScroll: true}], ["section", {block: "start"}]]);
+});
+
+test("popstate and hashchange restore the same route once and keep real history changes", () => {
+  const file = "file:///docs/ButDidIt.html";
+  const docs = readPage(file + "#docs");
+  const results = restorePage(file + "#results", docs);
+  assert.notEqual(results, docs);
+  assert.equal(results.section, "results");
+  assert.equal(restorePage(file + "#results", results, results.id), results);
+  const link = restorePage(file + "#scope/disclosure", results);
+  const study = restorePage(file + "#scope/disclosure-study", link);
+  assert.notEqual(link, study);
+  assert.equal(study["disclosure-study"], true);
+  assert.equal(restorePage(file + "#scope/disclosure-study", study), study);
+  assert.notEqual(restorePage(file + "#scope/disclosure-study", study, null), study);
+  assert.equal(restorePage(file + "#results", study).section, "results");
 });

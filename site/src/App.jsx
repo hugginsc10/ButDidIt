@@ -14,7 +14,7 @@ import { PendingPage, usePage } from "./Pages.jsx";
 import { scheduleRouteFocus } from "./routeFocus.js";
 import { loadProgress, saveProgress } from "./progress.js";
 import {
-  labRoute, localCaseRoute, pageHref, pathSection, readPage, repository, resultRoute,
+  labRoute, localCaseRoute, pageHref, pathSection, readPage, repository, restorePage, resultRoute,
   site, siteRootPrefix, subpages,
 } from "./links.js";
 
@@ -202,7 +202,7 @@ export function App({initialHref, initialView} = {}) {
       setDialog(null);
       const href = window.location.href;
       const saved = history.state?.butDidItCase;
-      setRoute(current => readPage(href, saved === undefined ? current.id : saved));
+      setRoute(current => restorePage(href, current, saved));
     };
     window.addEventListener("popstate", restore);
     window.addEventListener("hashchange", restore);

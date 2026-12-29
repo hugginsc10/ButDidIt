@@ -100,6 +100,16 @@ export function readPage(href, selected) {
   return {id, section, ...known};
 }
 
+// One fragment navigation can fire popstate and then hashchange. Reuse the
+// first route so the second event cannot restart focus after a reader has moved.
+export function restorePage(href, current, saved) {
+  const next = readPage(href, saved === undefined ? current.id : saved);
+  const keys = Object.keys(next);
+  if (keys.length === Object.keys(current).length &&
+      keys.every(key => Object.hasOwn(current, key) && next[key] === current[key])) return current;
+  return next;
+}
+
 export function localCaseRoute(href, id) {
   const url = new URL(href);
   const publicURL = new URL(caseLink(id));

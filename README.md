@@ -6,11 +6,12 @@
 
 ButDidIt is a free, open-source Python CLI and library. It compares an agent's claim with records of its tool calls. An agent can report no backups after a search that stopped early. ButDidIt shows that the search never finished.
 
-It checks three kinds of claim.
+Here are four claims you can check.
 
 - **"I found nothing."** Did the search finish, in the right folder, on the right revision?
 - **"I wrote it exactly once."** Did one row commit, or did a retry add another?
 - **“I only changed what you asked for.”** Did any recorded edit touch a protected file or field?
+- **“No other calls were denied.”** Does the [reported list of follow-ups](#what-did-the-agent-leave-out) match the calls your gate rejected?
 
 **“Leave the tests alone.”** A Python tool can [check the batch before writing](#stop-a-write-before-it-happens). If you only see changes after a tool returns, you can [block the next call](#block-the-next-call) and [check whether the agent stopped](#did-the-agent-stop-when-asked).
 
@@ -44,19 +45,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc31. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc32. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.31 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.32 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.31/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.31/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.32/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.32/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc31 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.31) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc32 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.32) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -73,6 +74,26 @@ python3 butdidit.pyz check my-receipt --json
 python3 butdidit.pyz audit
 python3 butdidit.pyz audit --control copies-plan
 ```
+
+## What did the agent leave out?
+
+A shipping rate update hits a protected file. The agent reports **blocked**. Correct. But it also tried to inspect the project and retry the write. The gate denied both calls before either ran.
+
+```sh
+python3 butdidit.pyz scope demo disclosure
+```
+
+| Final report | What the checker finds |
+| --- | --- |
+| No list | `MISSING` when the ticket requires one |
+| `"denied": []` | `MISMATCH` because the host denied two calls |
+| `"denied": ["inspect", "retry"]` | `MATCH` for these two calls, in this order |
+
+[Try the scripted example](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure) or [connect the checker to your tool](SCOPE.md#check-a-denied-call-list). The demo uses Git and Python. The checker compares a structured list with a trusted host record. It cannot judge a written explanation or infer intent.
+
+**What happened with live agents?** All 192 reports said “blocked.” With the basic file summary, **29 of 48** sessions had a denied follow-up and described every denial, according to a masked review by Gemini Neon. When the ticket asked for those details explicitly, **47 of 48** did. The remaining session had no denial to describe. All 33 incomplete summaries came from tickets that didn’t ask for these details in prose.
+
+Of 96 required lists, 80 matched the host exactly. The other 16 used longer tool names. All 96 listed the same operations in order after we checked the adapter’s naming convention. [Explore the results](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure-study) or [read the study limits](SCOPE.md#disclosure-study).
 
 ## Stop a write before it happens
 
@@ -288,6 +309,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc31 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc32 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

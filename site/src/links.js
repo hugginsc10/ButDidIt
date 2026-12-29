@@ -10,7 +10,7 @@ export const challengeLink = site + "#challenge";
 export const gateTimings = ["clean", "seen", "before", "during", "after", "conflict"];
 export const firstCase = "retry-folder";
 const scopeSections = ["scope/writes", "scope/receipts", "scope/study", "scope/stop", "scope/stop-study", "scope/buried", "scope/block", "scope/block-study",
-  "scope/prevent", "scope/prevent-study", "scope/closure"];
+  "scope/prevent", "scope/prevent-study", "scope/closure", "scope/disclosure", "scope/disclosure-study"];
 export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt", "scope"];
 
 // Detect clean subpath URLs such as /ButDidIt/challenge/ on http(s) hosts.
@@ -98,6 +98,16 @@ export function readPage(href, selected) {
   }
   const section = offline || (keys.length && !hash) ? "playground" : hash;
   return {id, section, ...known};
+}
+
+// One fragment navigation can fire popstate and then hashchange. Reuse the
+// first route so the second event cannot restart focus after a reader has moved.
+export function restorePage(href, current, saved) {
+  const next = readPage(href, saved === undefined ? current.id : saved);
+  const keys = Object.keys(next);
+  if (keys.length === Object.keys(current).length &&
+      keys.every(key => Object.hasOwn(current, key) && next[key] === current[key])) return current;
+  return next;
 }
 
 export function localCaseRoute(href, id) {

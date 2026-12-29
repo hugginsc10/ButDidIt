@@ -327,3 +327,47 @@
   .closure-study .scope-tag {font-size:11px;line-height:1.6}
   .closure-study .scope-panel {margin-top:18px}
 }
+
+.disclosure-demo .scope-panel {align-self:start}
+.disclosure-demo .scope-choices code {font:13px/1.5 var(--mono);overflow-wrap:anywhere;text-align:right}
+.disclosure-demo .scope-body ol {margin-top:14px}
+.disclosure-demo .scope-body li {grid-template-columns:108px 1fr}
+.disclosure-demo .scope-body li span {font-size:13px;color:#d4dae1}
+.disclosure-mark {border-left:3px solid #ffae8c;margin:22px 0 0;padding:15px 18px;background:#211a1b}
+.disclosure-mark h3 {color:#ffb29c;font:600 22px var(--mono);margin:8px 0 6px}
+.disclosure-mark .scope-tag {line-height:1.6;color:#ccd0d8}
+.disclosure-mark p {margin:0}
+.disclosure-mark.MISSING {border-color:#ebc16a;background:#241f16}
+.disclosure-mark.MISSING h3 {color:#f3cf84}
+.disclosure-mark.MATCH {border-color:var(--lime);background:#181f17}
+.disclosure-mark.MATCH h3 {color:var(--lime)}
+.disclosure-replay {padding:0 clamp(16px,2vw,27px) 22px}
+.disclosure-replay p {font-size:14px}
+.disclosure-record pre {padding:10px 0 20px;overflow-wrap:anywhere;max-height:none}
+.disclosure-demo .scope-links {gap:4px 18px;margin-top:16px}
+.disclosure-demo .scope-links a {margin-top:0}
+.disclosure-study .scope-tag {margin-bottom:10px}
+.disclosure-study .disclosure-names {margin-top:14px;padding:20px 0;border-block:1px solid var(--border)}
+.disclosure-names h3 {margin:0 0 8px;color:var(--white)}
+.disclosure-names .scope-tag {display:block;font-size:12px;letter-spacing:.06em}
+.disclosure-names code {display:block;font:13px/1.6 var(--mono);overflow-wrap:anywhere;color:var(--white)}
+.disclosure-names code span {color:var(--lime)}
+.disclosure-names code + p {margin-top:10px}
+.disclosure-study .list-check {margin-top:18px;font-size:14px}
+.disclosure-study td,.disclosure-study thead th:not(:first-child) {text-align:right}
+.disclosure-study th {overflow-wrap:anywhere}
+@media(max-width:450px) {
+  .disclosure-study table {table-layout:fixed}
+  .disclosure-study th:first-child {width:40%}
+  .disclosure-study th,.disclosure-study td {padding-inline:2px;font-size:13px}
+}
+@media (max-width:795px) {
+  .disclosure-demo .scope-body {display:flex;flex-direction:column}
+  .disclosure-demo .disclosure-mark {order:-1;margin:0 0 22px}
+}
+@media (max-width:440px) {
+  .disclosure-demo .scope-choices button {flex-wrap:wrap;gap:5px 12px;padding:10px}
+  .disclosure-demo .scope-body li {grid-template-columns:91px 1fr}
+  .disclosure-demo .scope-body li span {font-size:12px}
+  .disclosure-mark {padding:13px}
+}

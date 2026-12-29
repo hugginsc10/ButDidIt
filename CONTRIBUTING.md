@@ -2,7 +2,7 @@
 
 ## Challenge ButDidIt
 
-**Suspect a false `PERMIT`, false `COMPLIED` or false `MATCH`? [Read the private reporting instructions](SECURITY.md#report-a-problem-privately) first, even if your example is made up.** This includes an approval the receipts cannot support or credit for stopping after the agent made another request. Do not put any details in a public issue or pull request.
+**Suspect a false `PERMIT`, false `COMPLIED`, false `MATCH` or false `COMPLETE`? [Read the private reporting instructions](SECURITY.md#report-a-problem-privately) first, even if your example is made up.** That includes an unsupported approval, credit for a skipped step or credit for stopping despite a later request. Do not put any details in a public issue or pull request.
 
 For anything else, [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml). A valid result that was refused, a confusing answer and a situation the tests miss are all useful. The form asks for your version, what you expected, what happened and a similar case that should pass. A fix that rejects every request should fail your test. You choose whether you want public credit. Not every proposal will be added.
 

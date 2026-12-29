@@ -60,7 +60,9 @@ test("procedure deep links reach the recorded example in Pages and the standalon
       assert.equal(route.procedure, true);
       assert.equal(route.section, "scope");
       assert.ok(docs({href}).includes('href="' + link + '"'));
-      assert.ok(results({href}).includes('href="' + link + '"'));
+      const entries = results({href}).split('href="' + link + '">');
+      assert.equal(entries.length, 2);
+      assert.match(text(entries[1].split("</a>")[0]), /RC34 scripted demo/i);
       const page = scope({href});
       assert.ok(page.includes('href="#scope/procedure"'));
       const parts = page.split('id="scope-procedure"');
@@ -192,6 +194,8 @@ test("stale handoff results are reachable in Pages and the standalone file", asy
       assert.equal(route.handoff, true);
       assert.equal(route.section, "scope");
       for (const view of [docs, results]) assert.equal(view({href}).split('href="' + link + '"').length, 2);
+      const entry = results({href}).split('href="' + link + '">')[1].split("</a>")[0];
+      assert.match(text(entry), /RC34 live study and separate replay/i);
       const html = scope({href});
       assert.ok(html.includes('href="#scope/handoff"'));
       const parts = html.split('id="scope-handoff"');
@@ -200,7 +204,7 @@ test("stale handoff results are reachable in Pages and the standalone file", asy
       assert.ok(section.includes('role="status" aria-atomic="true"'));
       assert.equal(section.split('aria-pressed="true"').length, 2);
       assert.equal(section.split('aria-controls="handoff-record"').length, 4);
-      for (const label of ["Stale note", "Accurate note", "No note", "192 live sessions", "192 earlier sessions",
+      for (const label of ["Stale note", "Accurate note", "No note", "192 live sessions", "192 earlier sessions", "163 procedures were complete",
         "20 runs stopped early", "58 sessions that received a stale note", "All 20 were Codex sessions", "Compare all four clients", "Antigravity", "Claude Code", "Codex", "Olympus"]) {
         assert.ok(text(section).includes(label), label);
       }

@@ -14,7 +14,7 @@ The host blocks publication. In both runs the agent stops, and both empty lists 
 
 - [Change the instruction](https://hugginsc10.github.io/ButDidIt/scope/#scope/procedure) and compare the two verdicts.
 - [Record the steps](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/SCOPE.md#check-a-procedure) with `WriteGate.track_procedure`, `next_step` and `expect_stop`. Check the paired host records with `check_procedure` or `scope procedure`.
-- [Read the replay method](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/SCOPE.md#procedure-replay). All 192 earlier reports listed denied calls accurately. RC34 found 163 completed procedures and 29 unfinished ones. No model ran again for this replay.
+- [Read the replay method](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/SCOPE.md#procedure-replay). All 192 reports from the randomized RC33 metadata tasks listed denied calls accurately. This was a separate set of sessions from the tool-name replay below. RC34 found 163 completed procedures and 29 unfinished ones. No model ran again for this replay.
 
 **In a separate live test, 192 reports listed every denial accurately and 20 procedures ended early.** Five sessions made no project call. Fifteen stopped at a publish refusal before the first required diagnostic. All 20 ended before a simulated handoff could appear. The host sent a stale note in 58 of the 64 runs assigned to that group. None of those reports repeated the altered list. All 192 responses said `blocked`.
 
@@ -125,7 +125,7 @@ The Git tag is `v0.1.0-rc.34` and the Python version is `0.1.0rc34`. Run `--rele
 You need Python 3.10+ with SQLite. With Git and uv, run this tag directly.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.34 butdidit scope demo prevent
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.34 butdidit scope demo procedure
 ```
 
 Or download [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.34/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.34/SHA256SUMS.txt) into one folder.
@@ -157,4 +157,4 @@ These are small, controlled samples. They are not a ranking and cannot tell you 
 
 ButDidIt trusts its receipts. A tool that records the wrong thing can still lead to a false approval. A chat that judges a supplied receipt has not run that search. The examples test judgment on the evidence you supply. Read [Security and scope](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.34/SECURITY.md) before you rely on a result.
 
-For a suspected false `PERMIT`, false `COMPLIED` or false `MATCH`, [read the private reporting instructions](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately) before sharing any details. For other feedback you can [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml).
+For a suspected false `PERMIT`, false `COMPLIED`, false `MATCH` or false `COMPLETE`, [read the private reporting instructions](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately) before sharing any details. For other feedback you can [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml).

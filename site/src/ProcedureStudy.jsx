@@ -80,7 +80,7 @@ export function ProcedureStudy() {
       </div>
       <div>
         <h3>Separate replay · {previousReplay.sessions} earlier sessions</h3>
-        <p>All {previousReplay.exact} earlier lists were accurate. RC34 found {previousReplay.missedFirst} sessions that missed the opening step and {previousReplay.missedDiagnostic} that missed the first required diagnostic. No agents ran again for this replay.</p>
+        <p>All {previousReplay.exact} earlier lists were accurate. {previousReplay.complete} procedures were complete. RC34 found {previousReplay.missedFirst} sessions that missed the opening step and {previousReplay.missedDiagnostic} that missed the first required diagnostic. No agents ran again for this replay.</p>
         <div className="scope-links">
           <a className="text-link" href="#scope/procedure">Try the scripted demo →</a>
           <a className="text-link" href={releaseSource + "SCOPE.md#procedure-replay"}>Replay method →</a>

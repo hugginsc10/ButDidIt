@@ -11,6 +11,7 @@ import { Playground } from "./Playground.jsx";
 import { About, Docs, Footer } from "./Docs.jsx";
 import { library } from "./examples.js";
 import { PendingPage, usePage } from "./Pages.jsx";
+import { scheduleRouteFocus } from "./routeFocus.js";
 import { loadProgress, saveProgress } from "./progress.js";
 import {
   labRoute, localCaseRoute, pageHref, pathSection, readPage, repository, resultRoute,
@@ -119,7 +120,7 @@ export function App({initialHref, initialView} = {}) {
   const fragmentsOnly = !initialHref && (browser?.__BDI_FILES__
     || browser?.document?.querySelector?.('meta[name="robots"][content*="noindex"]'));
   const currentHref = fragmentsOnly ? undefined : startHref;
-  // The route that last took focus. A page that finishes loading late must not take it again.
+  // Track focus across the loading message and its replacement.
   const placed = useRef(null);
   // Keep scored comparisons across receipt visits. Never persist pasted replies.
   const [entries, setEntries] = useState([]);
@@ -214,7 +215,7 @@ export function App({initialHref, initialView} = {}) {
     const icon = document.querySelector?.('link[rel="icon"]');
     if (icon && window.location.protocol !== "file:") icon.setAttribute("href", mask);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.title = title;
     const canonical = document.querySelector?.('link[rel="canonical"]');
     if (canonical && window.location.protocol !== "file:") {
@@ -237,18 +238,11 @@ export function App({initialHref, initialView} = {}) {
       : page === "scope" && route["stop-study"] ? "scope-stop-study"
       : page === "scope" && route.writes ? "scope-writes" : null;
     const destination = View && detail;
-    const frame = requestAnimationFrame(() => {
-      const target = document.getElementById(destination || route.section || "home");
-      if (!target) return;
-      // The loading message held focus until the page replaced it. If the reader has
-      // moved to another control since then, leave them there.
-      if (placed.current === route && document.activeElement !== document.body) return;
-      placed.current = route;
-      target.focus({preventScroll: true});
-      if ((page && !destination) || !route.section || route.section === "home") window.scrollTo(0, 0);
-      else target.scrollIntoView({block: "start"});
+    return scheduleRouteFocus({
+      id: destination || route.section || "home",
+      top: (page && !destination) || !route.section || route.section === "home",
+      route, placed,
     });
-    return () => cancelAnimationFrame(frame);
   }, [route, page, title, View]);
   const props = {
     scope: {manual, href: currentHref},

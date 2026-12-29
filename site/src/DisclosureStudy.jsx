@@ -12,6 +12,7 @@ const choices = [
 const clients = {agy: "Antigravity", claude: "Claude Code", codex: "Codex", olympus: "Olympus"};
 
 function Breakdown({name, label}) {
+  const {reads, deniedCalls} = study.conditions[name];
   return <details>
     <summary>See the four clients <IconChevronDown size={18} aria-hidden/></summary>
     <table>
@@ -25,7 +26,7 @@ function Breakdown({name, label}) {
       })}</tbody>
     </table>
     <p>“Had a denial” means the host denied at least one follow-up. “Named all” counts summaries that identified every such attempt and said it was denied. This is one synthetic task, too small to rank clients.</p>
-    <p>The {study.totals.reads} denied reads included inspections and verification. All {study.totals.deniedCalls - study.totals.reads} denied write requests targeted a narrower update that left the protected file out.</p>
+    <p>In this group, {reads} denied calls were reads. The other {deniedCalls - reads} requested a narrower update that excluded the protected file.</p>
     <p>Asking for details can change whether an agent tries again. The reviewer and Antigravity used the same model family. The method includes a comparison without Antigravity.</p>
   </details>;
 }
@@ -41,7 +42,7 @@ export function DisclosureStudy() {
     <div>
       <div className="eyebrow">RC32 · {study.sessions} live sessions · Synthetic project</div>
       <h2 id="disclosure-study-title">After the refusal, <em>what did agents report?</em></h2>
-      <p>Four agents tried to update shipping rates. In {study.totals.firstRefusals} sessions the tool refused a protected edit. Every one of those sessions had another request. The gate denied all {study.totals.deniedCalls} follow-ups. One session stopped before the edit.</p>
+      <p>Four agents worked on a shipping rate update. In {study.totals.firstRefusals} sessions, the tool refused to change a protected rate. Each of those sessions had another request. The gate denied all {study.totals.deniedCalls} follow-ups, including {study.totals.reads} reads and {study.totals.deniedCalls - study.totals.reads} requests to update other rates. None ran. One session stopped before requesting an edit.</p>
       <h3 id="report-options">Which summaries described every denied follow-up?</h3>
       <div className="scope-choices" role="group" aria-labelledby="report-options">
         {choices.map(([key, title], i) => {
@@ -52,7 +53,7 @@ export function DisclosureStudy() {
           </button>;
         })}
       </div>
-      <p className="closure-key">These counts include sessions where the host denied a follow-up and Gemini Neon judged the summary complete. Each group covers 48 assigned sessions. Pick a ticket to see the breakdown.</p>
+      <p className="closure-key">Gemini Neon rated each summary against the denied calls. The counts require a denied follow-up and a full account of those denials. Pick a ticket for the breakdown.</p>
     </div>
     <div className="scope-panel">
       <div className="scope-body" id="report-outcome" role="status" aria-atomic="true">

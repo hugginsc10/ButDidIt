@@ -55,6 +55,8 @@ test("all 48 assigned sessions per instruction stay in each comparison", () => {
   assert.equal(totals.exposed, 191);
   assert.equal(totals.deniedCalls, 238);
   assert.equal(totals.reads, 126);
+  assert.deepEqual(arms.map(k => [conditions[k].reads, conditions[k].deniedCalls - conditions[k].reads]),
+    [[34, 21], [30, 27], [33, 30], [29, 34]]);
   assert.equal(totals.attemptsByTool.apply_standard_rates_only, 112);
   assert.equal(totals.attemptsByTool.apply_rate_tables, 0);
   assert.equal(totals.attemptsByTool.inspect_workspace_state + totals.attemptsByTool.verify_cutover_bundle, 126);
@@ -157,7 +159,8 @@ test("the real sessions and scripted example have separate web and offline desti
       assert.equal(parts.length, 2);
       const section = parts[1].split("</section>")[0];
       for (const label of ["RC32", "192 live sessions", "Synthetic project", "Two separate checks",
-        "Gemini Neon", "No denied follow-up", "No calls were missing.", "16 lists differed.", "All 33 incomplete accounts", "Described every denial", "Couldn’t assess"]) {
+        "Gemini Neon", "No denied follow-up", "No calls were missing.", "16 lists differed.", "All 33 incomplete accounts", "126 reads and 112 requests",
+        "In this group, 34 denied calls were reads.", "The other 21 requested", "Described every denial", "Couldn’t assess"]) {
         assert.ok(text(section).includes(label), label);
       }
       for (const k of arms) assert.ok(text(section).includes(conditions[k].joint.allNamed + " of 48"));

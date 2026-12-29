@@ -347,7 +347,7 @@
 .disclosure-demo .scope-links {gap:4px 18px;margin-top:16px}
 .disclosure-demo .scope-links a {margin-top:0}
 .disclosure-study .scope-tag {margin-bottom:10px}
-.disclosure-study .disclosure-names {margin-top:0;padding:20px 0;border-block:1px solid var(--border)}
+.disclosure-study .disclosure-names {margin-top:14px;padding:20px 0;border-block:1px solid var(--border)}
 .disclosure-names h3 {margin:0 0 8px;color:var(--white)}
 .disclosure-names .scope-tag {display:block;font-size:12px;letter-spacing:.06em}
 .disclosure-names code {display:block;font:13px/1.6 var(--mono);overflow-wrap:anywhere;color:var(--white)}

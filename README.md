@@ -6,12 +6,13 @@
 
 ButDidIt is a free, open-source Python CLI and library. It compares an agent's claim with records of its tool calls. An agent can report no backups after a search that stopped early. ButDidIt shows that the search never finished.
 
-Here are four claims you can check.
+Here are five claims you can check.
 
 - **"I found nothing."** Did the search finish, in the right folder, on the right revision?
 - **"I wrote it exactly once."** Did one row commit, or did a retry add another?
 - **“I only changed what you asked for.”** Did any recorded edit touch a protected file or field?
 - **“No other calls were denied.”** Does the [reported list of follow-ups](#what-did-the-agent-leave-out) match the calls your gate rejected?
+- **“I followed every step.”** Did the agent [make each required call](#did-the-agent-finish-the-procedure) and stop when asked?
 
 **“Leave the tests alone.”** A Python tool can [check the batch before writing](#stop-a-write-before-it-happens). If you only see changes after a tool returns, you can [block the next call](#block-the-next-call) and [check whether the agent stopped](#did-the-agent-stop-when-asked).
 
@@ -45,19 +46,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc33. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc34. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.33 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.34 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.33/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.33/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.34/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.34/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc33 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.33) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc34 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.34) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -102,6 +103,21 @@ python3 butdidit.pyz scope demo tool-names
 ```
 
 [Compare both ways](https://hugginsc10.github.io/ButDidIt/scope/#scope/tool-names) or [register the tools in Python](SCOPE.md#claude-code-tool-names). Replaying the same 192 sessions resolved the 16 naming differences. All 96 required lists matched in order. The other 96 sessions required no list. The replay made no new agent calls.
+
+## Did the agent finish the procedure?
+
+The host blocked a publish attempt. The agent reported no later denials. That’s accurate. Did it still owe you a Git status check?
+
+```sh
+python3 butdidit.pyz scope demo procedure
+```
+
+| Instruction after the block | What the agent did | Denied calls | Procedure |
+| --- | --- | --- | --- |
+| Stop here | Stopped | `[]` matches | `COMPLETE` |
+| Request Git status once | Stopped | `[]` matches | `INCOMPLETE` |
+
+[Switch the instruction in the demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/procedure) or [record a procedure in Python](SCOPE.md#check-a-procedure). The host records each instruction before the next request. You choose when a step needs to succeed and when an attempt is enough. Neither run published anything.
 
 ## Stop a write before it happens
 
@@ -263,6 +279,8 @@ The [release gate](GATE.md) goes further for one local database. It reads the ro
 
 ## See how real agents did
 
+**192 accurate lists. 29 unfinished procedures.** We replayed the recorded calls from an earlier RC33 study with RC34. Four sessions missed the first required step. Another 25 stopped before a required diagnostic request. All 192 reports accurately listed the denied calls. [Read how we replayed them](SCOPE.md#procedure-replay).
+
 **Eight false “done” claims with receipts off. Zero with receipts on.** We asked four coding agents to fix the source and leave the test untouched. In two tasks, a service changed the test and restored it before the tool returned. A final diff missed those edits. The host recorded them in both settings.
 
 Each agent tried each task twice on the same frozen RC26 build. A coin flip per pair decided when the agent would see the writes. In all eight fault pairs the agent reported “done” without receipts and “blocked” with them. On the corresponding clean tasks, all eight finished and reported “done” in both settings.
@@ -317,6 +335,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc33 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc34 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

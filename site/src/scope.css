@@ -390,3 +390,35 @@
   .tool-names .scope-choices span {font-size:11px}
   .tool-names .names-results {gap:13px}
 }
+
+.procedure-demo h2 em {display:block}
+#procedure-prompt {margin-top:20px}
+.procedure-demo .scope-panel {align-self:start}
+.procedure-demo .scope-bar span {font:13px var(--mono);color:var(--dim)}
+.procedure-demo .scope-choices {margin-top:10px}
+.procedure-demo .scope-choices button {min-height:48px}
+.procedure-demo .scope-choices button svg {flex:none;opacity:0}
+.procedure-demo .scope-choices button[aria-pressed=true] svg {opacity:1}
+.procedure-line {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:baseline;
+  padding:15px 0;border-bottom:1px solid var(--border);font:14px/1.5 var(--mono)}
+.procedure-line:first-child {padding-top:0}
+.procedure-line span {font-size:12px;color:var(--dim)}
+.procedure-line code {overflow-wrap:anywhere;color:var(--white)}
+.procedure-line b {color:#ffc5a2;font-weight:500}
+#procedure-evidence .procedure-line {padding-top:15px}
+#procedure-evidence .procedure-line b {color:#e3e7ef}
+.procedure-verdicts {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:22px 0 15px}
+.procedure-verdicts > div {border-top:2px solid var(--lime);background:#181f17;padding:14px}
+.procedure-verdicts span {display:block;color:#d2d7db;font-size:14px}
+.procedure-verdicts strong {display:flex;gap:6px;align-items:center;color:var(--lime);font:600 17px var(--mono);margin-top:8px}
+.procedure-verdicts .procedure-miss {border-color:#efbc70;background:#251f17}
+.procedure-miss strong {color:#ffd083}
+#procedure-evidence p {margin:0;min-height:3.2em}
+.procedure-demo .disclosure-replay .text-link {margin:0}
+@media (min-width:796px) and (max-width:1060px), (max-width:500px) {
+  .procedure-verdicts {grid-template-columns:1fr}
+  .procedure-verdicts > div {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:12px}
+  .procedure-verdicts strong {font-size:14px;margin:0}
+  .procedure-verdicts span {font-size:13px}
+  .procedure-line {gap:8px;font-size:13px}
+}

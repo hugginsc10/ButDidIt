@@ -77,18 +77,23 @@ class WriteGate:
         self._disclosure = None
         self._report_ready = False
 
-    def track_disclosure(self, run, *, required):
-        """Before the first request, opt into recording tool IDs on later denials."""
+    def track_disclosure(self, run, *, required, claude_project_tools=None):
+        """Opt in before the first request. Exact reporting IDs are the default.
+
+        For Claude Code's project server, pass a list of all registered host
+        IDs. Calls still use host IDs. Reports may use either exact spelling.
+        """
         with self._lock:
             require(not self._finished and not self._requests and self._disclosure is None,
                     "disclosure_already_locked")
-            self._disclosure = _DisclosureLog(run, required)
+            self._disclosure = _DisclosureLog(run, required, claude_project_tools)
 
     def disclosure_receipt(self, *, complete):
         """Seal once after finish. Attest to full routing, reply and final answer capture.
 
         Use complete=False for transport gaps. Keep this host record private.
-        It includes the ordered tool IDs of calls denied after a policy block.
+        It includes the ordered tool IDs of calls denied after a policy block
+        and, if enabled, the entire Claude project name table.
         """
         with self._lock:
             require(self._disclosure is not None, "disclosure_not_enabled")
@@ -119,6 +124,8 @@ class WriteGate:
             require(not self._finished, "gate_finished")
             self._requests += 1
             seq = self._requests
+            if self._disclosure is not None:
+                self._disclosure.observe(tool)
             if self._stop or self._active or seq > self._limit:
                 self._denied += 1
                 if self._disclosure is not None and self._stop and self._stop["decision"] == "BLOCK":

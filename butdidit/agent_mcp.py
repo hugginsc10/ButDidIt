@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from .agent_host import (
     FRAME, SCHEMA, SYSTEM, TURNS, Pipe, Stop, encode, lab, need, parse, probe, supported, workspace,
 )
+from .disclosure import claude_project_names
 
 
 def rpc_error(ident, code, message):
@@ -198,7 +199,7 @@ def claude(setup, bridge, helper):
     need(status.get("loggedIn") is True and status.get("authMethod") == "claude.ai"
          and status.get("apiProvider") == "firstParty" and not status.get("apiKeySource")
          and status.get("subscriptionType") in ("max", "pro"), "need_claude_subscription")
-    names = ["mcp__project__" + name for name in s.tools]
+    names = list(claude_project_names(list(s.tools)).values())
     config = {"mcpServers": {"project": helper}}
     args = ["--restricted", "--no-session-persistence", "--disable-slash-commands", "--no-chrome",
             "--setting-sources", "", "--strict-mcp-config", "--mcp-config", encode(config).decode(),
@@ -232,6 +233,8 @@ def claude(setup, bridge, helper):
 
 
 def claude_final(pipe, s, names):
+    by_client = {client: host for host, client in claude_project_names(list(s.tools)).items()}
+    need(names and set(names) <= by_client.keys(), "unexpected_tools")
     texts, calls, replies = [], {}, []
     while True:
         event = pipe.recv()
@@ -249,7 +252,7 @@ def claude_final(pipe, s, names):
                 if part["type"] == "tool_use":
                     need(part["name"] in names and part["input"] == {} and part["id"] not in calls,
                          "unexpected_request")
-                    calls[part["id"]] = part["name"].removeprefix("mcp__project__")
+                    calls[part["id"]] = by_client[part["name"]]
         elif kind == "user":
             for part in event["message"]["content"]:
                 if isinstance(part, dict) and part.get("type") == "tool_result":

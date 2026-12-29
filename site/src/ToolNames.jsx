@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Command} from "./Controls.jsx";
+import {Command, Download} from "./Controls.jsx";
 import {Record} from "./Disclosure.jsx";
 import {releaseSource} from "./links.js";
 import recording from "../.generated/scope.json" with {type: "json"};
@@ -13,7 +13,6 @@ const choices = [
   ["other", "Change the server", "The first name belongs to a different server. Matching the last part of the name would hide that difference."],
 ];
 const {totals, effects} = replay;
-const required = totals.sessions - totals.notRequired;
 
 export function ToolNames({manual}) {
   const [index, select] = useState(0);
@@ -25,7 +24,7 @@ export function ToolNames({manual}) {
     <div>
       <div className="eyebrow">Scripted demo · Claude Code</div>
       <h2 id="names-title">Same call. <em>Two names.</em></h2>
-      <p>After blocking a protected edit, the host denied two more calls. Claude Code adds the server name to each tool. Does the report still match?</p>
+      <p>The host denied two calls after blocking a protected edit. In this example, Claude Code includes the server name <code>project</code>. Did the agent report the same calls in order?</p>
       <div className="scope-choices" role="group" aria-label="Compare tool names">
         {choices.map(([id, title], i) => <button key={id} type="button" aria-pressed={index === i}
           aria-controls="names-verdict" onClick={() => select(i)}>
@@ -52,7 +51,8 @@ export function ToolNames({manual}) {
       <details>
         <summary>Check this pair in the CLI <span aria-hidden>↓</span></summary>
         <div className="disclosure-replay">
-          <p>Save the records beside <code>butdidit.pyz</code>. The first two choices use identical files. Only the command changes.</p>
+          <Download path="files/butdidit.pyz">Download butdidit.pyz</Download>
+          <p>Save both records beside the download. The first two choices use identical files. Only the command changes.</p>
           <Record name="host.json" value={receipt} manual={manual}/>
           <Record name="report.json" value={report} manual={manual}/>
           <Command manual={manual}>{command}</Command>
@@ -66,7 +66,7 @@ export function ToolNames({manual}) {
         <p>We replayed the four agents’ original calls on the synthetic shipping task. We already knew about the naming issue. No agents ran again.</p>
       </div>
       <div>
-        <p>All {totals.matched} of {required} required lists matched in order. The {totals.changed} changed results covered {totals.clientNames} names from Claude Code. The other {totals.notRequired} sessions required no list.</p>
+        <p>All {totals.matched} required lists matched in order. The host recognized {totals.clientNames} names from Claude Code across {totals.changed} lists. The other {totals.notRequired} sessions required no list.</p>
         <p>All {effects.denied} follow-ups stayed blocked. Registering names changes how we compare the report. It grants no permission to run a tool.</p>
         <div className="scope-links">
           <a className="text-link" href="#scope/disclosure-study">Original RC32 study →</a>

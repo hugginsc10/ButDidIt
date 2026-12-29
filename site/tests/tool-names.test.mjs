@@ -109,7 +109,7 @@ test("the scripted comparison and historical replay are reachable online and off
       const section = parts[1].split("</section>")[0];
       for (const label of ["Scripted demo", "Compare exact names", "Use registered names", "Reverse the order",
         "Change the server", "mcp__project__inspect", "MISMATCH", "host.json", "report.json", "--literal",
-        "192 saved sessions", "80 exact matches", "16 more", "No agents ran again", "All 96 of 96", "28 names"]) {
+        "192 saved sessions", "80 exact matches", "16 more", "No agents ran again", "All 96 required lists", "28 names", "Download butdidit.pyz"]) {
         assert.ok(text(section).includes(label), label);
       }
       assert.equal(section.split('aria-controls="names-verdict"').length, 5);

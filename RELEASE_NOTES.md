@@ -4,7 +4,7 @@ ButDidIt is a Python CLI and library that compares an AI agent's claim with reco
 
 ## Same call, two names
 
-Claude Code reported `mcp__project__inspect`. The host recorded `inspect`. RC33 can check whether the two names mean the same thing using a table the host fixed before any tool ran.
+In the scripted example, Claude Code’s tool name is `mcp__project__inspect`. The host records `inspect`. RC33 can recognize both names using a table the host sets before the first call.
 
 [Try the scripted comparison](https://hugginsc10.github.io/ButDidIt/scope/#scope/tool-names) or run this example with Python and Git.
 

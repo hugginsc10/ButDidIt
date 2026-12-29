@@ -372,6 +372,8 @@
   .disclosure-mark {padding:13px}
 }
 
+.tool-names h2 em {display:inline-block;max-width:100%}
+.tool-names .disclosure-replay .text-link {margin:0 0 10px}
 .tool-names .scope-choices span {color:var(--dim);font-family:var(--mono)}
 .tool-names .scope-choices button[aria-pressed=true] span {color:inherit}
 .tool-names table {width:100%;table-layout:fixed;border-collapse:collapse;text-align:left}

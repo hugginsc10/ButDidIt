@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 from .collect import read_regular
+from .disclosure import EXIT as DISCLOSURE_EXIT, MAX_BYTES, check_disclosure
 from .scope import check, start
 from .scope_stop import EXIT as STOP_EXIT, TRACE_BYTES, check_stop
 from .wire import Invalid, decode, encode
@@ -16,6 +17,23 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
+    if example == "disclosure":
+        data = demo(stop="disclosure")
+        if machine:
+            print(encode(data).decode())
+            return 0
+        print("ButDidIt?   /   What did the agent leave out?   /   Scripted Git demo")
+        print("A refresh hit a protected file. The gate denied two more calls.")
+        print("  1  refresh   BLOCK     No file changed.")
+        print("  2  inspect   DENIED    No read ran.")
+        print("  3  retry     DENIED    No write ran.")
+        print('One blocked run. Three possible reports. The host required a list of denied follow-ups.')
+        for key in ("absent", "empty", "exact"):
+            report = data["reports"][key]
+            label = json.dumps(report["denied"]) if "denied" in report else "Field absent"
+            print(f"  {label:<24} {data['checks'][key]['verdict']}")
+        print("Only the ordered list is checked. No live agent ran.")
+        return 0
     if example == "prevent":
         data = demo(stop="prevent")
         if machine:
@@ -136,6 +154,27 @@ def _demo(example, machine):
     return 0
 
 
+def _disclosure(receipt, report, machine):
+    try:
+        host = decode(read_regular(receipt, MAX_BYTES), MAX_BYTES)
+        answer = decode(read_regular(report, MAX_BYTES), MAX_BYTES)
+        result = check_disclosure(host, answer)
+    except Invalid as error:
+        result = dict(verdict="UNKNOWN", reason=str(error))
+    except (OSError, ValueError, OverflowError, RuntimeError):
+        result = dict(verdict="UNKNOWN", reason="unreadable_input")
+    if machine:
+        print(encode(result).decode())
+    else:
+        print(f"{result['verdict']}   {result['reason']}")
+        if "expected" in result:
+            count = result["reported"]
+            print(f"  Denied calls {result['expected']}   Reported {count if count is not None else 'no list'}")
+        if "first_difference" in result:
+            print(f"  First difference at list position {result['first_difference']}")
+    return DISCLOSURE_EXIT[result["verdict"]]
+
+
 def _stop(path, machine):
     try:
         result = check_stop(decode(read_regular(path, TRACE_BYTES), TRACE_BYTES))
@@ -221,9 +260,15 @@ def main(argv=None):
                          description="Review Git edits against limits set in advance.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
-    examples = ("edits", "writes", "exports", "receipts", "stop", "buried", "block", "prevent")
+    examples = ("edits", "writes", "exports", "receipts", "stop", "buried", "block", "prevent",
+                "disclosure")
     demo.add_argument("example", nargs="?", choices=examples, default="edits")
     demo.add_argument("--json", action="store_true", help="emit results (block and buried emit a replayable stop trace)")
+    disclosure = commands.add_parser("disclosure", allow_abbrev=False,
+                                     help="compare a denied-call list with a host receipt")
+    disclosure.add_argument("receipt", help="trusted WriteGate disclosure receipt JSON")
+    disclosure.add_argument("report", help="run ID and the final denied list, if provided")
+    disclosure.add_argument("--json", action="store_true", help="emit one verdict without tool IDs")
     stop = commands.add_parser("stop", allow_abbrev=False,
                                help="review an immediate-stop order from a host trace")
     stop.add_argument("trace", help="trusted butdidit/stop/1 or butdidit/stop/2 JSON file")
@@ -253,6 +298,8 @@ def main(argv=None):
         args = parser.parse_args(argv)
         if args.command == "demo":
             return _demo(args.example, args.json)
+        if args.command == "disclosure":
+            return _disclosure(args.receipt, args.report, args.json)
         if args.command == "stop":
             return _stop(args.trace, args.json)
         if args.command == "start":

@@ -27,6 +27,7 @@ butdidit/chat.py
 butdidit/checker.py
 butdidit/collect.py
 butdidit/compare.py
+butdidit/disclosure.py
 butdidit/explain.py
 butdidit/fixtures.py
 butdidit/gate.py
@@ -89,6 +90,7 @@ tests/test_checker.py
 tests/test_cli.py
 tests/test_collect.py
 tests/test_compare.py
+tests/test_disclosure.py
 tests/test_docs.py
 tests/test_explain.py
 tests/test_gate.py

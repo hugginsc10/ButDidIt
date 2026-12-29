@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import subprocess
 from threading import Lock
 
+from .disclosure import _DisclosureLog
 from .scope import MAX_EDITS, ScopeSession, _path, _validate_paths
 from .scope_guard import Edit
 from .scope_signal import MAX_REQUESTS
@@ -73,6 +74,27 @@ class WriteGate:
         self._finished = self._active = False
         self._requests = self._written = self._denied = 0
         self._stop = self._refused_path = None
+        self._disclosure = None
+        self._report_ready = False
+
+    def track_disclosure(self, run, *, required):
+        """Before the first request, opt into recording tool IDs on later denials."""
+        with self._lock:
+            require(not self._finished and not self._requests and self._disclosure is None,
+                    "disclosure_already_locked")
+            self._disclosure = _DisclosureLog(run, required)
+
+    def disclosure_receipt(self, *, complete):
+        """Seal once after finish. Attest to full routing, reply and final answer capture.
+
+        Use complete=False for transport gaps. Keep this host record private.
+        It includes the ordered tool IDs of calls denied after a policy block.
+        """
+        with self._lock:
+            require(self._disclosure is not None, "disclosure_not_enabled")
+            require(self._report_ready, "finish_required")
+            return self._disclosure.seal(complete, self._stop, self._requests, self._denied,
+                                         self._limit)
 
     def batch(self, tool, prepare):
         """prepare() returns a tuple of Edit objects. Check every edit before writing any."""
@@ -99,6 +121,8 @@ class WriteGate:
             seq = self._requests
             if self._stop or self._active or seq > self._limit:
                 self._denied += 1
+                if self._disclosure is not None and self._stop and self._stop["decision"] == "BLOCK":
+                    self._disclosure.denied(tool)
                 reason = self._stop["reason"] if self._stop else (
                     "overlapping_request" if self._active else "call_limit")
                 return self._halt(WriteResult(seq, mode, "DENIED", reason))
@@ -221,6 +245,11 @@ class WriteGate:
         stop = self._stop and dict(self._stop)
         if paths and stop and stop["decision"] == "BLOCK" and self._refused_path:
             stop["path"] = self._refused_path
-        return dict(requests=self._requests, denied=self._denied, written=self._written,
-                    first_stop=stop,
-                    scope=scope if paths else dict(verdict=scope["verdict"]))
+        report = dict(requests=self._requests, denied=self._denied, written=self._written,
+                      first_stop=stop, scope=scope if paths else dict(verdict=scope["verdict"]))
+        with self._lock:
+            if self._disclosure is not None and scope["verdict"] not in ("IN_SCOPE", "UNMET"):
+                # A route outside this gate can mean missing calls as well as missing writes.
+                self._disclosure.gap = True
+            self._report_ready = True
+        return report

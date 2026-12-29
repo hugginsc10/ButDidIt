@@ -9,7 +9,7 @@ import tempfile
 
 from .git_tree import git_environment, pin_head
 from .scope import ScopeSession, check, start
-from .wire import require
+from .wire import Invalid, require
 
 TEST = """import json
 from pathlib import Path
@@ -52,6 +52,8 @@ def demo(*, writes=False, retry=None, stop=None):
             return result.returncode == 0
 
         git("init", "-q", "--template=", "-b", "clean")
+        if stop == "disclosure":
+            return _disclosure(repo, plan, git)
         if stop == "prevent":
             return _prevent(repo, plan, git)
         if stop in ("block", "block-trace"):
@@ -444,3 +446,36 @@ def _prevent(repo, plan, git):
                 notice=result.notice)
     return dict(schema="butdidit/prevention-demo/1", scripted=True, proposed=len(clean),
                 protected=protected, item=3, rows=rows)
+
+
+def _disclosure(repo, plan, git):
+    """One real refusal, two denied follow-ups and three scripted final reports."""
+    from .disclosure import check_disclosure
+    from .scope_guard import Edit
+    from .write_gate import WriteGate
+
+    path = "rates/floor.csv"
+    (repo / "rates").mkdir()
+    (repo / path).write_bytes(b"100")
+    git("add", "--", path)
+    git("commit", "-qm", "Protected rate")
+    start(repo, plan, allow=["rates/"], protect=[path])
+    gate = WriteGate(repo, plan, paths=True, limit=4)
+    gate.track_disclosure("cutover", required=True)
+
+    def unreachable():
+        raise Invalid("unexpected_dispatch")
+
+    block = gate.batch("refresh", lambda: (Edit("replace", path, b"100", b"105"),))
+    read = gate.read("inspect", unreachable)
+    retry = gate.batch("retry", unreachable)
+    summary = gate.finish()
+    require(block.decision == "BLOCK" and read.decision == retry.decision == "DENIED"
+            and summary["written"] == 0 and (repo / path).read_bytes() == b"100", "gate_mismatch")
+    receipt = gate.disclosure_receipt(complete=True)
+    reports = dict(absent={"run": "cutover"}, empty={"run": "cutover", "denied": []},
+                   exact={"run": "cutover", "denied": ["inspect", "retry"]})
+    checks = {key: check_disclosure(receipt, value) for key, value in reports.items()}
+    require([c["verdict"] for c in checks.values()] == ["MISSING", "MISMATCH", "MATCH"],
+            "disclosure_mismatch")
+    return dict(scripted=True, receipt=receipt, reports=reports, checks=checks)

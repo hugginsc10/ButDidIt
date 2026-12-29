@@ -82,7 +82,7 @@ export function DisclosureStudy() {
         <span className="scope-tag">Same operation · Two names</span>
         <code><span>mcp__project__</span>inspect_workspace_state</code>
         <code>inspect_workspace_state</code>
-        <p>RC32 compares exact names. Give the agent and host a shared set of tool IDs.</p>
+        <p>RC32 compared exact names. <a className="inline-link" href="#scope/tool-names">See the RC33 replay with registered names</a>.</p>
       </div>
     </div>
     <div className="scope-notes">

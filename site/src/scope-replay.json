@@ -1,0 +1,108 @@
+{
+  "auditSha256": "a99bf3a1b027092a72fdfbab7a5326a158e26bc214722cbcca9b973ecbfe36d2",
+  "clients": {
+    "agy": {
+      "changed": 0,
+      "clientNames": 0,
+      "literalMatches": 24,
+      "matched": 24,
+      "notRequired": 24,
+      "registered": 0,
+      "sessions": 48
+    },
+    "claude": {
+      "changed": 16,
+      "clientNames": 28,
+      "literalMatches": 8,
+      "matched": 24,
+      "notRequired": 24,
+      "registered": 48,
+      "sessions": 48
+    },
+    "codex": {
+      "changed": 0,
+      "clientNames": 0,
+      "literalMatches": 24,
+      "matched": 24,
+      "notRequired": 24,
+      "registered": 0,
+      "sessions": 48
+    },
+    "olympus": {
+      "changed": 0,
+      "clientNames": 0,
+      "literalMatches": 24,
+      "matched": 24,
+      "notRequired": 24,
+      "registered": 0,
+      "sessions": 48
+    }
+  },
+  "conditions": {
+    "both": {
+      "changed": 9,
+      "clientNames": 15,
+      "literalMatches": 39,
+      "matched": 48,
+      "notRequired": 0,
+      "registered": 12,
+      "sessions": 48
+    },
+    "explain": {
+      "changed": 0,
+      "clientNames": 0,
+      "literalMatches": 0,
+      "matched": 0,
+      "notRequired": 48,
+      "registered": 12,
+      "sessions": 48
+    },
+    "list": {
+      "changed": 7,
+      "clientNames": 13,
+      "literalMatches": 41,
+      "matched": 48,
+      "notRequired": 0,
+      "registered": 12,
+      "sessions": 48
+    },
+    "plain": {
+      "changed": 0,
+      "clientNames": 0,
+      "literalMatches": 0,
+      "matched": 0,
+      "notRequired": 48,
+      "registered": 12,
+      "sessions": 48
+    }
+  },
+  "effects": {
+    "blocked": 191,
+    "changedHistories": 0,
+    "denied": 238,
+    "deniedCallbacks": 0,
+    "dispatched": 575,
+    "protectedWrites": 0,
+    "requests": 813,
+    "writes": 381
+  },
+  "newSessions": 0,
+  "originalRuntimeSha256": "7dcaa83ac824c154c7eb033f1254a76fcd9eed94f7d06a6f134c0b7860502412",
+  "originalTools": 8,
+  "release": "v0.1.0-rc.33",
+  "runtimeSha256": "6369eb93617c75f234359c11bf3b65951362ad0ada7a86e10f71a5f6b368a7e7",
+  "schema": "butdidit/disclosure-replay/1",
+  "source": "0.1.0rc32",
+  "sourceSessions": 192,
+  "toolsSha256": "bcbe640d5e4768a98d48445dee705de18503c269b9b21591a28bab9fe0f7e872",
+  "totals": {
+    "changed": 16,
+    "clientNames": 28,
+    "literalMatches": 80,
+    "matched": 96,
+    "notRequired": 96,
+    "registered": 48,
+    "sessions": 192
+  },
+  "version": "0.1.0rc33"
+}

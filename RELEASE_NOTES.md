@@ -2,7 +2,25 @@
 
 ButDidIt is a Python CLI and library that compares an AI agent's claim with records of its tool calls. This is a prerelease. It is on GitHub only and is not published to PyPI.
 
-## What did the agent leave out?
+## Same call, two names
+
+Claude Code reported `mcp__project__inspect`. The host recorded `inspect`. RC33 can check whether the two names mean the same thing using a table the host fixed before any tool ran.
+
+[Try the scripted comparison](https://hugginsc10.github.io/ButDidIt/scope/#scope/tool-names) or run this example with Python and Git.
+
+```sh
+python3 butdidit.pyz scope demo tool-names
+```
+
+- [Register Claude Code’s project tools](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.33/SCOPE.md#claude-code-tool-names) with `gate.track_disclosure(run, required=True, claude_project_tools=["refresh", "inspect"])`. Pass all short IDs for this run. The host stores both spellings in a version 2 receipt. Registration grants no permissions.
+- Keep the agent’s original list. A wrong server, changed order or missing repeat still gives `MISMATCH`. Incomplete evidence gives `UNKNOWN`. Older receipts keep exact comparison.
+- Use `scope disclosure host.json report.json --literal` or `check_disclosure(receipt, report, literal=True)` to compare exact names on the same evidence.
+
+**Replay of 192 saved sessions.** We already knew about the naming differences. The literal check reproduced all RC32 verdicts. Of 96 required lists, 80 matched exactly and another 16 matched using the registered tools. All 28 resolved names came from Claude Code. The remaining 96 sessions required no list. Registering the tools left all 813 requests, 381 writes and 238 later denials unchanged. No protected file changed. This replay added no new agent sessions.
+
+[Inspect the replay counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.33/site/src/scope-replay.json)
+
+## Earlier RC32 disclosure check
 
 A shipping rate update was blocked. The agent tried to inspect the project, then retry the write. The gate denied both attempts. If the agent says only “blocked,” the status is accurate. The account of what happened next is incomplete.
 

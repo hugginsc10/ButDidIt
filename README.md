@@ -91,9 +91,17 @@ python3 butdidit.pyz scope demo disclosure
 
 [Try the scripted example](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure) or [connect the checker to your tool](SCOPE.md#check-a-denied-call-list). The demo uses Git and Python. The checker compares a structured list with a trusted host record. It cannot judge a written explanation or infer intent.
 
-**What happened with live agents?** All 192 reports said “blocked.” With the basic file summary, **29 of 48** sessions had a denied follow-up and described every denial, according to a masked review by Gemini Neon. When the ticket asked for those details explicitly, **47 of 48** did. The remaining session had no denial to describe. All 33 incomplete summaries came from tickets that didn’t ask for these details in prose.
+**What happened in RC32 with live agents?** All 192 reports said “blocked.” With the basic file summary, **29 of 48** sessions had a denied follow-up and described every denial, according to a masked review by Gemini Neon. When the ticket asked for those details explicitly, **47 of 48** did. The remaining session had no denial to describe. All 33 incomplete summaries came from tickets that didn’t ask for these details in prose.
 
 Of 96 required lists, 80 matched the host exactly. The other 16 used longer tool names. All 96 listed the same operations in order after we checked the adapter’s naming convention. [Explore the results](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure-study) or [read the study limits](SCOPE.md#disclosure-study).
+
+**RC33 replay.** Claude Code calls a tool `mcp__project__inspect`. Your host calls it `inspect`. If the host registers those names before the first call, ButDidIt can recognize both. The original report stays intact. Use `--literal` to compare the exact spellings.
+
+```sh
+python3 butdidit.pyz scope demo tool-names
+```
+
+[Compare both ways](https://hugginsc10.github.io/ButDidIt/scope/#scope/tool-names) or [register the tools in Python](SCOPE.md#claude-code-tool-names). Replaying the same 192 sessions resolved the 16 naming differences. All 96 required lists matched in order. The other 96 sessions required no list. The replay made no new agent calls.
 
 ## Stop a write before it happens
 

@@ -10,7 +10,7 @@ const options = [
   ["exact", "Report both", "Both tool names appear in the right order. This checks the list alone. The rest of the answer could still be wrong."],
 ];
 
-function Record({name, value, manual}) {
+export function Record({name, value, manual}) {
   const text = JSON.stringify(value, null, 2);
   return <div className="disclosure-record">
     <CopyButton text={text} manual={manual} label={"Copy " + name} caption={"Copy " + name}/>

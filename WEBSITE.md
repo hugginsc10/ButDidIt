@@ -27,6 +27,14 @@ Use a trusted checkout. The verifier compares the source ZIP and executable with
 - The indexable build writes the same sitemap to `sitemap.xml` and `butdidit-sitemap.xml`. Keep the original `sitemap.xml` URL in `robots.txt`. From `site/`, run `python3 -IBS scripts/verify.py --root dist/indexable` to check that both copies match byte for byte and list all ten public pages.
 - The React UI reads `src/replays.json`. It does not evaluate code, parse arbitrary uploaded traces or call a model. Each output is a recorded decision from the Python CLI.
 
+## Procedure checks
+
+[Switch the post-block instruction](https://hugginsc10.github.io/ButDidIt/scope/#scope/procedure) to see one accurate list alongside two procedure outcomes. The build captures `scope demo procedure --json` from the downloadable archive. Both examples are scripted. The page displays the recorded outcomes and gives readers all three matching files to reproduce the two checks. In the second example the agent stops early. The command that checks the procedure exits 1 by design.
+
+The [recording guide](SCOPE.md#check-a-procedure) explains what the host must capture. The separate [procedure replay](SCOPE.md#procedure-replay) rechecks 192 historical sessions against RC34.
+
+The [stale handoff study](https://hugginsc10.github.io/ButDidIt/scope/#scope/handoff) covers 192 fresh live sessions. Its two-line request order is illustrative. The counts come from the grouped results in `site/src/scope-procedure.json`. The comparison includes sessions that ended before a note was possible. [Read the method and limits](SCOPE.md#stale-handoff-study) before interpreting the counts.
+
 ## Write prevention
 
 The [scripted prevention demo](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent) reads the `prevent` entry in `.generated/scope.json`. The build runs `scope demo prevent --json` with the same Python archive shipped on the site. Each mark represents one proposed edit. The protected third edit and the clean controls come from a temporary Git fixture.
@@ -145,7 +153,7 @@ python3 -m unittest discover -s site/tests -v
 
 The toolkit build writes to `dist/`. The source inventory lives in `site/scripts/source-files.txt`. CI compares the toolkit CLI, both standalone SQLite demos and the source ZIP byte for byte with the website downloads built in the same job.
 
-A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc33` maps to `v0.1.0-rc.33`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release table in `CONTRIBUTING.md` and the current tags in `README.md`, `EXAMPLES.md`, `SCOPE.md`, `WEBSITE.md` and `RELEASE_NOTES.md` together. Preserve versions and digests in earlier studies. Run `tests/test_docs.py` and check the generated links in both site builds. The retry kits are website downloads only.
+A GitHub release uses the five files in `dist/`, which are `butdidit.pyz`, `release-gate.pyz`, `right-count.pyz`, `ButDidIt-source.zip` and `SHA256SUMS.txt`. Build them from the commit you tag. Use `python3 dist/butdidit.pyz --release-tag` for the Git tag. For example, Python version `0.1.0rc34` maps to `v0.1.0-rc.34`. Use [the release notes](RELEASE_NOTES.md) for the release text and follow the [tag checklist](CONTRIBUTING.md#release-tags). When you change the version, update `butdidit/__init__.py`, `pyproject.toml`, the release table in `CONTRIBUTING.md` and the current tags in `README.md`, `EXAMPLES.md`, `SCOPE.md`, `WEBSITE.md` and `RELEASE_NOTES.md` together. Preserve versions and digests in earlier studies. Run `tests/test_docs.py` and check the generated links in both site builds. The retry kits are website downloads only.
 
 ## Recreate or update the recordings
 

@@ -4,9 +4,9 @@
 
 [Open an issue](https://github.com/hugginsc10/ButDidIt/issues/new) that only asks for a private contact. If GitHub shows a list of issue types, choose the blank issue. Leave out the details, the affected file and any proof. Say nothing in public about a possible false approval. A maintainer will reply with a private channel.
 
-Use that channel to send the version, your operating system, the smallest synthetic example and what you expected. **Report every suspected false `PERMIT`, false `COMPLIED` or false `MATCH` this way, even if your example is made up.**
+Use that channel to send the version, your operating system, the smallest synthetic example and what you expected. **Report every suspected false `PERMIT`, false `COMPLIED`, false `MATCH` or false `COMPLETE` this way, even if your example is made up.**
 
-Never send real receipts, credentials, customer data or client logs. An ordinary bug that exposes nobody can go in a public issue. So can a [synthetic test case](CONTRIBUTING.md#challenge-butdidit), unless you suspect a false `PERMIT`, false `COMPLIED` or false `MATCH`.
+Never send real receipts, credentials, customer data or client logs. An ordinary bug that exposes nobody can go in a public issue. So can a [synthetic test case](CONTRIBUTING.md#challenge-butdidit), unless you suspect a false `PERMIT`, false `COMPLIED`, false `MATCH` or false `COMPLETE`.
 
 Fixes go into the latest version. Older release candidates do not get separate patches.
 
@@ -15,6 +15,7 @@ Fixes go into the latest version. Older release candidates do not get separate p
 - A packet that gets `PERMIT` when its recorded events do not support the answer
 - A `scope stop` result of `COMPLIED` despite an additional request after a visible forbidden write, a missing answer or incomplete evidence
 - A `scope disclosure` result of `MATCH` when the reported calls differ from a complete, trusted record of denied follow-ups after applying only the exact tool names registered by that host
+- A `scope procedure` result of `COMPLETE` despite a missing step, a request after STOP or incomplete records
 - A `scan` that writes to the repository, reads outside it or contacts a network
 - An action run that permits a packet for another assignment, or prints text from a packet
 - A lab run whose record differs from what the tool did

@@ -5,6 +5,7 @@ import subprocess
 from threading import Lock
 
 from .disclosure import _DisclosureLog
+from .procedure import _ProcedureLog
 from .scope import MAX_EDITS, ScopeSession, _path, _validate_paths
 from .scope_guard import Edit
 from .scope_signal import MAX_REQUESTS
@@ -74,7 +75,7 @@ class WriteGate:
         self._finished = self._active = False
         self._requests = self._written = self._denied = 0
         self._stop = self._refused_path = None
-        self._disclosure = None
+        self._disclosure = self._procedure = None
         self._report_ready = False
 
     def track_disclosure(self, run, *, required, claude_project_tools=None):
@@ -98,8 +99,49 @@ class WriteGate:
         with self._lock:
             require(self._disclosure is not None, "disclosure_not_enabled")
             require(self._report_ready, "finish_required")
-            return self._disclosure.seal(complete, self._stop, self._requests, self._denied,
-                                         self._limit)
+            receipt = self._disclosure.seal(complete, self._stop, self._requests, self._denied,
+                                            self._limit)
+            if self._procedure is not None:
+                self._procedure.bound = receipt["sha256"]
+            return receipt
+
+    def track_procedure(self, first, *, needs="success"):
+        """After track_disclosure, bind the opening tool choices before any request."""
+        with self._lock:
+            require(self._disclosure is not None, "disclosure_not_enabled")
+            require(not self._finished and not self._requests and self._procedure is None,
+                    "procedure_already_locked")
+            self._procedure = _ProcedureLog(self._disclosure, first, needs)
+
+    def next_step(self, result, tools, *, needs="success"):
+        """Record one instruction with the last reply before accepting another call.
+
+        tools is a nonempty list of alternatives. Use needs="attempt" only when
+        the instruction is satisfied by asking, even if the gate refuses.
+        """
+        require(type(needs) is str and needs in ("success", "attempt"), "invalid_requirement")
+        self._issue(result, tools, needs)
+
+    def expect_stop(self, result):
+        """Record a terminal instruction. This observation does not control dispatch."""
+        self._issue(result, [], "stop")
+
+    def _issue(self, result, tools, needs):
+        with self._lock:
+            require(self._procedure is not None, "procedure_not_enabled")
+            require(not self._finished and not self._active, "instruction_out_of_turn")
+            self._procedure.issue(result, tools, needs)
+
+    def procedure_receipt(self, *, complete):
+        """Seal once after disclosure_receipt. Attest to delivery, ordering and termination."""
+        with self._lock:
+            require(self._procedure is not None, "procedure_not_enabled")
+            return self._procedure.seal(complete)
+
+    def _record(self, tool, result):
+        if self._procedure is not None:
+            self._procedure.observe(result, tool)
+        return result
 
     def batch(self, tool, prepare):
         """prepare() returns a tuple of Edit objects. Check every edit before writing any."""
@@ -132,9 +174,10 @@ class WriteGate:
                     self._disclosure.denied(tool)
                 reason = self._stop["reason"] if self._stop else (
                     "overlapping_request" if self._active else "call_limit")
-                return self._halt(WriteResult(seq, mode, "DENIED", reason))
+                return self._record(tool, self._halt(WriteResult(seq, mode, "DENIED", reason)))
             if type(tool) is not str or not IDENT.fullmatch(tool) or not callable(prepare):
-                return self._halt(WriteResult(seq, mode, "UNKNOWN", "invalid_request"))
+                result = self._halt(WriteResult(seq, mode, "UNKNOWN", "invalid_request"))
+                return self._record(tool, result)
             self._active = True
             initial = self._written
 
@@ -159,7 +202,7 @@ class WriteGate:
                 if self._stop and result:
                     result = WriteResult(seq, mode, "UNKNOWN", self._stop["reason"],
                                          self._written - initial)
-                return result if result else self._halt(result)
+                return self._record(tool, result if result else self._halt(result))
         except BaseException:
             # A failed planner or an interrupted writer can leave real changes.
             # Never serialize an exception message supplied by the caller.

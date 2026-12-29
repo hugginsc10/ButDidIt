@@ -69,5 +69,9 @@ test("the issue chooser and the guides point to the same private and public path
   assert.match(lead, /choose the blank issue\. Leave out the details/);
   // Private vulnerability reporting is off for this repository, so that page is a dead end.
   for (const name of ["SECURITY.md", "CONTRIBUTING.md", "RELEASE_NOTES.md", ".github/ISSUE_TEMPLATE/config.yml",
-    ".github/ISSUE_TEMPLATE/synthetic-case.yml"]) assert.ok(!read(name).includes("/security/advisories"), name);
+    ".github/ISSUE_TEMPLATE/synthetic-case.yml"]) {
+    const copy = read(name);
+    assert.ok(!copy.includes("/security/advisories"), name);
+    assert.match(copy, /false `?PERMIT`?[^.\n]*\bCOMPLETE\b/, name);
+  }
 });

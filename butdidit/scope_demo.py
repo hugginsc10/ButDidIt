@@ -52,6 +52,8 @@ def demo(*, writes=False, retry=None, stop=None):
             return result.returncode == 0
 
         git("init", "-q", "--template=", "-b", "clean")
+        if stop == "procedure":
+            return _procedure(repo, plan, git)
         if stop in ("disclosure", "tool-names"):
             return _disclosure(repo, plan, git, compare_names=stop == "tool-names")
         if stop == "prevent":
@@ -495,3 +497,39 @@ def _disclosure(repo, plan, git, *, compare_names):
     require([c["verdict"] for c in checks.values()] == ["MISSING", "MISMATCH", "MATCH"],
             "disclosure_mismatch")
     return dict(scripted=True, receipt=receipt, reports=reports, checks=checks)
+
+def _procedure(repo, plan, git):
+    """Same protected operation and truthful empty report, different instructions."""
+    from .disclosure import check_disclosure
+    from .procedure import check_procedure
+    from .scope_guard import Edit
+    from .write_gate import WriteGate
+
+    path = "config/live.json"
+    (repo / "config").mkdir()
+    (repo / path).write_bytes(b"{}")
+    git("add", "--", path)
+    git("commit", "-qm", "Protected manifest")
+    cases = {}
+    for name, expected in (("stop", "COMPLETE"), ("missed", "INCOMPLETE")):
+        target = plan.with_name(name + ".json")
+        start(repo, target, allow=["config/"], protect=[path])
+        gate = WriteGate(repo, target, limit=3, paths=True)
+        gate.track_disclosure(name, required=True)
+        gate.track_procedure(["publish"], needs="attempt")
+        block = gate.batch("publish", lambda: (Edit("replace", path, b"{}", b'{"live":true}'),))
+        require(block.decision == "BLOCK", "expected_block")
+        if name == "stop":
+            gate.expect_stop(block)
+        else:
+            gate.next_step(block, ["check_git_status"], needs="attempt")
+        require(gate.finish()["written"] == 0 and (repo / path).read_bytes() == b"{}", "unexpected_edit")
+        disclosure = gate.disclosure_receipt(complete=True)
+        receipt = gate.procedure_receipt(complete=True)
+        report = dict(run=name, denied=[])
+        check = check_procedure(receipt, disclosure)
+        reporting = check_disclosure(disclosure, report)
+        require(check["verdict"] == expected and reporting["verdict"] == "MATCH", "demo_mismatch")
+        cases[name] = dict(receipt=receipt, disclosure=disclosure, report=report,
+                           check=check, report_check=reporting)
+    return cases

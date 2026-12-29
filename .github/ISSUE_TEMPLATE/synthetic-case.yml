@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        ## Stop if ButDidIt said PERMIT and should not have
+        ## Stop if you suspect a false PERMIT, COMPLIED, MATCH or COMPLETE
 
         **[Read the private reporting instructions](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#report-a-problem-privately) instead.** They explain how to ask for a private contact without giving details. Follow them even if your example is made up. The same goes for [any other security problem](https://github.com/hugginsc10/ButDidIt/blob/main/SECURITY.md#what-to-report).
 
@@ -15,7 +15,7 @@ body:
     attributes:
       label: Safe to post in public
       options:
-        - label: This is not a suspected false PERMIT or another security problem.
+        - label: This is not a suspected false PERMIT, COMPLIED, MATCH or COMPLETE. It raises no other security concern.
           required: true
         - label: Everything here is made up. It has no real receipts, logs, credentials, customer data, private names or machine paths.
           required: true

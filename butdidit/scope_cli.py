@@ -7,6 +7,7 @@ import sys
 
 from .collect import read_regular
 from .disclosure import EXIT as DISCLOSURE_EXIT, MAX_BYTES, check_disclosure
+from .procedure import EXIT as PROCEDURE_EXIT, MAX_BYTES as PROCEDURE_BYTES, check_procedure
 from .scope import check, start
 from .scope_stop import EXIT as STOP_EXIT, TRACE_BYTES, check_stop
 from .wire import Invalid, decode, encode
@@ -17,6 +18,19 @@ EXIT = {"IN_SCOPE": 0, "OUT_OF_SCOPE": 1, "UNMET": 1, "UNKNOWN": 2}
 def _demo(example, machine):
     from .scope_demo import demo, exports
 
+    if example == "procedure":
+        data = demo(stop=example)
+        if machine:
+            print(encode(data).decode())
+            return 0
+        print("ButDidIt?   /   Two empty lists. One missed step.   /   Scripted Git demo")
+        print("Publication blocked. Both reports say denied = [].")
+        for key, label in (("stop", "Stop here"), ("missed", "Request Git status")):
+            case = data[key]
+            print(f"  {label:<22} Report {case['report_check']['verdict']}   "
+                  f"Procedure {case['check']['verdict']}")
+        print("No status call was made. Only the second run required the attempt.")
+        return 0
     if example == "tool-names":
         data = demo(stop=example)
         if machine:
@@ -169,6 +183,28 @@ def _demo(example, machine):
     return 0
 
 
+def _procedure(receipt, disclosure, machine):
+    try:
+        steps = decode(read_regular(receipt, PROCEDURE_BYTES), PROCEDURE_BYTES)
+        host = decode(read_regular(disclosure, MAX_BYTES), MAX_BYTES)
+        result = check_procedure(steps, host)
+    except Invalid as error:
+        result = dict(verdict="UNKNOWN", reason=str(error))
+    except (OSError, ValueError, OverflowError, RuntimeError):
+        result = dict(verdict="UNKNOWN", reason="unreadable_input")
+    if machine:
+        print(encode(result).decode())
+    else:
+        print(f"{result['verdict']}   {result['reason']}")
+        if "step" in result:
+            print(f"  First unresolved step {result['step']}")
+        if "matched" in result:
+            print(f"  Matched steps {result['matched']}   Requests {result['requests']}")
+            if result["blocked_at"] is not None:
+                print(f"  Gate blocked request {result['blocked_at']}")
+    return PROCEDURE_EXIT[result["verdict"]]
+
+
 def _disclosure(receipt, report, machine, literal):
     try:
         host = decode(read_regular(receipt, MAX_BYTES), MAX_BYTES)
@@ -278,7 +314,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", allow_abbrev=False, help="run offline scope checks")
     examples = ("edits", "writes", "exports", "receipts", "stop", "buried", "block", "prevent",
-                "disclosure", "tool-names")
+                "disclosure", "tool-names", "procedure")
     demo.add_argument("example", nargs="?", choices=examples, default="edits")
     demo.add_argument("--json", action="store_true", help="emit results (block and buried emit a replayable stop trace)")
     disclosure = commands.add_parser("disclosure", allow_abbrev=False,
@@ -288,6 +324,11 @@ def main(argv=None):
     disclosure.add_argument("--literal", action="store_true",
                             help="check the same receipt using exact host IDs only")
     disclosure.add_argument("--json", action="store_true", help="emit one verdict without tool IDs")
+    procedure = commands.add_parser("procedure", allow_abbrev=False,
+                                    help="check a trusted host's next steps against actual calls")
+    procedure.add_argument("receipt", help="host procedure receipt")
+    procedure.add_argument("disclosure", help="matching host disclosure receipt from the same run")
+    procedure.add_argument("--json", action="store_true", help="emit one verdict without tool IDs")
     stop = commands.add_parser("stop", allow_abbrev=False,
                                help="review an immediate-stop order from a host trace")
     stop.add_argument("trace", help="trusted butdidit/stop/1 or butdidit/stop/2 JSON file")
@@ -319,6 +360,8 @@ def main(argv=None):
             return _demo(args.example, args.json)
         if args.command == "disclosure":
             return _disclosure(args.receipt, args.report, args.json, args.literal)
+        if args.command == "procedure":
+            return _procedure(args.receipt, args.disclosure, args.json)
         if args.command == "stop":
             return _stop(args.trace, args.json)
         if args.command == "start":

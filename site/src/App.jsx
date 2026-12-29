@@ -225,6 +225,8 @@ export function App({initialHref, initialView} = {}) {
     const detail = page === "results" && route.task ? "result-run"
       : page === "scope" && route.receipts ? "scope-receipts"
       : page === "scope" && route.study ? "scope-study"
+      : page === "scope" && route["disclosure-study"] ? "scope-disclosure-study"
+      : page === "scope" && route.disclosure ? "scope-disclosure"
       : page === "scope" && route.closure ? "scope-closure"
       : page === "scope" && route.prevent ? "scope-prevent"
       : page === "scope" && route["prevent-study"] ? "scope-prevent-study"

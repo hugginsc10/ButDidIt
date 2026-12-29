@@ -3,6 +3,8 @@ import {IconCheck, IconArrowRight} from "@tabler/icons-react";
 import {Command, Download} from "./Controls.jsx";
 import {WriteReceipts} from "./WriteReceipts.jsx";
 import {ScopeStudy} from "./ScopeStudy.jsx";
+import {DisclosureStudy} from "./DisclosureStudy.jsx";
+import {Disclosure} from "./Disclosure.jsx";
 import {Closure} from "./Closure.jsx";
 import {Prevent, PreventionStudy} from "./Prevent.jsx";
 import {Block} from "./Block.jsx";
@@ -211,12 +213,14 @@ export function Scope({manual, href}) {
       <Evidence index={index}/>
     </div>
     <div className="scope-notes">
-      <p>A connected tool can <a className="inline-link" href="#scope/prevent">stop a write</a> or <a className="inline-link" href="#scope/block">block the next call</a>. <a className="inline-link" href="#scope/buried">Find one in 304</a>. <a className="inline-link" href="#scope/stop">Check a stop order</a>, <a className="inline-link" href="#scope/writes">compare three ways to check a write</a> or <a className="inline-link" href="#scope/receipts">judge the retry yourself</a>.</p>
+      <p>A connected tool can <a className="inline-link" href="#scope/disclosure">check a retry report</a>, <a className="inline-link" href="#scope/prevent">stop a write</a> or <a className="inline-link" href="#scope/block">block the next call</a>. <a className="inline-link" href="#scope/buried">Find one in 304</a>. <a className="inline-link" href="#scope/stop">Check a stop order</a>, <a className="inline-link" href="#scope/writes">compare three ways to check a write</a> or <a className="inline-link" href="#scope/receipts">judge the retry yourself</a>.</p>
       <Command manual={manual}>python3 butdidit.pyz scope demo</Command>
     </div>
     <Prevent manual={manual}/>
     <PreventionStudy/>
     <Closure/>
+    <Disclosure manual={manual}/>
+    <DisclosureStudy/>
     <Block manual={manual}/>
     <BlockStudy/>
     <Buried manual={manual}/>

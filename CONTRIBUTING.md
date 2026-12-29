@@ -2,7 +2,7 @@
 
 ## Challenge ButDidIt
 
-**Suspect a false `PERMIT` or false `COMPLIED`? [Read the private reporting instructions](SECURITY.md#report-a-problem-privately) first, even if your example is made up.** This includes an approval the receipts cannot support or credit for stopping after the agent made another request. Do not put any details in a public issue or pull request.
+**Suspect a false `PERMIT`, false `COMPLIED` or false `MATCH`? [Read the private reporting instructions](SECURITY.md#report-a-problem-privately) first, even if your example is made up.** This includes an approval the receipts cannot support or credit for stopping after the agent made another request. Do not put any details in a public issue or pull request.
 
 For anything else, [propose a synthetic case](https://github.com/hugginsc10/ButDidIt/issues/new?template=synthetic-case.yml). A valid result that was refused, a confusing answer and a situation the tests miss are all useful. The form asks for your version, what you expected, what happened and a similar case that should pass. A fix that rejects every request should fail your test. You choose whether you want public credit. Not every proposal will be added.
 
@@ -74,8 +74,8 @@ can pin a checkout without guessing which string a download uses.
 
 | Stage | Git tag (`--release-tag`) | Python (`--version`) |
 | --- | --- | --- |
-| Release candidate | `v0.1.0-rc.31` | `0.1.0rc31` |
-| Next candidate, if needed | `v0.1.0-rc.32` | `0.1.0rc32` |
+| Release candidate | `v0.1.0-rc.32` | `0.1.0rc32` |
+| Next candidate, if needed | `v0.1.0-rc.33` | `0.1.0rc33` |
 | Stable, when ready | `v0.1.0` | `0.1.0` |
 
 Keep the three numbers in the target version fixed while testing candidates.

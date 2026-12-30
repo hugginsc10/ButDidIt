@@ -1,10 +1,11 @@
 """Offline retry check for a trusted Python writer. Also shipped as writer_check.py."""
 
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext, redirect_stdout
 import json
 from pathlib import Path
 import sqlite3
+import sys
 from tempfile import TemporaryDirectory
 
 # The table deliberately has no unique business key. A plain INSERT must fail this test.
@@ -50,6 +51,18 @@ _HINTS = {
 }
 
 
+class WriterNotConnected(Exception):
+    """The exported starter still has its placeholder body."""
+
+
+def _error_type(exc):
+    # Never copy exception messages or application-defined class names into a report.
+    known = (sqlite3.IntegrityError, sqlite3.OperationalError, sqlite3.ProgrammingError,
+             sqlite3.Error, NotImplementedError, TypeError, ValueError, AttributeError,
+             TimeoutError, OSError, SystemExit)
+    return next((kind.__name__ for kind in known if isinstance(exc, kind)), "Exception")
+
+
 def reference_writer(db, key, payload):
     """Example for this fixture. Serialize the lookup and insert on one connection."""
     db.execute("BEGIN IMMEDIATE")
@@ -66,19 +79,23 @@ def _append(db, key, payload):
     db.commit()
 
 
-def _read(path):
+def _read(path, key):
     # Use a new read-only connection after closing the writer. Never trust its return count.
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
         db.execute("BEGIN")
-        count, = db.execute("SELECT count(*) FROM deliveries").fetchone()
+        # Classify a duplicate even if unrelated rows occupy the first three IDs.
+        count, matching = db.execute(
+            "SELECT count(*), count(CASE WHEN business_key = ? THEN 1 END) FROM deliveries",
+            (key,),
+        ).fetchone()
         rows = db.execute("SELECT id, business_key, payload FROM deliveries ORDER BY id LIMIT 3").fetchall()
         changes = db.execute("SELECT operation FROM changes ORDER BY rowid LIMIT 3").fetchall()
-        return count, rows, changes
+        return count, matching, rows, changes
 
 
 def _judge(step, rows, changes, previous, expected, conflict):
     if step["observed_rows"] != len(expected):
-        if step["delivery"] == 2 and sum(key == _FIRST[0] for _, key, _ in rows) > 1:
+        if step["delivery"] == 2 and step["matching_rows"] > 1:
             return "duplicate_write"
         return "wrong_count"
     # A writer can assign an unused ID below the first one. Compare the records,
@@ -115,21 +132,22 @@ def check_writer(write):
             previous = []
             for number, (name, request, expected) in enumerate(_STEPS, 1):
                 step = dict(delivery=number, action=name, key=request[0],
-                            expected_rows=len(expected), observed_rows=None, row_ids=[])
+                            expected_rows=len(expected), observed_rows=None, matching_rows=None, row_ids=[])
                 steps.append(step)
                 problem = None
                 with closing(sqlite3.connect(path, timeout=1)) as db:
                     try:
                         reply = write(db, *request)
                         pending = db.in_transaction
-                    except NotImplementedError:
+                    except WriterNotConnected:
                         problem = "not_connected"
-                    except (Exception, SystemExit):
+                    except (Exception, SystemExit) as exc:
                         problem = "writer_error"
+                        step["error_type"] = _error_type(exc)
                 # A writer can raise *after* committing. Capture that evidence,
                 # without treating a missing reply as a successful callback.
-                count, rows, changes = _read(path)
-                step.update(observed_rows=count, row_ids=[row[0] for row in rows])
+                count, matching, rows, changes = _read(path, request[0])
+                step.update(observed_rows=count, matching_rows=matching, row_ids=[row[0] for row in rows])
                 if problem:
                     return result("ERROR", problem)
                 if pending:
@@ -154,7 +172,9 @@ def format_report(report):
         ids = ", ".join(map(str, step["row_ids"])) or "none"
         evidence = "unavailable" if seen is None else f"{seen} (row IDs: {ids})"
         if seen is not None and seen > len(step["row_ids"]):
-            evidence += " [first three IDs shown]"
+            evidence += f" [first three IDs shown, {step['matching_rows']} for this key]"
+        if "error_type" in step:
+            evidence += f" - callback error ({step['error_type']})"
         lines.append(f"  {step['delivery']}. {step['action']} [{step['key']}]  "
                      f"expected {step['expected_rows']} total, observed {evidence}")
     return "\n".join([*lines, report["hint"]])
@@ -176,12 +196,15 @@ def demo(as_json):
 
 def main(write):
     """Entry point for the portable test. The default always checks the user's callback."""
-    parser = argparse.ArgumentParser(description="Check your trusted SQLite writer in a temporary database.")
+    parser = argparse.ArgumentParser(description="Check your trusted SQLite writer in a temporary database.",
+                                     allow_abbrev=False)
     parser.add_argument("--demo", action="store_true", help="run only the two built-in writers")
     parser.add_argument("--json", action="store_true", help="print a machine-readable report")
     args = parser.parse_args()
     if args.demo:
         return demo(args.json)
-    report = check_writer(write)
+    # Ordinary debug prints from a connected writer must not corrupt JSON on stdout.
+    with redirect_stdout(sys.stderr) if args.json else nullcontext():
+        report = check_writer(write)
     print(json.dumps(dict(mode="writer", **report)) if args.json else format_report(report))
     return {"PASS": 0, "FAIL": 1, "ERROR": 2}[report["status"]]

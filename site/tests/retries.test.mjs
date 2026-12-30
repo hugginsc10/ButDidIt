@@ -59,6 +59,14 @@ test("the first command follows the visible retry and the agent statement matche
     const html = render(timing);
     const line = text(html.split("</header>")[0]);
     const counts = pair(timing).map(run => run.answer.count);
+    const status = text(html.match(/<p class="sr-only" role="status" aria-atomic="true">([\s\S]*?)<\/p>/)[1]);
+    assert.ok(status.startsWith(cases[timing][0] + ". "));
+    assert.ok(!html.includes('class="gate-result" aria-live'));
+    for (const run of pair(timing)) {
+      const policy = run.policy === "legacy" ? "Allow repeats" : "Unique key";
+      const decision = run.authorized ? "approved" : "held";
+      assert.ok(status.includes(`${policy}. Reported ${run.answer.count}, release ${decision}, final count ${run.final}.`));
+    }
     assert.match(line, /simulated AI agent.*ButDidIt/);
     if (timing === "seen") {
       assert.deepEqual(counts, [2, 1]);

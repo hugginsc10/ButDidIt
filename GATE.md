@@ -137,7 +137,12 @@ Treat any unexpected exit or missing report as a failure. The test stops at the 
 problem. If a callback raises after committing, check the observed rows before retrying.
 Use `from butdidit.writer import check_writer` to call `check_writer(write)` directly.
 It returns the report with `status`, `reason`, `hint` and `steps`. Row IDs are limited
-to the first three per step. Counts cover the whole fixture.
+to the first three per step. Counts cover the whole fixture. `matching_rows` counts
+rows for the current key even when their IDs are outside that sample.
+For callback errors, `error_type` gives a standard category such as `TypeError`.
+The report omits exception messages. With `--json`, ordinary prints from the callback
+go to stderr. Avoid printing sensitive data. A missing helper returns `setup_error`
+with exit 2. Keep both files together and enable local imports.
 
 **Limits.** The harness opens an independent reader after every callback. SQLite
 triggers record changes so a replacement can fail even if the ID is reused. The writer

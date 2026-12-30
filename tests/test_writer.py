@@ -61,10 +61,25 @@ class WriterChecks(unittest.TestCase):
         self.assertEqual(len(result["steps"]), 2)
         self.assertEqual(result["steps"][-1], {
             "delivery": 2, "action": "retry after commit", "key": "order-7",
-            "expected_rows": 1, "observed_rows": 2, "row_ids": [1, 2],
+            "expected_rows": 1, "observed_rows": 2, "matching_rows": 2, "row_ids": [1, 2],
         })
         for term in ("DUPLICATE WRITE", "retry after commit", "row IDs: 1, 2", "Reuse"):
             self.assertIn(term, format_report(result))
+
+    def test_duplicate_beyond_first_three_ids(self):
+        def noisy(db, key, payload):
+            if db.execute("SELECT 1 FROM deliveries").fetchone():
+                for n in range(3):
+                    db.execute("INSERT INTO deliveries VALUES (?, ?, ?)", (n - 4, "other", payload))
+            db.execute(INSERT, (key, payload))
+            db.commit()
+
+        result = check_writer(noisy)
+        self.assertEqual(result["reason"], "duplicate_write")
+        self.assertEqual(result["steps"][-1]["row_ids"], [-4, -3, -2])
+        self.assertEqual(result["steps"][-1]["observed_rows"], 5)
+        self.assertEqual(result["steps"][-1]["matching_rows"], 2)
+        self.assertIn("first three IDs shown, 2 for this key", format_report(result))
 
     def test_claimed_success_without_a_write(self):
         result = check_writer(lambda *_: True)
@@ -153,6 +168,23 @@ class WriterChecks(unittest.TestCase):
                 self.assertEqual((result["status"], result["reason"]), ("ERROR", "writer_error"))
                 self.assertNotIn("private", json.dumps(result))
 
+    def test_connected_callback_errors_are_distinct_from_the_starter(self):
+        class PrivateApplicationError(Exception):
+            pass
+
+        for error, kind in ((NotImplementedError("private"), "NotImplementedError"),
+                            (PrivateApplicationError("private"), "Exception")):
+            def unfinished(db, key, payload):
+                if reference_writer(db, key, payload) == "CONFLICT":
+                    raise error
+
+            result = check_writer(unfinished)
+            self.assertEqual(result["reason"], "writer_error")
+            self.assertEqual(result["steps"][-1]["delivery"], 4)
+            self.assertEqual(result["steps"][-1]["error_type"], kind)
+            self.assertIn(kind, format_report(result))
+            self.assertNotIn("private", json.dumps(result).lower())
+
     def test_broken_reader_never_implies_zero(self):
         def broken(db, *_):
             db.execute("DROP TABLE deliveries")
@@ -198,7 +230,7 @@ class PortableWriter(unittest.TestCase):
         source = (self.folder / "README.md").read_text(encoding="utf-8")
         example = source.split("```python\n")[1].split("```")[0].rstrip()
         script = self.folder / "try_writer.py"
-        stub = '    raise NotImplementedError("Connect your writer here")'
+        stub = '    raise WriterNotConnected("Connect your writer here")'
         script.write_text(script.read_text(encoding="utf-8").replace(stub, example), encoding="utf-8")
         text, _ = self.launch(script, code=1)
         self.assertIn("FAIL   DUPLICATE WRITE", text)
@@ -229,7 +261,7 @@ class PortableWriter(unittest.TestCase):
         output, _ = self.launch(script, code=2, **args)
         self.assertIn("NOT CONNECTED", output)
         start = script.read_text(encoding="utf-8")
-        stub = 'raise NotImplementedError("Connect your writer here")'
+        stub = 'raise WriterNotConnected("Connect your writer here")'
         for body, code, reason in (
             ("return True", 1, "wrong_count"),
             ("raise SystemExit(0)", 2, "writer_error"),
@@ -240,6 +272,17 @@ class PortableWriter(unittest.TestCase):
             out, _ = self.launch(script, "--json", code=code, **args)
             data = json.loads(out)
             self.assertEqual((data["mode"], data["reason"]), ("writer", reason))
+        script.write_text(start.replace(stub, 'print("debug")\n    raise TypeError("private")'), encoding="utf-8")
+        out, err = self.launch(script, "--json", code=2, **args)
+        self.assertEqual(json.loads(out)["steps"][0]["error_type"], "TypeError")
+        self.assertNotIn("private", out + err)
+        self.assertEqual(err.strip(), "debug")
+        self.launch(script, "--d", code=2, **args)
         (self.folder / "writer_check.py").unlink()
         out, _ = self.launch(script, code=2, **args)
         self.assertIn("Setup error", out)
+        for flags, mode in (([], "writer"), (["--demo"], "demo")):
+            out, _ = self.launch(script, *flags, "--json", code=2, **args)
+            report = json.loads(out)
+            self.assertEqual((report["mode"], report["status"], report["reason"], report["steps"]),
+                             (mode, "ERROR", "setup_error", []))

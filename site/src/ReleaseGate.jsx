@@ -55,10 +55,11 @@ function WriterTest({manual}) {
 
 function KeepRetry({timing, label, manual}) {
   const {path, file} = kit(timing);
+  const includesDuplicate = pair(timing).some(run => run.final === 2);
   return <section className="gate-run gate-replay" aria-labelledby="gate-keep-title">
     <div>
       <h2 id="gate-keep-title">Keep this exact replay</h2>
-      <p>The <b>{label}</b> regression test repeats the writes in both databases. It passes when the reads, receipt check, release and final rows match this example{timing !== "clean" && ", even when two rows are expected"}.</p>
+      <p>The <b>{label}</b> regression test repeats the writes in both databases. It passes when the reads, receipt check, release and final rows match this example{includesDuplicate && ", even when two rows are expected"}.</p>
       <p>It tests the packaged ButDidIt gate. It does not test your own service or database.</p>
     </div>
     <div className="gate-tools">
@@ -89,13 +90,18 @@ function CheckReceipts({timing, label, manual}) {
 export function ReleaseGate({timing, choose, manual}) {
   const runs = pair(timing);
   const [label, reason] = cases[timing];
+  const single = runs.every(run => run.answer.count === 1 && run.reads.every(n => n === 1));
+  const count = n => n === 1 ? "one" : n === 2 ? "two" : String(n);
+  const summary = runs.map(run =>
+    `${policies[run.policy]}. Reported ${run.answer.count}, release ${run.authorized ? "approved" : "held"}, final count ${run.final}.`
+  ).join(" ");
   return <section id="release-gate" className="section gate" aria-labelledby="gate-title" tabIndex={-1}>
     <header>
       <div className="eyebrow">Release gate · Scripted SQLite replay</div>
       <h1 id="gate-title">One write. <em>Two rows?</em></h1>
-      <p className="intro">{runs[0].answer.count === 2
-        ? <>The simulated AI agent reports two rows with repeats allowed and one with a unique key. ButDidIt checks both reports.</>
-        : <>A simulated AI agent reports one row on all three reads. ButDidIt checks again at release. Try <b>{timing === "after" ? "After read 3" : "After commit"}</b>.</>}
+      <p className="intro">{single
+        ? <>A simulated AI agent reports one row on all three reads. ButDidIt checks again at release. Try <b>{timing === "after" ? "After read 3" : "After commit"}</b>.</>
+        : <>The simulated AI agent reports {count(runs[0].answer.count)} {runs[0].answer.count === 1 ? "row" : "rows"} with repeats allowed and {count(runs[1].answer.count)} with a unique key. ButDidIt checks both reports.</>}
       </p>
     </header>
     <div className="gate-console">
@@ -103,7 +109,8 @@ export function ReleaseGate({timing, choose, manual}) {
         {gateTimings.map(id => <button key={id} type="button" aria-pressed={timing === id}
           onClick={() => choose(id)}>{cases[id][0]}</button>)}
       </div>
-      <div className="gate-result" aria-live="polite" aria-atomic="true">
+      <p className="sr-only" role="status" aria-atomic="true">{`${label}. ${summary}`}</p>
+      <div className="gate-result">
         <table>
           <caption className="sr-only">SQLite results for {label}. Counts include all rows under the release key.</caption>
           <thead><tr>

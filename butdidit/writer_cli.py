@@ -9,10 +9,18 @@ from .writer import demo
 
 _STARTER = '''"""ButDidIt {version} • Run python3 try_writer.py --demo before connecting your code."""
 
+import json
+import sys
+
 try:
-    from writer_check import main
+    from writer_check import WriterNotConnected, main
 except ImportError:
-    print("Setup error. Keep writer_check.py beside this file and use Python 3.10+ with SQLite.")
+    hint = "Keep writer_check.py beside this file and use Python 3.10+ with SQLite and local imports enabled."
+    if "--json" in sys.argv[1:]:
+        mode = "demo" if "--demo" in sys.argv[1:] else "writer"
+        print(json.dumps(dict(mode=mode, status="ERROR", reason="setup_error", hint=hint, steps=[])))
+    else:
+        print("Setup error. " + hint)
     raise SystemExit(2) from None
 
 
@@ -24,7 +32,7 @@ def write(db, key, payload):
     Commit before returning. For changed bytes on the same key preserve the row
     and return "CONFLICT". Do not close db or use a production connection.
     """
-    raise NotImplementedError("Connect your writer here")
+    raise WriterNotConnected("Connect your writer here")
 
 
 if __name__ == "__main__":
@@ -50,6 +58,7 @@ The demo exits 0 if it reproduced both results. It skips your callback.
 3. Run `python3 try_writer.py`. Add `--json` for CI. Exit 0 means all four deliveries
    passed, 1 means a failed check and 2 means setup, execution or inspection failed.
    Stop on any nonzero exit or missing result. The untouched starter exits 2.
+   With `--json`, callback prints go to stderr. Keep sensitive data out of logs.
 
 To try a failing implementation, replace the raise line with these two lines.
 

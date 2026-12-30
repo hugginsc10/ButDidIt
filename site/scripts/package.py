@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from string import Template
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
 SITE = Path(__file__).resolve().parents[1]
@@ -106,6 +107,18 @@ def receipt_kit(launcher, version, license_text):
             files[name + "/" + reply + ".txt"] = json.dumps(answer, sort_keys=True).encode()
         cards.append(sample)
     return files, cards
+
+
+def writer_kit(launcher):
+    """Export the actual CLI starter. Never include personal files from a local kit."""
+    with TemporaryDirectory() as tmp:
+        folder = Path(tmp) / "writer"
+        subprocess.run([sys.executable, "-IBS", launcher, "writer", "init", folder],
+                       stdout=subprocess.PIPE, check=True, timeout=30)
+        names = {"try_writer.py", "writer_check.py", "README.md", "LICENSE"}
+        if {f.name for f in folder.iterdir()} != names:
+            raise ValueError("Unexpected writer kit inventory")
+        return {name: (folder / name).read_bytes() for name in names}
 
 
 def retry_kits(gate, version, license_text):
@@ -275,6 +288,8 @@ def website(public):
     allowed.add("files/one-receipt.zip")
     (metadata / "receipt.json").write_text(json.dumps(cards) + "\n", encoding="utf-8")
     gate = (files / "release-gate.pyz").read_bytes()
+    write_zip(files / "writer.zip", writer_kit(launcher), "writer/")
+    allowed.add("files/writer.zip")
     for name, members in retry_kits(gate, info["version"], source["LICENSE"]):
         write_zip(files / (name + ".zip"), members, name + "/")
         allowed.add("files/" + name + ".zip")

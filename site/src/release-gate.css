@@ -59,6 +59,20 @@
 .gate-keep .gate-tools {gap:12px}
 .gate-keep .gate-tools .command+p {margin:0}
 .gate-keep .primary {display:flex;width:fit-content;max-width:100%;min-width:0;min-height:50px;font-size:clamp(16px,1.25vw,19px);border-radius:9px;padding:.7em 1.1em}
+.gate-local {margin:clamp(24px,3.3vw,46px) 0}
+.gate-local p+p,.gate-replay p+p {margin-top:.75em}
+.gate-local .gate-tools {gap:8px}
+.gate-local .command {margin-bottom:6px}
+.gate-writer {margin-top:0;overflow-wrap:anywhere}
+.gate-writer .eyebrow {font-size:13px;margin-bottom:12px}
+.gate-writer .command {background:var(--ink);min-height:54px}
+.gate-writer .gate-tools p {font-size:16px}
+.writer-example {
+  display:grid;gap:7px;margin:22px 0 10px;padding:16px;background:var(--ink);
+  border-radius:10px;border-left:3px solid var(--coral);font:500 14px/1.45 var(--mono);color:var(--gray)
+}
+.writer-example strong {font-size:16px;color:var(--coral)}
+.gate-replay {margin-bottom:8px}
 .gate-check {border-top:1px solid var(--line);padding:14px 0 16px}
 .gate-check h3 {font-size:18px}
 .gate-check .command {min-height:54px}

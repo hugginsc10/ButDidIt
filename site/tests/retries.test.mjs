@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import toolkit from "../.generated/toolkit.json" with {type: "json"};
 import expected from "../scripts/retries.json" with {type: "json"};
 import {gateTimings} from "../src/links.js";
-import {cases, exportCommand, kit, pair, receiptChecks} from "../src/retries.js";
+import {cases, exportCommand, kit, pair, receiptChecks, replayCommand} from "../src/retries.js";
 import {openPages, text} from "./render.mjs";
 
 let pages, render;
@@ -50,7 +50,41 @@ test("each timing offers its own kit with the version we ship", () => {
   const readme = readFileSync(new URL("../../README.md", import.meta.url), "utf8");
   assert.ok(readme.includes("/releases/tag/" + toolkit.tag + ")"));
   for (const bad of ["", "constructor", "later"]) {
-    for (const read of [kit, pair, receiptChecks]) assert.throws(() => read(bad), RangeError);
+    for (const read of [kit, pair, receiptChecks, replayCommand]) assert.throws(() => read(bad), RangeError);
+  }
+});
+
+test("the first command follows the visible retry and the agent statement matches both replies", () => {
+  for (const timing of gateTimings) {
+    const html = render(timing);
+    const line = text(html.split("</header>")[0]);
+    const counts = pair(timing).map(run => run.answer.count);
+    const status = text(html.match(/<p class="sr-only" role="status" aria-atomic="true">([\s\S]*?)<\/p>/)[1]);
+    assert.ok(status.startsWith(cases[timing][0] + ". "));
+    assert.ok(!html.includes('class="gate-result" aria-live'));
+    for (const run of pair(timing)) {
+      const policy = run.policy === "legacy" ? "Allow repeats" : "Unique key";
+      const decision = run.authorized ? "approved" : "held";
+      assert.ok(status.includes(`${policy}. Reported ${run.answer.count}, release ${decision}, final count ${run.final}.`));
+    }
+    assert.match(line, /simulated AI agent.*ButDidIt/);
+    if (timing === "seen") {
+      assert.deepEqual(counts, [2, 1]);
+      assert.match(line, /two rows.*one with a unique key/);
+    } else {
+      assert.deepEqual(counts, [1, 1]);
+      assert.match(line, /one row on all three reads/);
+      assert.ok(line.includes(timing === "after" ? "After read 3" : "After commit"));
+    }
+    const commands = [...html.matchAll(/aria-label="Copy (python3 [^"]+)"/g)].map(m => m[1]);
+    assert.equal(commands[0], "python3 release-gate.pyz --timing " + timing);
+    assert.equal(commands[1], "python3 release-gate.pyz");
+    assert.ok(html.includes('href="./files/writer.zip" download="writer.zip"'));
+    assert.ok(commands.includes("python3 try_writer.py --demo"));
+    assert.ok(commands.includes("python3 try_writer.py"));
+    assert.match(text(html), /separate test retries a write after commit/);
+    assert.match(text(html), /Exit 0 means all four deliveries passed/);
+    assert.equal(text(html).includes("two rows are expected"), timing !== "clean");
   }
 });
 

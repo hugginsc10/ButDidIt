@@ -135,7 +135,7 @@ test("download names, bytes and published checksums cover only expected files", 
     "retry-clean.zip","retry-seen.zip","retry-before.zip","retry-during.zip","retry-after.zip","retry-conflict.zip",
     "GATE.md","release-gate.pyz","right-count.pyz","right-count.mp4","right-count-vertical.mp4","right-count.vtt","right-count.jpg",
     "hidden-backup.mp4","hidden-backup-vertical.mp4","hidden-backup.vtt","hidden-backup.jpg",
-    "ButDidIt-source.zip","FORMAT.md","NOTICES.txt","LICENSE.txt"];
+    "writer.zip","ButDidIt-source.zip","FORMAT.md","NOTICES.txt","LICENSE.txt"];
   assert.deepEqual((await readdir(new URL("files/", source))).sort(),files.sort());
   const sums = (await readFile(new URL("SHA256SUMS.txt", source), "utf-8")).trim().split("\n");
   const paths = [...ids.map(id => "packets/" + id), ...files.map(name => "files/" + name)].sort();

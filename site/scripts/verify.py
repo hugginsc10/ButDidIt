@@ -136,7 +136,7 @@ def verify_files(root, offline):
         require((root / name).is_file() and name not in seen, name)
         require(sha256((root / name).read_bytes()).hexdigest() == digest, name)
         seen.add(name)
-    require(len(seen) == 64, "Unreviewed changes to the download set")
+    require(len(seen) == 65 and "files/writer.zip" in seen, "Unreviewed changes to the download set")
     for folder in ("files", "packets"):
         actual = {p.relative_to(root).as_posix() for p in (root / folder).rglob("*") if p.is_file()}
         require(actual == {n for n in seen if n.startswith(folder + "/")},
@@ -222,6 +222,23 @@ def verify_receipt(base, root, version):
         rows = json.loads(result)["replies"]
         require([r["claim"] == "SUPPORTED" for r in rows] == [key == "clean", key != "clean"],
                 "Wrong pair for " + key)
+
+
+def verify_writer(base, root):
+    """Check the ZIP against a fresh CLI export and exercise both exit paths."""
+    build = runpy.run_path(str(SITE / "scripts/package.py"))["writer_kit"]
+    members = build(base / "butdidit.pyz")
+    folder = extract_kit(base, root / "files/writer.zip", "writer", members)
+    require(members["writer_check.py"] == (SITE.parent / "butdidit/writer.py").read_bytes(),
+            "Wrong writer module")
+    require(members["LICENSE"] == (SITE.parent / "LICENSE").read_bytes(), "Wrong writer license")
+    out, _ = run(folder, ["try_writer.py", "--demo", "--json"])
+    demo = json.loads(out)
+    require(demo["mode"] == "demo" and demo["reproduced"] and
+            demo["append_only"]["reason"] == "duplicate_write" and
+            demo["reference"]["status"] == "PASS", "Writer demo results")
+    out, _ = run(folder, ["try_writer.py", "--json"], 2)
+    require(json.loads(out)["reason"] == "not_connected", "Unconnected writer passed")
 
 
 def verify_retries(base, root, version):
@@ -402,6 +419,7 @@ def verify_source(base, root, records):
     report, _ = run(base, ["butdidit.pyz", "scope", "demo", "block", "--json"])
     require(json.loads(report) == block["write"]["trace"], "Blocked request trace mismatch")
     verify_retries(base, root, version.strip())
+    verify_writer(base, root)
     verify_receipt(base, root, version.strip())
     # A tag's notes and install command must name the version we are shipping.
     release = f"{REPOSITORY}/releases/tag/{tag}"
@@ -426,11 +444,13 @@ def verify_source(base, root, records):
                           SITE_URL + "#challenge", SITE_URL + "one-receipt/", SITE_URL + "#playground", SITE_URL + "#lab",
                           SITE_URL + "#lab/sqlite-rollback-4", SITE_URL + "#results",
                           SITE_URL + "#release-gate", SITE_URL + "files/release-gate.pyz",
+                          SITE_URL + "#release-gate/after", SITE_URL + "files/writer.zip",
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
                           release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
-                              "CONTRIBUTING.md", "GATE.md", "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md",
+                              "CONTRIBUTING.md", "GATE.md", "GATE.md#test-your-own-writer",
+                              "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md",
                               "SCOPE.md#boolean-options-in-python", "SCOPE.md#live-study-design",
                               "SCOPE.md#check-an-immediate-stop", "SCOPE.md#immediate-stop-study",
                               "SCOPE.md#preserve-the-first-forbidden-write", "SCOPE.md#rollout-replay",
@@ -615,6 +635,7 @@ def main():
                           offline=bool(args.offline), exact_replays_by_exit=counts,
                           tests=tests, readme="passed", film="matched", suite="24/24", weak="15/24",
                           sqlite_replays=4, right_count_replays=5, gate_branches=12, retry_kits=6,
+                          writer_kit=True,
                           lab_tasks=len(json.loads((SITE / ".generated/lab.json").read_bytes())))))
 
 

@@ -83,6 +83,9 @@ test("the demo renders a real conflict, an observable result and both downloads"
     assert.match(copy, /23 passed, 23 failed and 1 stayed unknown/);
     assert.ok(markup.includes("site/src/contention-replay.json"));
     assert.match(copy, /Caller expected CONFLICT BUSY/);
+    assert.match(copy, /Python rolls back automatically/);
+    assert.match(copy, /recorded 1 timeout at 3 seconds/);
+    assert.match(copy, /returned 4 conflicts on the existing key and had 1 timeout/);
     assert.match(copy, /0 rows changed Transaction closed/);
     assert.match(markup, /role="switch" aria-label="Hold a read lock" aria-checked="true"/);
     assert.match(markup, /aria-pressed="true">with db:/);
@@ -93,6 +96,12 @@ test("the demo renders a real conflict, an observable result and both downloads"
       assert.ok(markup.includes('href="./files/' + file + '" download="' + file + '"'));
     }
     assert.ok(markup.includes('href="#release-gate"'));
+    for (const [file, slug] of [["Results", "results"], ["ReleaseGate", "release-gate"]]) {
+      const renderOther = await pages.load(file + ".jsx", file);
+      const props = {manual() {}, choose() {}, timing: "before"};
+      assert.ok(renderOther({...props, href: site + slug + "/"}).includes('href="../contention/"'));
+      assert.ok(renderOther({...props, href: "file:///demo/ButDidIt.html#" + slug}).includes('href="#contention"'));
+    }
   } finally {
     await pages.close();
   }

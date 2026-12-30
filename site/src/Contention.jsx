@@ -42,7 +42,8 @@ function Demo() {
   const busy = result.reply === "BUSY";
   const Lock = reader ? IconLock : IconLockOpen;
   const Symbol = busy ? IconX : IconCheck;
-  const detail = busy ? "The reader blocks that commit. SQLite raises a lock error. The writer rolls back."
+  const rollback = ending === "context" ? "Python rolls back automatically." : "The writer rolls back.";
+  const detail = busy ? "The reader blocks that commit. SQLite raises a lock error. " + rollback
     : ending === "rollback" ? "No commit is needed. The caller gets the conflict it expected."
     : "With no reader holding a lock, the commit succeeds and the caller gets the conflict.";
   return <div className="lock-console">
@@ -99,15 +100,16 @@ function WriterReplay() {
       <p><b>{total.conflictBusy}</b> raised a lock error</p>
     </div>
     <p>With a <strong>new key</strong>, {total.insertBusy} writers raised a lock error and rolled back.
-      Once the reader left, all {total.retryOnce} committed exactly one new row on the first retry.
-      One writer reached the three-second limit. Its three original rows remained. We couldn’t observe its
-      transaction state and skipped the retry.</p>
+      After the reader left, {total.retryOnce} committed exactly one new row on the first retry.
+      We recorded {total.insertTimeout} timeout at {replay.deadlineMs / 1000} seconds. The three original rows
+      remained. We couldn’t observe the transaction state and skipped the retry.</p>
     <details className="lock-method">
       <summary>How we counted <IconChevronDown aria-hidden size={19}/></summary>
       <p>The original {assignments} assignments included {unavailable} unanswered task.
         The first {groups.initial.writers} writers returned {groups.initial.conflictReported} conflicts and
         raised {groups.initial.conflictBusy} lock errors on the existing key. The other {groups.followUp.writers} functions
-        passed a separate code review before testing. All four returned a conflict. One of those four timed out on the new key.</p>
+        passed a separate code review before testing. That group returned {groups.followUp.conflictReported} conflicts
+        on the existing key and had {groups.followUp.insertTimeout} timeout on the new key.</p>
       <p>Under this optional policy, {total.passed} passed, {total.failed} failed and {total.unknown} stayed unknown.
         The original tasks specified no deadline. The CLI and kit agreed on two Macs using Python {replay.python},
         SQLite {replay.sqlite}, a {replay.journal} journal and a {replay.busyTimeoutMs} ms busy timeout.
@@ -140,7 +142,7 @@ export function Contention({manual, href}) {
         <Command manual={manual}>{command}</Command>
         <Download path="files/writer.zip">Get the editable writer kit (.zip)</Download>
         <Command manual={manual}>python3 try_writer.py --contention</Command>
-        <p>Run in the extracted folder after connecting your writer. The default deadline is three seconds per call.</p>
+        <p>Run in the extracted folder after connecting your writer. The default deadline is {replay.deadlineMs / 1000} seconds per call.</p>
       </div>
     </section>
     <a className="text-link" href={pageHref("release-gate", href)}>Could a retry write twice? Try the release gate <IconArrowRight size={17} aria-hidden/></a>

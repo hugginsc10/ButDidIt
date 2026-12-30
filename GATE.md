@@ -216,8 +216,10 @@ The checker records the transaction state before the worker closes its connectio
 A fresh read-only connection checks committed data, the change log and the fixture
 schema. The report includes the whole row count and up to five row IDs. A connection's
 `total_changes` may include changes that were rolled back. Its transaction statement
-counts are diagnostic only and can include unsuccessful commits. No SQL text, payloads
-or exception messages are copied to the report. Worker stdout and stderr are discarded.
+counts are diagnostic only. The trace looks for a leading `BEGIN`, `COMMIT` or
+`ROLLBACK` token. It includes failed commit attempts and misses aliases such as
+`END`. No SQL text, payloads or exception messages are copied to the report.
+Worker stdout and stderr are discarded.
 
 Start with the default 3,000 ms budget. Use an integer from 500 through 60,000.
 Each worker gets ten seconds to load. The budget then covers the call and
@@ -227,10 +229,15 @@ Keep the fixture's DELETE journal mode. After interruption the checker lets SQLi
 recover a hot rollback journal on the disposable file before the fresh read-only
 check. Missing transaction evidence stays `null` even if the file looks clean.
 
-For CI require exit 0, mode `contention` and status `PASS`. A policy mismatch exits
-1. Missing evidence, a timeout or an execution error exits 2. Inspect each step,
-including `open_transaction`, `reply`, `row_ids` and `reason`. `BUSY` refers to
-a SQLite busy or locked exception. Python 3.10 uses exact message matching when
+For CI require exit 0, mode `contention` and status `PASS`. A policy mismatch
+exits 1. Missing evidence, a timeout or an execution error exits 2. The summary
+gives `ERROR` priority over `UNKNOWN`, then `FAIL`. It reports the first step
+with that status. A timeout can therefore put `UNKNOWN` above a recorded
+failure on the other key. Inspect every step, including `open_transaction`,
+`reply`, `row_ids` and `reason`.
+
+`BUSY` refers to a SQLite busy or locked exception.
+Python 3.10 uses exact message matching when
 the SQLite error code is unavailable. Other failures cannot establish recovery.
 If the kit cannot import its checker, the short setup error includes a hint and
 an empty list of steps. No timing or SQLite settings were established.

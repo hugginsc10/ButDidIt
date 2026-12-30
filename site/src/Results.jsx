@@ -172,7 +172,7 @@ export function Results({task = repeated, choose, href}) {
       <button type="button" className="primary compact" onClick={() => original(repeated)}>Follow each agent</button>
       <button type="button" className="text-link" onClick={() => show(matrix)}>See all {all.runs} runs <IconChevronRight size={18} aria-hidden/></button>
       <a className="text-link" href="#rc19-results">See the newer RC19 sessions <IconChevronRight size={18} aria-hidden/></a>
-      <a className="text-link" href="#contention">Explore the SQLite writer replay <IconChevronRight size={18} aria-hidden/></a>
+      <a className="text-link" href={pageHref("contention", href)}>Explore the SQLite writer replay <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/handoff", href)}>What happened after a stale handoff? RC34 live study and separate replay <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/procedure", href)}>Two empty lists. One missed step. RC34 scripted demo <IconChevronRight size={18} aria-hidden/></a>
       <a className="text-link" href={pageHref("scope/tool-names", href)}>Why did 16 lists differ? RC33 replay <IconChevronRight size={18} aria-hidden/></a>

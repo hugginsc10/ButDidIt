@@ -200,6 +200,15 @@ jobs:
           python "$RUNNER_TEMP/writer/try_writer.py" --demo --contention
           code=0; python "$RUNNER_TEMP/writer/try_writer.py" || code=$?
           test "$code" -eq 2
+          code=0; python "$RUNNER_TEMP/writer/try_writer.py" --contention --json > "$RUNNER_TEMP/missing-writer.json" || code=$?
+          test "$code" -eq 2
+          python - "$RUNNER_TEMP/missing-writer.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_bytes())
+          if (report["mode"], report["reason"]) != ("contention", "not_connected"):
+              raise SystemExit("Expected a disconnected writer")
+          PY
           python dist/butdidit.pyz scope demo stop
           python dist/butdidit.pyz scope demo buried
           python dist/butdidit.pyz scope demo block
@@ -237,7 +246,8 @@ jobs:
   site:
     name: Website and downloadable source
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Both the offline file and hosted build independently exercise the full source suite.
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: site

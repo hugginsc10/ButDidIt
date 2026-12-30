@@ -252,7 +252,7 @@ export function App({initialHref, initialView} = {}) {
   const props = {
     scope: {manual, href: currentHref},
     "one-receipt": {manual, href: currentHref},
-    "release-gate": {manual, timing: route.timing, choose: selectTiming},
+    "release-gate": {manual, timing: route.timing, choose: selectTiming, href: currentHref},
     contention: {manual, href: currentHref},
     pipeline: {manual},
     lab: {manual, task: route.task, choose: selectTask},

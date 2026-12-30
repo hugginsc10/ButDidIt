@@ -163,7 +163,7 @@ The Git tag is `v0.1.0-rc.36` and the Python version is `0.1.0rc36`. Run `--rele
 You need Python 3.10+ with SQLite. With Git and uv, run this tag directly.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.36 butdidit scope demo procedure
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.36 butdidit writer demo --contention
 ```
 
 Or download [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.36/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.36/SHA256SUMS.txt) into one folder.

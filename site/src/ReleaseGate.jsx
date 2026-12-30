@@ -1,7 +1,7 @@
 import { IconArrowRight, IconCheck, IconChevronRight, IconDatabase, IconKey, IconLock, IconX } from "@tabler/icons-react";
 import { Command, CopyButton, Download } from "./Controls.jsx";
 import { Invite } from "./Invite.jsx";
-import { gateTimings, repository, site } from "./links.js";
+import { gateTimings, pageHref, repository, site } from "./links.js";
 import { cases, exportCommand, kit, pair, policies, receiptChecks, replayCommand } from "./retries.js";
 
 function Reads({counts}) {
@@ -28,7 +28,7 @@ function Row({label, runs, draw}) {
   return <tr><th scope="row">{label}</th>{runs.map(run => <td key={run.policy}>{draw(run)}</td>)}</tr>;
 }
 
-function WriterTest({manual}) {
+function WriterTest({manual, href}) {
   return <section className="gate-run gate-keep gate-writer" aria-labelledby="writer-title">
     <div>
       <div className="eyebrow">Your code · Python 3.10+ · SQLite</div>
@@ -41,7 +41,7 @@ function WriterTest({manual}) {
         <span>Expected 1 row · Found 2 · IDs 1 and 2</span>
       </div>
       <a className="text-link" href={repository + "/blob/main/GATE.md#test-your-own-writer"}>Read the writer guide <IconArrowRight size={18} aria-hidden/></a>
-      <a className="text-link" href="#contention">Try the reader-lock demo <IconArrowRight size={18} aria-hidden/></a>
+      <a className="text-link" href={pageHref("contention", href)}>Try the reader-lock demo <IconArrowRight size={18} aria-hidden/></a>
     </div>
     <div className="gate-tools">
       <Download path="files/writer.zip" className="primary">Download writer test (.zip)</Download>
@@ -88,7 +88,7 @@ function CheckReceipts({timing, label, manual}) {
   </details>;
 }
 
-export function ReleaseGate({timing, choose, manual}) {
+export function ReleaseGate({timing, choose, manual, href}) {
   const runs = pair(timing);
   const [label, reason] = cases[timing];
   const single = runs.every(run => run.answer.count === 1 && run.reads.every(n => n === 1));
@@ -160,7 +160,7 @@ export function ReleaseGate({timing, choose, manual}) {
         <CheckReceipts timing={timing} label={label} manual={manual}/>
       </div>
     </section>
-    <WriterTest manual={manual}/>
+    <WriterTest manual={manual} href={href}/>
     <KeepRetry timing={timing} label={label} manual={manual}/>
     <a className="text-link" href={repository + "/blob/main/GATE.md"}>Read the Python integration guide <IconArrowRight size={18} aria-hidden/></a>
     <Invite/>

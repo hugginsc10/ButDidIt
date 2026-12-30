@@ -626,10 +626,10 @@ def verify_source(base, root, records):
         require(json.loads(out)["evidence"] == evidence, "SQLite replay " + scenario)
     tests = {}
     for name in ("tests", "examples"):
-        # The full archive suite includes hundreds of real Git and CLI fixtures.
-        # Give it more time on slower hosts without relaxing individual commands.
+        # The full archive suite can take over five minutes on a Mac. Only the
+        # whole-suite allowance changes. Individual CLI and writer limits stay fixed.
         _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"],
-                     timeout=300 if name == "tests" else 90)
+                     timeout=600 if name == "tests" else 90)
         tests[name] = count_tests(name, err, sys.platform)
     return tests
 

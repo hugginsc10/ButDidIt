@@ -59,7 +59,8 @@ class RetryRegression(unittest.TestCase):
     def compare(self, field, observed):
         for name, expected in EXPECTED.items():
             with self.subTest(database=name):
-                self.assertEqual(observed(self.runs[name]), expected[field])
+                self.assertEqual(observed(self.runs[name]), expected[field],
+                                 f"{TIMING} / {name} / {field}: the replay changed")
 
     def test_observed_reads(self):
         self.compare("reads", lambda run: run["reads"])
@@ -81,6 +82,9 @@ class RetryRegression(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    print("Replay only. A pass means the example matched its expected outcomes.")
+    for name, expected in EXPECTED.items():
+        print(f"  {name}: expected final row IDs {expected['rows']}")
     unittest.main(verbosity=2)
 
 

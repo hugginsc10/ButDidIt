@@ -25,6 +25,11 @@ export function kit(timing) {
   return {path: "files/retry-" + timing + ".zip", file: "test_butdidit_retry_" + timing + ".py"};
 }
 
+export function replayCommand(timing) {
+  if (!gateTimings.includes(timing)) throw new RangeError("Unknown retry timing");
+  return "python3 release-gate.pyz --timing " + timing;
+}
+
 // The check command only answers for the saved reads. Keep the gate and final count apart from it.
 export function receiptChecks(timing) {
   return pair(timing).map(run => ({

@@ -22,6 +22,8 @@ Are we running on evidence or vibes?
 
 [Try your own chat](https://hugginsc10.github.io/ButDidIt/one-receipt/) · [Watch a 30-second demo](#the-hidden-backup) · [See real agent results](https://hugginsc10.github.io/ButDidIt/#results) · [Run your own pilot](PILOT.md)
 
+**Would your code write it twice?** [Move a retry past the commit](https://hugginsc10.github.io/ButDidIt/#release-gate) or [test your own SQLite writer](GATE.md#test-your-own-writer).
+
 ## The hidden backup
 
 A search reports zero backups. One was there the whole time.
@@ -46,19 +48,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc34. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc35. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.34 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.35 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.34/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.34/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.35/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.35/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc34 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.34) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc35 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.35) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -277,7 +279,17 @@ One lost reply can hide zero rows, one row or two. These scripted examples make 
 python3 butdidit.pyz lab demo
 ```
 
-The [release gate](GATE.md) goes further for one local database. It reads the rows again and records the approval in the same transaction. [Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or [run it locally](EXAMPLES.md#try-the-release-gate). You can also download the retry you chose as [a test for your repository](GATE.md#keep-a-retry-as-a-test).
+The [release gate](GATE.md) reads the rows again and records the approval in the same SQLite transaction. [Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or [run it locally](EXAMPLES.md#try-the-release-gate). The [replay test](GATE.md#keep-a-retry-as-a-test) passes when it reproduces the selected example, including an expected duplicate.
+
+**Make a duplicate fail your build.** [Download the writer kit](https://hugginsc10.github.io/ButDidIt/files/writer.zip) or create it with the CLI.
+
+```sh
+python3 butdidit.pyz writer init my-retry
+cd my-retry
+python3 try_writer.py --demo
+```
+
+The demo shows a duplicate on delivery two and a safe retry. Replace `write()` in `try_writer.py` with your trusted SQLite code. Run `python3 try_writer.py` without the demo flag. A fresh connection checks committed rows after each delivery. The untouched starter exits 2. [See all four checks and CI exit codes](GATE.md#test-your-own-writer).
 
 ## See how real agents did
 
@@ -337,6 +349,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc34 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc35 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

@@ -33,4 +33,6 @@ Unittest and pytest can both discover the test file. It expects ButDidIt $versio
 
 The packaged gate still behaves this way on your Python and SQLite. It does not test your own service, database or collector. The retry is scripted, and a release here is one local row. To protect a real write, start with the [integration guide](https://github.com/hugginsc10/ButDidIt/blob/main/GATE.md).
 
+To make a duplicate fail your build, [test your own SQLite writer](https://github.com/hugginsc10/ButDidIt/blob/main/GATE.md#test-your-own-writer). That separate check always retries after commit.
+
 [See this retry online](https://hugginsc10.github.io/ButDidIt/#release-gate/$timing) · MIT license in LICENSE

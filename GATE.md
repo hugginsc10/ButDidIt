@@ -79,6 +79,73 @@ legacy INSERTED PERMIT 2 WITHHELD
 unique REPLAYED PERMIT 1 RECORDED
 ```
 
+## Test your own writer
+
+Use this check when your code promises to store one row per operation even if a service
+retries the write. The test uses a new, disposable SQLite database. It requires Python
+3.10+ with SQLite. It runs offline without an agent or credentials.
+
+**Start with an example.** Extract [writer.zip](https://hugginsc10.github.io/ButDidIt/files/writer.zip)
+and run `python3 try_writer.py --demo` in the extracted folder. You can also use the
+CLI to see the examples and create the same four files in a new folder.
+
+```sh
+python3 butdidit.pyz writer demo
+python3 butdidit.pyz writer init my-retry
+```
+
+The demo succeeds when the append-only writer produces a duplicate and the reference writer passes.
+Here is what the first failure looks like.
+
+```text
+FAIL   DUPLICATE WRITE
+  1. first write [order-7]  expected 1 total, observed 1 (row IDs: 1)
+  2. retry after commit [order-7]  expected 1 total, observed 2 (row IDs: 1, 2)
+Reuse the committed row when the business key and payload match.
+```
+
+**Connect your writer.** Open `try_writer.py` in the new folder. Replace the body of
+`write(db, key, payload)` with a call to your trusted code. Use the supplied connection.
+The table allows repeats so that you can see what your writer does. It has
+`id INTEGER PRIMARY KEY AUTOINCREMENT`, `business_key TEXT NOT NULL` and
+`payload BLOB NOT NULL`. Its name is `deliveries`. Use the text key and payload bytes
+as supplied. Commit or roll back and leave the connection open for the harness to close.
+
+| Delivery | Required result |
+| --- | --- |
+| First write | Commit one row with the supplied key and payload. |
+| Same key and payload after commit | Keep that same row, including its ID. |
+| Different key, same payload | Store the new operation too. The table now holds two rows. |
+| Original key with changed bytes | Preserve both rows and return the exact string `CONFLICT`. |
+
+No other return value proves a write. For an application that signals a conflict with an
+exception, translate only that specific condition to `CONFLICT` in your wrapper. See
+`reference_writer` in `writer_check.py` for a working example. Keep both Python files
+and the license together in your repository.
+
+**Run your check.** From that folder, use `python3 try_writer.py` or
+`python3 try_writer.py --json`. Omit `--demo` in CI. A successful user report has
+`mode` equal to `writer` and `status` equal to `PASS`.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | All four deliveries passed. |
+| 1 | A check failed. Inspect the first failing delivery, total row count and row IDs. |
+| 2 | Setup, execution or inspection failed. The unconnected starter returns this code. |
+
+Treat any unexpected exit or missing report as a failure. The test stops at the first
+problem. If a callback raises after committing, check the observed rows before retrying.
+Use `from butdidit.writer import check_writer` to call `check_writer(write)` directly.
+It returns the report with `status`, `reason`, `hint` and `steps`. Row IDs are limited
+to the first three per step. Counts cover the whole fixture.
+
+**Limits.** The harness opens an independent reader after every callback. SQLite
+triggers record changes so a replacement can fail even if the ID is reused. The writer
+runs in the same Python process with your permissions. Use trusted code that leaves the
+fixture schema and triggers intact. Keep production connections and external services
+out of the callback. The test checks one sequential delivery pattern. It does not
+establish safety under concurrency, test a live service or verify an agent's report.
+
 ## Keep a retry as a test
 
 The demo can also run one retry timing against both databases. Choose `clean`, `seen`, `before`, `during`, `after` or `conflict`.

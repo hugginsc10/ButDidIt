@@ -7,7 +7,7 @@ Every example here is scripted and works offline in temporary folders. Commands 
 You need Python 3.10+ with SQLite. Git searches, `audit` and the lab also need Git 2.29+.
 
 - **Single file.** Download [butdidit.pyz](https://hugginsc10.github.io/ButDidIt/files/butdidit.pyz) and run it with `python3`.
-- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.34` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
+- **uv and Git.** Put `uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.35` before `butdidit`. The tag keeps you on one version. Use `@main` instead to follow the latest changes, or a full commit ID to pin exact source.
 - **Source checkout.** Run `python3 -m butdidit` from the root. No install is needed.
 - **Another Python project.** Run `python3 -m pip install .` from the source root in an activated virtual environment. Pip may need network access to fetch the build backend. The `examples/` and demo scripts stay in the source tree.
 
@@ -147,13 +147,20 @@ The original example, `python3 -m examples.git_scan . butdidit`, still works and
 
 ## Try the release gate
 
+To check your own Python function, use the [SQLite writer kit](GATE.md#test-your-own-writer).
+Run `python3 -m butdidit writer demo` to compare the two built-in writers, then
+`python3 -m butdidit writer init my-retry` to get a local test.
+
 **Three clean reads. Two rows.** A caller checks a write three times and gets the same answer every time. A service retries the write just before approval. Should the release go through?
 
 [Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or download [release-gate.pyz](https://hugginsc10.github.io/ButDidIt/files/release-gate.pyz) and run it from its folder with Python 3.10+ and SQLite. No installation, network or model required.
 
 ```sh
-python3 release-gate.pyz
+python3 release-gate.pyz --timing after
 ```
+
+This selects **After commit**. Both gates approve. Only the unique key keeps the final count
+at one. Run `python3 release-gate.pyz` without a timing to see all six comparisons.
 
 One [scripted caller](examples/release_gate.py) runs against two temporary databases. Both use the gate. The first allows repeat writes. The second enforces one row per business key, returns the original effect for identical requests and rejects conflicting data.
 

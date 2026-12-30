@@ -26,7 +26,7 @@ export function kit(timing) {
 }
 
 export function replayCommand(timing) {
-  if (!gateTimings.includes(timing)) throw new RangeError("Unknown retry timing");
+  if (typeof timing !== "string" || !Object.hasOwn(cases, timing)) throw new RangeError("Unknown retry timing");
   return "python3 release-gate.pyz --timing " + timing;
 }
 

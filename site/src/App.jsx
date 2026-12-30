@@ -77,7 +77,7 @@ function Header({section, href}) {
 function Hero({watch, href}) {
   return <section className="hero" aria-labelledby="question">
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
-    <a className="lock-entry" href={pageHref("contention", href)}><b>New demo</b> No rows changed. Why the lock error? <span aria-hidden>→</span></a>
+    <a className="lock-entry" href={pageHref("contention", href)}><b>New demo</b> <span>No rows changed. Why the lock error?</span> <span aria-hidden>→</span></a>
     <h1 id="question">Check what <br className="phone"/>your AI agent <br/><strong>actually did.</strong></h1>
     <p className="subhead">ButDidIt is a free, open-source Python CLI and library. It compares an agent’s claim with records of its tool calls.</p>
     <dl className="hero-example" aria-label="Example">

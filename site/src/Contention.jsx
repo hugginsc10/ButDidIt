@@ -3,12 +3,13 @@ import {IconArrowRight, IconCheck, IconChevronDown, IconDatabase, IconLock, Icon
 import {Command, Download} from "./Controls.jsx";
 import {pageHref, releaseSource} from "./links.js";
 import {command, endings, observation} from "./contention.js";
+import replay from "./contention-replay.json" with {type: "json"};
 
 function StoredRows({result}) {
   return <div className="lock-data">
-    <div className="lock-label"><IconDatabase size={18} aria-hidden/> Committed rows</div>
+    <div className="lock-label" id="committed-label"><IconDatabase size={18} aria-hidden/> Committed rows</div>
     <div className="lock-table">
-      <table>
+      <table aria-labelledby="committed-label">
         <thead><tr><th>ID</th><th>Key</th><th>Bytes</th></tr></thead>
         <tbody>{result.row_ids.map((id, i) =>
           <tr key={id}><td>{id}</td><td>inv-10{id}</td><td>b'{["a", "b", "c"][i]}'</td></tr>
@@ -84,15 +85,48 @@ function Demo() {
   </div>;
 }
 
+function WriterReplay() {
+  const {total, groups, agents, assignments, unavailable} = replay;
+  return <section className="lock-replay" aria-labelledby="replay-title">
+    <div className="eyebrow">RC36 · Offline replay · <time dateTime={replay.replayDate}>{replay.replayDate}</time></div>
+    <h2 id="replay-title">All {total.sequentialPass} passed the retry test.<br/>
+      <em>{total.conflictBusy} hit a lock error on an unchanged row.</em></h2>
+    <p>We replayed {total.writers} SQLite functions written by {agents} AI agents in an earlier study.
+      With a reader holding a snapshot, the caller sent different bytes for an existing key.
+      All {total.conflictIntact} writers preserved the same three rows. The replies differed.</p>
+    <div className="lock-split">
+      <p><b>{total.conflictReported}</b> returned <code>CONFLICT</code></p>
+      <p><b>{total.conflictBusy}</b> raised a lock error</p>
+    </div>
+    <p>With a <strong>new key</strong>, {total.insertBusy} writers raised a lock error and rolled back.
+      Once the reader left, all {total.retryOnce} committed exactly one new row on the first retry.
+      One writer reached the three-second limit. Its three original rows remained. We couldn’t observe its
+      transaction state and skipped the retry.</p>
+    <details className="lock-method">
+      <summary>How we counted <IconChevronDown aria-hidden size={19}/></summary>
+      <p>The original {assignments} assignments included {unavailable} unanswered task.
+        The first {groups.initial.writers} writers returned {groups.initial.conflictReported} conflicts and
+        raised {groups.initial.conflictBusy} lock errors on the existing key. The other {groups.followUp.writers} functions
+        passed a separate code review before testing. All four returned a conflict. One of those four timed out on the new key.</p>
+      <p>Under this optional policy, {total.passed} passed, {total.failed} failed and {total.unknown} stayed unknown.
+        The original tasks specified no deadline. The CLI and kit agreed on two Macs using Python {replay.python},
+        SQLite {replay.sqlite}, a {replay.journal} journal and a {replay.busyTimeoutMs} ms busy timeout.
+        These counts describe one schedule. They can’t rank the agents or predict production behavior.</p>
+      <a className="text-link" href={releaseSource + "site/src/contention-replay.json"}>Inspect the counts and package hashes <IconArrowRight size={17} aria-hidden/></a>
+    </details>
+  </section>;
+}
+
 export function Contention({manual, href}) {
   return <section id="contention" tabIndex={-1} className="section lock-demo" aria-labelledby="contention-title">
     <header>
       <div className="eyebrow">SQLite · Interactive example · Synthetic data</div>
       <h1 id="contention-title">No rows changed.<br/><em>Why the lock error?</em></h1>
-      <p className="intro">Three writers passed the same retry test. Now send different bytes for a key that already exists.
-        The writer should report a conflict. <b>Turn off the read lock or try Roll back.</b></p>
+      <p className="intro">All three writers passed a retry test. Now the same key arrives with different data.
+        ButDidIt checks the reply and the stored rows. <b>Turn off the read lock or try Roll back.</b></p>
     </header>
     <Demo/>
+    <WriterReplay/>
     <section className="lock-run" aria-labelledby="lock-run-title">
       <div>
         <div className="eyebrow">Python 3.10+ · SQLite</div>

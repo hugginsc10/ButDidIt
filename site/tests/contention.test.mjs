@@ -1,9 +1,42 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import replay from "../src/contention-replay.json" with {type: "json"};
 import {test} from "node:test";
 import {command, endings, observation} from "../src/contention.js";
 import {pageHref, readPage, site} from "../src/links.js";
 import {openPages, text} from "./render.mjs";
+
+test("the frozen replay separates the first group, follow-up and missing reply", () => {
+  assert.equal(replay.agents, 4);
+  assert.equal(replay.assignments, 48);
+  assert.equal(replay.unavailable + replay.total.writers, replay.assignments);
+  const {initial, followUp} = replay.groups;
+  for (const [name, n] of Object.entries(replay.total)) {
+    assert.equal(initial[name] + followUp[name], n, name);
+  }
+  for (const row of [initial, followUp, replay.total]) {
+    assert.equal(row.sequentialPass, row.writers);
+    assert.equal(row.conflictIntact, row.writers);
+    assert.equal(row.conflictReported + row.conflictBusy, row.writers);
+    assert.equal(row.insertBusy + row.insertTimeout, row.writers);
+    assert.equal(row.insertIntact, row.writers);
+    assert.equal(row.retryOnce, row.insertBusy);
+    assert.equal(row.passed + row.failed + row.unknown, row.writers);
+  }
+  assert.deepEqual([initial.writers, initial.passed, initial.failed, initial.unknown], [43, 20, 23, 0]);
+  assert.deepEqual([followUp.writers, followUp.passed, followUp.failed, followUp.unknown], [4, 3, 0, 1]);
+  assert.deepEqual([replay.total.conflictReported, replay.total.conflictBusy, replay.total.retryOnce], [24, 23, 46]);
+  // Later releases keep this historical result, including the hashes of the packages tested.
+  const meta = JSON.parse(readFileSync(new URL("../.generated/toolkit.json", import.meta.url), "utf8"));
+  assert.equal(replay.version, "0.1.0rc36");
+  if (meta.tag === "v0.1.0-rc.36") {
+    for (const [file, digest] of [["butdidit.pyz", replay.cliSha256], ["writer.zip", replay.writerZipSha256]]) {
+      const bytes = readFileSync(new URL("../public/files/" + file, import.meta.url));
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), digest);
+    }
+  }
+});
 
 test("only the reader changes in all three paired conflicts", () => {
   assert.deepEqual(Object.keys(endings), ["commit", "context", "rollback"]);
@@ -44,6 +77,11 @@ test("the demo renders a real conflict, an observable result and both downloads"
     const markup = render({manual() {}});
     const copy = text(markup);
     assert.match(copy, /Synthetic data/);
+    assert.match(copy, /Offline replay/);
+    assert.match(copy, /All 47 passed the retry test/);
+    assert.match(copy, /23 hit a lock error/);
+    assert.match(copy, /23 passed, 23 failed and 1 stayed unknown/);
+    assert.ok(markup.includes("site/src/contention-replay.json"));
     assert.match(copy, /Caller expected CONFLICT BUSY/);
     assert.match(copy, /0 rows changed Transaction closed/);
     assert.match(markup, /role="switch" aria-label="Hold a read lock" aria-checked="true"/);

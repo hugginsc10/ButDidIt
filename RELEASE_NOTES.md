@@ -16,6 +16,12 @@ Three synthetic writers pass the original sequential check. With a reader holdin
 - The check reports transaction state before cleanup and reads back committed rows after exit. The default per-call deadline is 3 seconds. Use `--deadline-ms` to change it. Unobserved state stays unknown.
 - Only run trusted code. The workers have your permissions. Keep production connections disconnected. The default sequential writer check and earlier receipt decisions are unchanged.
 
+### The 47-writer replay
+
+We replayed 47 saved SQLite functions from four agents. The original retry check passed all 47. With a reader holding a snapshot, 24 returned the requested conflict and 23 raised a lock error on the unchanged row. For a new key, 46 raised a lock error, rolled back and committed exactly once after release. One hit the three-second limit and received no retry.
+
+The optional policy gave 23 passes, 23 failures and one unknown. That deadline was absent from the original tasks. The [aggregate results and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/contention-replay.json) separate the initial 43 writers from the four cleared for later testing. This offline replay describes one schedule. It cannot rank the agents.
+
 ## Earlier in RC35 · Would your code write it twice?
 
 A simulated agent sees one row on three reads. [Move the retry to After commit](https://hugginsc10.github.io/ButDidIt/#release-gate/after). Both databases approve the release. Only the unique key keeps the retry from adding another row.

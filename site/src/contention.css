@@ -7,10 +7,11 @@
   font-size:clamp(14px,1.1vw,17px);font-weight:550;letter-spacing:-.018em
 }
 .lock-entry b {font:600 .85em var(--mono);text-transform:uppercase;color:var(--lime);white-space:nowrap}
-.lock-entry span {color:var(--lime);font-size:1.3em}
+.lock-entry span:first-of-type {text-wrap:balance}
+.lock-entry span[aria-hidden] {color:var(--lime);font-size:1.3em}
 .lock-entry:hover {border-color:var(--lime)}
 .lock-demo.section {max-width:1080px;margin-top:0;padding-top:clamp(20px,2vw,32px);border:0;overflow-wrap:anywhere}
-.lock-demo h1 {font-size:clamp(36px,5.25vw,78px);letter-spacing:-.055em;margin:.18em 0 .25em;line-height:1.01}
+.lock-demo h1 {font-size:clamp(34px,5.25vw,78px);letter-spacing:-.042em;margin:.18em 0 .25em;line-height:1.04;text-wrap:balance}
 .lock-demo .intro {max-width:44em;font-size:clamp(17px,1.42vw,22px)}
 .lock-console {
   --inset:clamp(16px,2.35vw,34px);margin-top:clamp(22px,2vw,36px);
@@ -66,7 +67,19 @@
 .lock-recovery ol {list-style:none;display:grid;gap:12px;grid-template-columns:1fr 1fr;padding:0;margin:16px 0 22px}
 .lock-recovery li {display:grid;gap:6px;border-left:2px solid var(--purple);padding-left:14px;color:var(--gray)}
 .lock-recovery li:last-child {border-color:var(--lime)}
-.lock-run,.lock-study {margin:clamp(48px,5vw,80px) 0 30px;gap:clamp(20px,4vw,62px)}
+.lock-run,.lock-replay {margin:clamp(48px,5vw,80px) 0 30px;gap:clamp(20px,4vw,62px)}
+.lock-replay h2 {margin:.35em 0 .5em;line-height:1.1;letter-spacing:-.04em;text-wrap:balance}
+.lock-replay h2 em {color:var(--coral);font-style:normal}
+.lock-demo .lock-replay p {max-width:74ch;font-size:clamp(16px,1.4vw,20px);line-height:1.55}
+.lock-split {display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}
+.lock-demo .lock-split p {border-top:3px solid var(--lime);padding-top:10px;margin:0}
+.lock-demo .lock-split p:last-child {border-color:var(--coral)}
+.lock-split b {display:block;font:620 clamp(36px,4.4vw,66px)/1.2 var(--mono);color:var(--white)}
+.lock-method {margin-top:14px}
+.lock-method summary {display:flex;align-items:center;gap:8px;color:var(--lime);font-weight:600;min-height:48px;cursor:pointer}
+.lock-method[open] summary svg {transform:rotate(180deg)}
+.lock-method summary:focus-visible {outline:2px solid var(--lime);outline-offset:-2px}
+.lock-demo .lock-method p {margin:7px 0 14px;font-size:clamp(15px,1.16vw,18px)}
 .lock-demo h2 {font-size:clamp(35px,3.7vw,54px)}
 .lock-demo .text-link {max-width:100%;gap:8px}
 .lock-demo .text-link svg {flex-shrink:0}
@@ -94,4 +107,7 @@
   .lock-entry {text-align:left;line-height:1.3;border-radius:16px;gap:8px}
   .lock-verdict {font-size:clamp(34px,10.6vw,50px)}
   .lock-demo .eyebrow {letter-spacing:.02em;font-size:12px}
+  .lock-split {gap:10px}
+  .lock-demo .lock-split p {font-size:15px}
+  .lock-demo .lock-replay h2 {font-size:clamp(27px,7vw,35px)}
 }

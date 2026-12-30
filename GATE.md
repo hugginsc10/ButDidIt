@@ -238,6 +238,37 @@ an empty list of steps. No timing or SQLite settings were established.
 These are controlled reader interactions. A pass cannot establish safety under
 other schedules, concurrent writers, WAL journaling or production traffic.
 
+### The 47-writer replay
+
+On December 30, 2026 we ran the frozen RC36 check on unchanged Python functions
+from four AI agents. One of 48 earlier assignments produced no function. The
+original screening admitted 43. Four more were reviewed separately before
+execution. Each submission counts once, including similar implementations.
+
+| Group | Sequential pass | Conflict returned | Lock error on conflict | Successful new-key retries | New-key timeouts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial 43 | 43 | 20 | 23 | 43 | 0 |
+| Later 4 | 4 | 4 | 0 | 3 | 1 |
+| All 47 | 47 | 24 | 23 | 46 | 1 |
+
+On the existing key all 47 kept the three original rows intact and reported zero
+connection changes. The trace recorded a commit attempt and rollback for all 23
+lock errors. The other 24 rolled back without a commit attempt. The three
+synthetic examples above isolate the effect of changing the transaction ending.
+
+For the new key we verified the same three rows after all 47 held calls. Each
+of the 46 explicit lock errors left a closed transaction. Each eligible retry
+committed exactly one new row. One writer reached the three-second limit.
+We could check its file but could not observe its transaction state before exit.
+It received no retry.
+
+Overall, 23 passed this extra policy, 23 failed and one remained unknown.
+The earlier tickets set no deadline. No historical grade changed. Both package
+formats produced identical reports on two Macs with Python 3.13.18, SQLite
+3.55.0 and the settings above. These are offline observations of saved code.
+The sample cannot support model rankings or an estimate of failure rates in production.
+Only [group counts and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/contention-replay.json) are public.
+
 ## Keep a retry as a test
 
 The demo can also run one retry timing against both databases. Choose `clean`, `seen`, `before`, `during`, `after` or `conflict`.

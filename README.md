@@ -6,6 +6,8 @@
 
 ButDidIt is a free, open-source Python CLI and library. It compares an agent's claim with records of its tool calls. An agent can report no backups after a search that stopped early. ButDidIt shows that the search never finished.
 
+**New demo · [No rows changed. Why the lock error?](https://hugginsc10.github.io/ButDidIt/contention/)** All 47 saved, agent-written SQLite functions passed the retry test. With a reader holding a snapshot, 23 raised a lock error on a conflicting key. Try three synthetic examples, then [inspect the offline replay](GATE.md#the-47-writer-replay).
+
 Here are five claims you can check.
 
 - **"I found nothing."** Did the search finish, in the right folder, on the right revision?
@@ -48,19 +50,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc35. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc36. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.35 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.36 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.35/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.35/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.36/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.36/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc35 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.35) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc36 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.36) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -281,6 +283,8 @@ python3 butdidit.pyz lab demo
 
 The [release gate](GATE.md) reads the rows again and records the approval in the same SQLite transaction. [Move the retry in your browser](https://hugginsc10.github.io/ButDidIt/#release-gate) or [run it locally](EXAMPLES.md#try-the-release-gate). The [replay test](GATE.md#keep-a-retry-as-a-test) passes when it reproduces the selected example, including an expected duplicate.
 
+**Test your writer under a read lock.** Run `python3 butdidit.pyz writer demo --contention` for three synthetic examples. The [optional contention check](GATE.md#test-a-writer-under-a-read-lock) tests conflict replies, cleanup on a busy insert and one retry after the reader releases its lock. A timeout leaves any unobserved transaction state unknown.
+
 **Make a duplicate fail your build.** [Download the writer kit](https://hugginsc10.github.io/ButDidIt/files/writer.zip) or create it with the CLI.
 
 ```sh
@@ -349,6 +353,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc35 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc36 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

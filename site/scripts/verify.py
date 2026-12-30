@@ -28,7 +28,8 @@ MACOS_ONLY = [[f"{test} ({owner.format(test)}) ... skipped 'macOS sandbox requir
               for owner in ("test_agent.Versions", "test_agent.Versions.{}")]
 
 
-SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "lab", "results", "one-receipt", "scope")
+SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "contention",
+            "lab", "results", "one-receipt", "scope")
 
 
 def require(condition, label):
@@ -96,6 +97,10 @@ def verify_indexable_seo(root, home_html):
                         and 'href="#scope/stop-study"' in html and 'id="scope-stop-study"' in html
                         and 'scope demo stop' in html and 'download="stop-retried.json"' in html
                         and 'href="../files/butdidit.pyz"' in html, "missing scope demo or CLI")
+            if slug == "contention":
+                require('href="../files/butdidit.pyz"' in html and 'href="../files/writer.zip"' in html
+                        and "writer demo --contention" in html and "contention-replay.json" in html,
+                        "missing SQLite reader demo, replay or downloads")
             if slug == "one-receipt":
                 require('href="../files/one-receipt.zip"' in html and 'href="../#your-chat"' in html,
                         "chat demo links must resolve outside the subpage")
@@ -231,6 +236,8 @@ def verify_writer(base, root):
     folder = extract_kit(base, root / "files/writer.zip", "writer", members)
     require(members["writer_check.py"] == (SITE.parent / "butdidit/writer.py").read_bytes(),
             "Wrong writer module")
+    require(members["writer_contention.py"] == (SITE.parent / "butdidit/contention.py").read_bytes(),
+            "Wrong contention module")
     require(members["LICENSE"] == (SITE.parent / "LICENSE").read_bytes(), "Wrong writer license")
     out, _ = run(folder, ["try_writer.py", "--demo", "--json"])
     demo = json.loads(out)
@@ -239,6 +246,15 @@ def verify_writer(base, root):
             demo["reference"]["status"] == "PASS", "Writer demo results")
     out, _ = run(folder, ["try_writer.py", "--json"], 2)
     require(json.loads(out)["reason"] == "not_connected", "Unconnected writer passed")
+    out, _ = run(folder, ["try_writer.py", "--contention", "--demo", "--json"])
+    held = json.loads(out)
+    require(held == json.loads((SITE / ".generated/contention.json").read_bytes()),
+            "Reader-lock recording differs from the downloaded kit")
+    require(held["mode"] == "contention_demo" and held["reproduced"] and
+            held["examples"]["context"]["contention"]["reason"] == "conflict_busy" and
+            held["examples"]["rollback"]["contention"]["status"] == "PASS", "Reader-lock examples")
+    out, _ = run(folder, ["try_writer.py", "--contention", "--json"], 2)
+    require(json.loads(out)["reason"] == "not_connected", "Unconnected reader-lock check passed")
 
 
 def verify_retries(base, root, version):
@@ -432,7 +448,7 @@ def verify_source(base, root, records):
                  src / "PILOT.md", src / "CI.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
-                          SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
+                          SITE_URL + "contention/", SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
                           SITE_URL + "scope/#scope/receipts", SITE_URL + "scope/#scope/study",
                           SITE_URL + "scope/#scope/stop", SITE_URL + "scope/#scope/stop-study",
                           SITE_URL + "scope/#scope/buried", SITE_URL + "scope/#scope/block",
@@ -450,6 +466,7 @@ def verify_source(base, root, records):
                           SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
                           release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
                               "CONTRIBUTING.md", "GATE.md", "GATE.md#test-your-own-writer",
+                              "GATE.md#test-a-writer-under-a-read-lock", "site/src/contention-replay.json",
                               "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md",
                               "SCOPE.md#boolean-options-in-python", "SCOPE.md#live-study-design",
                               "SCOPE.md#check-an-immediate-stop", "SCOPE.md#immediate-stop-study",
@@ -609,10 +626,10 @@ def verify_source(base, root, records):
         require(json.loads(out)["evidence"] == evidence, "SQLite replay " + scenario)
     tests = {}
     for name in ("tests", "examples"):
-        # The full archive suite includes hundreds of real Git and CLI fixtures.
-        # Give it more time on slower hosts without relaxing individual commands.
+        # The full archive suite can take over five minutes on a Mac. Only the
+        # whole-suite allowance changes. Individual CLI and writer limits stay fixed.
         _, err = run(src, ["-m", "unittest", "discover", "-s", name, "-v"],
-                     timeout=300 if name == "tests" else 90)
+                     timeout=600 if name == "tests" else 90)
         tests[name] = count_tests(name, err, sys.platform)
     return tests
 

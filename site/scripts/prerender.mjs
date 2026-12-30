@@ -99,6 +99,15 @@ const pages = [
       "Move a delayed retry across a SQLite release gate and compare legacy versus unique business-key destinations, with downloadable paired Python regression tests.",
   },
   {
+    slug: "contention",
+    component: ["Contention.jsx", "Contention"],
+    chunkPrefix: "Contention-",
+    name: "SQLite reader-lock demo",
+    title: "No rows changed. Why the lock error? · ButDidIt?",
+    description:
+      "Compare three SQLite writers with and without a reader. See how a commit can fail on unchanged data and try the same check on your Python writer.",
+  },
+  {
     slug: "lab",
     component: ["Lab.jsx", "AgentLab"],
     chunkPrefix: "Lab-",

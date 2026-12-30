@@ -24,6 +24,7 @@ const pages = {
   scope: ["Did your AI agent stay in scope? · ButDidIt?", "scope check"],
   "one-receipt": ["One search. Two replies. · ButDidIt?", "chat example"],
   "release-gate": ["SQLite release gate and delayed retry demo · ButDidIt?", "release gate"],
+  contention: ["No rows changed. Why the lock error? · ButDidIt?", "SQLite reader demo"],
   lab: ["Agent lab: Git search and SQLite write tasks · ButDidIt?", "agent lab"],
   results: ["Real agent results · ButDidIt?", "results"],
   challenge: ["Would you approve it? 10-case AI agent challenge · ButDidIt?", "challenge"],
@@ -76,6 +77,7 @@ function Header({section, href}) {
 function Hero({watch, href}) {
   return <section className="hero" aria-labelledby="question">
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
+    <a className="lock-entry" href={pageHref("contention", href)}><b>New demo</b> <span>No rows changed. Why the lock error?</span> <span aria-hidden>→</span></a>
     <h1 id="question">Check what <br className="phone"/>your AI agent <br/><strong>actually did.</strong></h1>
     <p className="subhead">ButDidIt is a free, open-source Python CLI and library. It compares an agent’s claim with records of its tool calls.</p>
     <dl className="hero-example" aria-label="Example">
@@ -250,7 +252,8 @@ export function App({initialHref, initialView} = {}) {
   const props = {
     scope: {manual, href: currentHref},
     "one-receipt": {manual, href: currentHref},
-    "release-gate": {manual, timing: route.timing, choose: selectTiming},
+    "release-gate": {manual, timing: route.timing, choose: selectTiming, href: currentHref},
+    contention: {manual, href: currentHref},
     pipeline: {manual},
     lab: {manual, task: route.task, choose: selectTask},
     results: {task: route.task, choose: selectResult, href: currentHref},

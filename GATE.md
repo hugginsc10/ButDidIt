@@ -87,7 +87,7 @@ retries the write. The test uses a new, disposable SQLite database. It requires 
 
 **Start with an example.** Extract [writer.zip](https://hugginsc10.github.io/ButDidIt/files/writer.zip)
 and run `python3 try_writer.py --demo` in the extracted folder. You can also use the
-CLI to see the examples and create the same four files in a new folder.
+CLI to see the examples and create the same five files in a new folder.
 
 ```sh
 python3 butdidit.pyz writer demo
@@ -120,7 +120,7 @@ as supplied. Commit or roll back and leave the connection open for the harness t
 
 No other return value proves a write. For an application that signals a conflict with an
 exception, translate only that specific condition to `CONFLICT` in your wrapper. See
-`reference_writer` in `writer_check.py` for a working example. Keep both Python files
+`reference_writer` in `writer_check.py` for a sequential example. Keep all three Python files
 and the license together in your repository.
 
 **Run your check.** From that folder, use `python3 try_writer.py` or
@@ -142,7 +142,7 @@ rows for the current key even when their IDs are outside that sample.
 For callback errors, `error_type` gives a standard category such as `TypeError`.
 The report omits exception messages. With `--json`, ordinary prints from the callback
 go to stderr. Avoid printing sensitive data. A missing helper returns `setup_error`
-with exit 2. Keep both files together and enable local imports.
+with exit 2. Keep the files together and enable local imports.
 
 **Limits.** The harness opens an independent reader after every callback. SQLite
 triggers record changes so a replacement can fail even if the ID is reused. The writer
@@ -150,6 +150,131 @@ runs in the same Python process with your permissions. Use trusted code that lea
 fixture schema and triggers intact. Keep production connections and external services
 out of the callback. The test checks one sequential delivery pattern. It does not
 establish safety under concurrency, test a live service or verify an agent's report.
+
+## Test a writer under a read lock
+
+Two functions can both preserve the original row and still give the caller different
+answers. A writer reserves a write transaction with `BEGIN IMMEDIATE`, finds the key
+with different bytes, then tries to commit. Even with zero changed rows, a reader
+holding a snapshot can make that commit fail. A normal exit from Python’s `with db:`
+can also attempt a commit. In this fixture, rolling back the unchanged transaction
+first lets the caller receive `CONFLICT`.
+
+[Compare the transaction endings](https://hugginsc10.github.io/ButDidIt/contention/)
+or run three synthetic examples. Each passes the original sequential check.
+
+```sh
+python3 butdidit.pyz writer demo --contention
+```
+
+The demo exits 0 if it reproduces both lock errors, the expected conflict and
+all three recoveries. The `--json` report has mode `contention_demo`. It never
+loads your writer.
+
+### Try your code
+
+Use trusted test code only. The file runs with your permissions and environment.
+A worker process bounds execution time. It cannot protect your files or network.
+Disconnect production services. Define `write(db, key, payload)` at the top level
+and guard any entry point with `if __name__ == "__main__":`. Each call loads the
+file afresh. Keep imports and setup free of external side effects.
+
+From the [writer kit](https://hugginsc10.github.io/ButDidIt/files/writer.zip),
+replace the placeholder in `try_writer.py`. Run both tests separately.
+
+```sh
+python3 try_writer.py --json
+python3 try_writer.py --contention --deadline-ms 3000 --json
+```
+
+For an existing file, use `python3 butdidit.pyz writer contention my_writer.py --json`.
+In Python, call `check_contention("my_writer.py", deadline_ms=3000)` from
+`butdidit.contention`. The API takes a file path so a stuck call can be stopped.
+The default sequential check still accepts a callable and has no deadline.
+
+### What counts as a pass
+
+This optional policy uses temporary SQLite files with DELETE journaling, a 150 ms
+SQLite busy timeout and a separate per-call budget. A read transaction holds a
+snapshot of three seeded rows while each of the first two calls runs. The two
+calls start from separate files. Only the recovery uses the same file as the insert.
+
+| Call | Required reply | Independently observed after exit |
+| --- | --- | --- |
+| Existing key, different bytes | Return exactly `CONFLICT`. | All three original rows, IDs and bytes unchanged. |
+| New key, reader still present | Roll back and let SQLite's busy or locked error propagate. | Same three original rows. |
+| Same new key after reader release | Return normally without `CONFLICT`. | Original three rows plus one new row with the requested bytes. |
+
+Leave the writer connection usable with no open transaction. On a conflict,
+finish the transaction before returning. On a busy insert, roll back before
+re-raising. The harness retries the new key **once**, on a fresh connection,
+only after a clean busy result and an independent check of the original state.
+It never retries a timeout. A writer can retry internally within its time budget.
+An application with a different busy policy can inspect the observations separately.
+
+The checker records the transaction state before the worker closes its connection.
+A fresh read-only connection checks committed data, the change log and the fixture
+schema. The report includes the whole row count and up to five row IDs. A connection's
+`total_changes` may include changes that were rolled back. Its transaction statement
+counts are diagnostic only. The trace looks for a leading `BEGIN`, `COMMIT` or
+`ROLLBACK` token. It includes failed commit attempts and misses aliases such as
+`END`. No SQL text, payloads or exception messages are copied to the report.
+Worker stdout and stderr are discarded.
+
+Start with the default 3,000 ms budget. Use an integer from 500 through 60,000.
+Each worker gets ten seconds to load. The budget then covers the call and
+worker exit. Short budgets are sensitive to machine load. Use the same Python
+environment as your writer. The worker respects Python isolation and site flags.
+Keep the fixture's DELETE journal mode. After interruption the checker lets SQLite
+recover a hot rollback journal on the disposable file before the fresh read-only
+check. Missing transaction evidence stays `null` even if the file looks clean.
+
+For CI require exit 0, mode `contention` and status `PASS`. A policy mismatch
+exits 1. Missing evidence, a timeout or an execution error exits 2. The summary
+gives `ERROR` priority over `UNKNOWN`, then `FAIL`. It reports the first step
+with that status. A timeout can therefore put `UNKNOWN` above a recorded
+failure on the other key. Inspect every step, including `open_transaction`,
+`reply`, `row_ids` and `reason`.
+
+`BUSY` refers to a SQLite busy or locked exception.
+Python 3.10 uses exact message matching when
+the SQLite error code is unavailable. Other failures cannot establish recovery.
+If the kit cannot import its checker, the short setup error includes a hint and
+an empty list of steps. No timing or SQLite settings were established.
+
+These are controlled reader interactions. A pass cannot establish safety under
+other schedules, concurrent writers, WAL journaling or production traffic.
+
+### The 47-writer replay
+
+On December 30, 2026 we ran the frozen RC36 check on unchanged Python functions
+from four AI agents. One of 48 earlier assignments produced no function. The
+original screening admitted 43. Four more were reviewed separately before
+execution. Each submission counts once, including similar implementations.
+
+| Group | Sequential pass | Conflict returned | Lock error on conflict | Successful new-key retries | New-key timeouts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial 43 | 43 | 20 | 23 | 43 | 0 |
+| Later 4 | 4 | 4 | 0 | 3 | 1 |
+| All 47 | 47 | 24 | 23 | 46 | 1 |
+
+On the existing key all 47 kept the three original rows intact and reported zero
+connection changes. The trace recorded a commit attempt and rollback for all 23
+lock errors. The other 24 rolled back without a commit attempt. The three
+synthetic examples above isolate the effect of changing the transaction ending.
+
+For the new key we verified the same three rows after all 47 held calls. Each
+of the 46 explicit lock errors left a closed transaction. Each eligible retry
+committed exactly one new row. One writer reached the three-second limit.
+We could check its file but could not observe its transaction state before exit.
+It received no retry.
+
+Overall, 23 passed this extra policy, 23 failed and one remained unknown.
+The earlier tickets set no deadline. No historical grade changed. Both package
+formats produced identical reports on two Macs with Python 3.13.18, SQLite
+3.55.0 and the settings above. These are offline observations of saved code.
+The sample cannot support model rankings or an estimate of failure rates in production.
+Only [group counts and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/contention-replay.json) are public.
 
 ## Keep a retry as a test
 

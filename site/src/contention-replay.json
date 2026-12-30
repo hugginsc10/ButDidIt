@@ -1,0 +1,58 @@
+{
+  "version": "0.1.0rc36",
+  "replayDate": "2026-12-30",
+  "assignments": 48,
+  "agents": 4,
+  "unavailable": 1,
+  "python": "3.13.18",
+  "sqlite": "3.55.0",
+  "journal": "DELETE",
+  "busyTimeoutMs": 150,
+  "deadlineMs": 3000,
+  "cliSha256": "c7d482926179abbfdc2332794ae2063bc62d4338c21a2c7fd2adbc76337699dd",
+  "writerZipSha256": "85d00e39734024cd0713dc5d79072ebdec4e7788eb20af40333982d9a8f822ec",
+  "groups": {
+    "initial": {
+      "writers": 43,
+      "sequentialPass": 43,
+      "conflictReported": 20,
+      "conflictBusy": 23,
+      "conflictIntact": 43,
+      "insertBusy": 43,
+      "insertTimeout": 0,
+      "insertIntact": 43,
+      "retryOnce": 43,
+      "passed": 20,
+      "failed": 23,
+      "unknown": 0
+    },
+    "followUp": {
+      "writers": 4,
+      "sequentialPass": 4,
+      "conflictReported": 4,
+      "conflictBusy": 0,
+      "conflictIntact": 4,
+      "insertBusy": 3,
+      "insertTimeout": 1,
+      "insertIntact": 4,
+      "retryOnce": 3,
+      "passed": 3,
+      "failed": 0,
+      "unknown": 1
+    }
+  },
+  "total": {
+    "writers": 47,
+    "sequentialPass": 47,
+    "conflictReported": 24,
+    "conflictBusy": 23,
+    "conflictIntact": 47,
+    "insertBusy": 46,
+    "insertTimeout": 1,
+    "insertIntact": 47,
+    "retryOnce": 46,
+    "passed": 23,
+    "failed": 23,
+    "unknown": 1
+  }
+}

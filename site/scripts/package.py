@@ -115,7 +115,7 @@ def writer_kit(launcher):
         folder = Path(tmp) / "writer"
         subprocess.run([sys.executable, "-IBS", launcher, "writer", "init", folder],
                        stdout=subprocess.PIPE, check=True, timeout=30)
-        names = {"try_writer.py", "writer_check.py", "README.md", "LICENSE"}
+        names = {"try_writer.py", "writer_check.py", "writer_contention.py", "README.md", "LICENSE"}
         if {f.name for f in folder.iterdir()} != names:
             raise ValueError("Unexpected writer kit inventory")
         return {name: (folder / name).read_bytes() for name in names}
@@ -230,6 +230,12 @@ def website(public):
         for s in example["stages"]
     ]
     (metadata / "hidden-backup.json").write_text(json.dumps(stages) + "\n", encoding="utf-8")
+    contention = subprocess.check_output([
+        sys.executable, "-IBS", launcher, "writer", "demo", "--contention", "--json",
+    ], timeout=60)
+    if not json.loads(contention)["reproduced"]:
+        raise ValueError("Reader-lock demo did not reproduce")
+    (metadata / "contention.json").write_bytes(contention)
     for name in ("right-count", "release-gate"):
         recording = subprocess.check_output([
             sys.executable, "-IBS", files / (name + ".pyz"), "--json",

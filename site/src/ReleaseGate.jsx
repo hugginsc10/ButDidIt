@@ -41,6 +41,7 @@ function WriterTest({manual}) {
         <span>Expected 1 row · Found 2 · IDs 1 and 2</span>
       </div>
       <a className="text-link" href={repository + "/blob/main/GATE.md#test-your-own-writer"}>Read the writer guide <IconArrowRight size={18} aria-hidden/></a>
+      <a className="text-link" href="#contention">Try the reader-lock demo <IconArrowRight size={18} aria-hidden/></a>
     </div>
     <div className="gate-tools">
       <Download path="files/writer.zip" className="primary">Download writer test (.zip)</Download>

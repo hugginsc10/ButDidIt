@@ -231,6 +231,8 @@ def verify_writer(base, root):
     folder = extract_kit(base, root / "files/writer.zip", "writer", members)
     require(members["writer_check.py"] == (SITE.parent / "butdidit/writer.py").read_bytes(),
             "Wrong writer module")
+    require(members["writer_contention.py"] == (SITE.parent / "butdidit/contention.py").read_bytes(),
+            "Wrong contention module")
     require(members["LICENSE"] == (SITE.parent / "LICENSE").read_bytes(), "Wrong writer license")
     out, _ = run(folder, ["try_writer.py", "--demo", "--json"])
     demo = json.loads(out)
@@ -239,6 +241,15 @@ def verify_writer(base, root):
             demo["reference"]["status"] == "PASS", "Writer demo results")
     out, _ = run(folder, ["try_writer.py", "--json"], 2)
     require(json.loads(out)["reason"] == "not_connected", "Unconnected writer passed")
+    out, _ = run(folder, ["try_writer.py", "--contention", "--demo", "--json"])
+    held = json.loads(out)
+    require(held == json.loads((SITE / ".generated/contention.json").read_bytes()),
+            "Reader-lock recording differs from the downloaded kit")
+    require(held["mode"] == "contention_demo" and held["reproduced"] and
+            held["examples"]["context"]["contention"]["reason"] == "conflict_busy" and
+            held["examples"]["rollback"]["contention"]["status"] == "PASS", "Reader-lock examples")
+    out, _ = run(folder, ["try_writer.py", "--contention", "--json"], 2)
+    require(json.loads(out)["reason"] == "not_connected", "Unconnected reader-lock check passed")
 
 
 def verify_retries(base, root, version):

@@ -98,8 +98,10 @@ inside your function and guard any script entry point. Do not rely on globals.
    fresh connection. Commit exactly one new row and leave no transaction open.
 
 The fixture uses DELETE journaling and a 150 ms SQLite busy timeout. Use
-`--deadline-ms 3000` to set the per-call budget (50 to 60000). After a
-timeout the worker is stopped. Committed rows are checked again and pending
+`--deadline-ms 3000` to set the budget for each call and worker exit (500 to
+60000 ms). Setup has a separate ten-second limit. After a timeout the worker
+is stopped. SQLite can recover the disposable file before the fresh read-only
+check. Keep the fixture's journal mode. Committed rows are checked and pending
 transaction state is unknown. Exit 0 means this policy passed, 1 a mismatch
 and 2 an error or missing evidence. Require mode `contention` and status
 `PASS` in CI. The default four-call test is separate and has no deadline.
@@ -165,7 +167,7 @@ def main(argv):
     for command in (held, show):
         command.add_argument("--json", action="store_true", help="print the report as JSON")
         command.add_argument("--deadline-ms", type=deadline_arg,
-                             help="contention only, 50 to 60000 ms per call (default 3000)")
+                             help="contention only, 500 to 60000 ms per call (default 3000)")
     start = sub.add_parser("init", help="create a new folder for your own writer")
     start.add_argument("folder", type=Path, help="new folder in a trusted location")
     args = parser.parse_args(argv)

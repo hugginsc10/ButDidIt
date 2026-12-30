@@ -4,7 +4,7 @@ The parent owns the reader and inspects the file after the worker exits. Each
 worker runs one call in a fresh interpreter. The deadline is not a sandbox.
 """
 import argparse
-from contextlib import closing
+from contextlib import closing, nullcontext
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -99,9 +99,10 @@ def _worker(job):
             return
     # An exported script can import the portable copy when run via the zipapp.
     missing = (WriterNotConnected,)
-    placeholder = getattr(sys.modules.get("writer_check"), "WriterNotConnected", None)
-    if isinstance(placeholder, type) and issubclass(placeholder, Exception):
-        missing += (placeholder,)
+    for module in ("writer_check", "butdidit.writer"):
+        placeholder = getattr(sys.modules.get(module), "WriterNotConnected", None)
+        if isinstance(placeholder, type) and issubclass(placeholder, Exception):
+            missing += (placeholder,)
     key, payload = ("inv-103", b"d") if job["case"] in ("baseline", "conflict") else _NEW
     with closing(sqlite3.connect(job["database"], timeout=_BUSY_MS / 1000)) as db:
         statements = dict(BEGIN=0, COMMIT=0, ROLLBACK=0)
@@ -115,8 +116,8 @@ def _worker(job):
 
         db.set_trace_callback(observe)
         pending = changes = error_type = None
-        _save(folder / "started", time.monotonic_ns())
-        start = time.monotonic_ns()
+        _save(folder / "started", True)
+        start = time.perf_counter_ns()
         try:
             value = write(db, key, payload)
             reply = "CONFLICT" if type(value) is str and value == "CONFLICT" else "RETURN"
@@ -125,7 +126,7 @@ def _worker(job):
         except (Exception, SystemExit) as exc:
             reply = "BUSY" if _busy(exc) else "ERROR"
             error_type = _error_type(exc)
-        elapsed = time.monotonic_ns() - start
+        elapsed = time.perf_counter_ns() - start
         # Record the state *before* closing a connection can roll it back.
         try:
             pending = db.in_transaction
@@ -137,7 +138,21 @@ def _worker(job):
 
 
 def _launch(request):
-    return subprocess.Popen([sys.executable, "-IBS", "-c", _BOOT], stdin=request,
+    # Keep site-installed import hooks (including editable packages) in ordinary
+    # interpreters. Respect callers who explicitly disabled site or environment.
+    flags = ["-B"]
+    if sys.flags.isolated:
+        flags.append("-I")
+    else:
+        if sys.flags.ignore_environment:
+            flags.append("-E")
+        if sys.flags.no_user_site:
+            flags.append("-s")
+        if sys.version_info >= (3, 11):
+            flags.append("-P")
+    if sys.flags.no_site:
+        flags.append("-S")
+    return subprocess.Popen([sys.executable, *flags, "-c", _BOOT], stdin=request,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -158,18 +173,12 @@ def _invoke(job, deadline_ms):
                 time.sleep(.005)
             if not marker.is_file():
                 return {"reply": "SETUP_ERROR"}
-            start = int(marker.read_text(encoding="ascii"))
-            remaining = (start + deadline_ms * 1_000_000 - time.monotonic_ns()) / 1e9
             try:
-                process.wait(timeout=max(0, remaining))
+                # Start this clock in the supervisor. The worker also measures the
+                # callback locally, so a delayed observation cannot excuse a slow reply.
+                process.wait(timeout=deadline_ms / 1000)
             except subprocess.TimeoutExpired:
-                if not receipt.is_file():
-                    return {"reply": "TIMEOUT"}
-                # A finished callback can still be waiting for interpreter shutdown.
-                try:
-                    process.wait(timeout=1)
-                except subprocess.TimeoutExpired:
-                    return {"reply": "WORKER_ERROR"}
+                return {"reply": "TIMEOUT"}
             if process.returncode or not receipt.is_file():
                 return {"reply": "WORKER_ERROR"}
             result = json.loads(receipt.read_bytes())
@@ -197,17 +206,25 @@ def _seed(path):
 
 
 def _inspect(path, shape, retry):
+    # A worker stopped during a spill can leave a hot rollback journal. Let
+    # SQLite recover the existing disposable file before the read-only check.
+    if path.with_name(path.name + "-journal").exists():
+        with closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=1)) as db:
+            db.execute("SELECT count(*) FROM sqlite_master").fetchone()
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
         db.execute("BEGIN")
         count = db.execute("SELECT count(*) FROM deliveries").fetchone()[0]
         rows = db.execute("SELECT id, business_key, payload FROM deliveries ORDER BY id LIMIT 5").fetchall()
+        original = db.execute(
+            "SELECT id, business_key, payload FROM deliveries WHERE id IN (1,2,3) ORDER BY id"
+        ).fetchall() == _SEEDS
         log = db.execute("SELECT operation FROM changes ORDER BY rowid LIMIT 5").fetchall()
         same = _shape(db) == shape and db.execute("PRAGMA journal_mode").fetchone() == ("delete",)
     # IDs need not increase. Require all original IDs and bytes and exactly one new row on retry.
-    original = all(row in rows for row in _SEEDS)
     expected = 3 + int(retry)
     exact = original and count == expected and (not retry or any(row[1:] == _NEW for row in rows))
     return dict(observed_rows=count, row_ids=[row[0] for row in rows], originals_intact=original,
+                unchanged=original and count == 3 and same and log == [("insert",)] * 3,
                 rows_match=exact, changes_match=log == [("insert",)] * expected, schema_intact=same)
 
 
@@ -215,16 +232,21 @@ def _judge(step):
     reply = step["reply"]
     if reply in ("SETUP_ERROR", "SETUP_TIMEOUT", "NOT_CONNECTED"):
         return "ERROR", reply.lower()
+    matched = step["rows_match"] and step["changes_match"] and step["schema_intact"]
+    # A failed retry can leave the pristine baseline. Missing the fourth row
+    # then is different from destroying data or falsely reporting success.
+    if not matched and not step["unchanged"]:
+        return "FAIL", "unexpected_state"
     if reply in ("TIMEOUT", "WORKER_ERROR"):
         return "UNKNOWN", reply.lower()
-    if not (step["rows_match"] and step["changes_match"] and step["schema_intact"]):
-        return "FAIL", "unexpected_state"
     if step["open_transaction"] is None:
         return "UNKNOWN", "connection_unavailable"
     if step["open_transaction"]:
         return "FAIL", "open_transaction"
     if reply == "ERROR":
         return "ERROR", "writer_error"
+    if not matched:
+        return "FAIL", "unexpected_state"
     if reply != step["expected"]:
         if reply == "BUSY" and step["case"] == "conflict":
             return "FAIL", "conflict_busy"
@@ -236,12 +258,14 @@ def _step(folder, path, shape, case, target, deadline_ms):
     held = case in ("conflict", "insert")
     step = dict(case=case, reader_held=held, expected=_EXPECT[case], expected_rows=4 if case == "retry" else 3,
                 reply=None, error_type=None, open_transaction=None, total_changes=None, statements=None,
-                observed_rows=None, row_ids=None, originals_intact=None, rows_match=None,
+                observed_rows=None, row_ids=None, originals_intact=None, unchanged=None, rows_match=None,
                 changes_match=None, schema_intact=None)
     try:
         work = folder / case
         work.mkdir()
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as reader:
+        connection = (closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1))
+                      if held else nullcontext())
+        with connection as reader:
             if held:
                 reader.execute("BEGIN DEFERRED")
                 if reader.execute("SELECT count(*) FROM deliveries").fetchone() != (3,):
@@ -256,15 +280,15 @@ def _step(folder, path, shape, case, target, deadline_ms):
 
 
 def _run(target, deadline_ms):
-    if type(deadline_ms) is not int or not 50 <= deadline_ms <= 60000:
-        raise ValueError("Use an integer deadline from 50 to 60000 ms.")
+    if type(deadline_ms) is not int or not 500 <= deadline_ms <= 60000:
+        raise ValueError("Use an integer deadline from 500 to 60000 ms.")
     steps = []
     report = dict(mode="contention", deadline_ms=deadline_ms, busy_timeout_ms=_BUSY_MS,
                   journal="DELETE", steps=steps, status="ERROR", reason="setup_error")
     try:
         if "file" in target:
             script = Path(target["file"]).resolve(strict=True)
-            if not script.is_file() or script.suffix != ".py":
+            if not script.is_file() or script.suffix.lower() != ".py":
                 return report
             target = dict(file=str(script), digest=sha256(script.read_bytes()).hexdigest())
         with TemporaryDirectory(prefix="butdidit-reader-") as tmp:
@@ -297,8 +321,8 @@ def check_contention(writer_file, *, deadline_ms=DEFAULT_MS):
 
 
 def deadline_arg(value):
-    if not value.isascii() or not value.isdecimal() or len(value) > 5 or not 50 <= int(value) <= 60000:
-        raise argparse.ArgumentTypeError("Use an integer from 50 to 60000 ms.")
+    if not value.isascii() or not value.isdecimal() or len(value) > 5 or not 500 <= int(value) <= 60000:
+        raise argparse.ArgumentTypeError("Use an integer from 500 to 60000 ms.")
     return int(value)
 
 
@@ -306,7 +330,7 @@ def portable(script):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--contention", action="store_true", required=True)
     parser.add_argument("--deadline-ms", type=deadline_arg, default=DEFAULT_MS,
-                        help="time budget per call, 50 to 60000 (default 3000)")
+                        help="time budget per call, 500 to 60000 (default 3000)")
     parser.add_argument("--demo", action="store_true", help="use three synthetic writers only")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
@@ -331,10 +355,34 @@ def _describe(report):
             lines.append("    SQL trace counts   " + "   ".join(
                 f"{op} {n}" for op, n in step["statements"].items()))
     if report["reason"] == "not_connected":
-        lines.append("Replace write() in try_writer.py with your trusted SQLite code.")
+        lines.append("Replace the write() placeholder in your script with trusted SQLite code.")
     if report["reason"] == "setup_error":
         lines.append("Check the Python file, imports and write(db, key, payload) entry point.")
     return "\n".join(lines)
+
+
+def _reproduced(name, row):
+    rollback = name == "rollback"
+    held = row["contention"]
+    if row["sequential"] != "PASS" or len(held["steps"]) != 3:
+        return False
+    if held["reason"] != ("matched" if rollback else "conflict_busy"):
+        return False
+    expected = [
+        ("baseline", "CONFLICT", "PASS", int(not rollback), int(rollback)),
+        ("conflict", "CONFLICT" if rollback else "BUSY", "PASS" if rollback else "FAIL",
+         int(not rollback), 1),
+        ("insert", "BUSY", "PASS", 1, 1),
+        ("retry", "RETURN", "PASS", 1, 0),
+    ]
+    for step, (case, reply, status, commits, rollbacks) in zip([row["baseline"], *held["steps"]], expected):
+        if (step["status"] != status or step.get("case") != case or step["reply"] != reply
+                or step["open_transaction"] is not False or not step["rows_match"]
+                or step["row_ids"] != ([1, 2, 3, 4] if case == "retry" else [1, 2, 3])
+                or step["statements"] != dict(BEGIN=1, COMMIT=commits, ROLLBACK=rollbacks)
+                or (case in ("baseline", "conflict") and step["total_changes"] != 0)):
+            return False
+    return True
 
 
 def run_cli(script, as_json, deadline_ms):
@@ -357,11 +405,7 @@ def run_cli(script, as_json, deadline_ms):
             baseline = dict(status="ERROR", reason="setup_error", reply=None)
         held = _run(target, deadline_ms)
         examples[name] = dict(sequential=sequential["status"], baseline=baseline, contention=held)
-    ok = all(row["sequential"] == "PASS"
-             and row["baseline"]["status"] == "PASS"
-             and row["contention"]["reason"] == ("matched" if name == "rollback" else "conflict_busy")
-             and [step["status"] for step in row["contention"]["steps"][1:]] == ["PASS", "PASS"]
-             for name, row in examples.items())
+    ok = all(_reproduced(name, row) for name, row in examples.items())
     if as_json:
         print(json.dumps(dict(mode="contention_demo", reproduced=ok, examples=examples)))
     else:

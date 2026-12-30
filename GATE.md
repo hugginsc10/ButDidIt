@@ -219,16 +219,21 @@ schema. The report includes the whole row count and up to five row IDs. A connec
 counts are diagnostic only and can include unsuccessful commits. No SQL text, payloads
 or exception messages are copied to the report. Worker stdout and stderr are discarded.
 
-The default budget is 3,000 ms per callback. Use an integer from 50 through 60,000.
-A budget shorter than the SQLite busy timeout can cut off the call first. The
-worker gets a separate setup limit. After interruption the checker still inspects
-the file. Missing transaction evidence stays `null` even if the file looks clean.
+Start with the default 3,000 ms budget. Use an integer from 500 through 60,000.
+Each worker gets ten seconds to load. The budget then covers the call and
+worker exit. Short budgets are sensitive to machine load. Use the same Python
+environment as your writer. The worker respects Python isolation and site flags.
+Keep the fixture's DELETE journal mode. After interruption the checker lets SQLite
+recover a hot rollback journal on the disposable file before the fresh read-only
+check. Missing transaction evidence stays `null` even if the file looks clean.
 
 For CI require exit 0, mode `contention` and status `PASS`. A policy mismatch exits
 1. Missing evidence, a timeout or an execution error exits 2. Inspect each step,
 including `open_transaction`, `reply`, `row_ids` and `reason`. `BUSY` refers to
 a SQLite busy or locked exception. Python 3.10 uses exact message matching when
 the SQLite error code is unavailable. Other failures cannot establish recovery.
+If the kit cannot import its checker, the short setup error includes a hint and
+an empty list of steps. No timing or SQLite settings were established.
 
 These are controlled reader interactions. A pass cannot establish safety under
 other schedules, concurrent writers, WAL journaling or production traffic.

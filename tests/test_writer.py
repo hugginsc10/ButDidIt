@@ -35,6 +35,20 @@ class WriterChecks(unittest.TestCase):
         self.assertEqual([s["observed_rows"] for s in result["steps"]], [1, 1, 2, 2])
         self.assertEqual(check_writer(reference_writer), result)
 
+    def test_new_operation_can_have_a_lower_row_id(self):
+        def assign_id(db, key, payload):
+            row = db.execute("SELECT payload FROM deliveries WHERE business_key = ?", (key,)).fetchone()
+            if row is None:
+                row_id = {"order-7": 85, "order-8": 36}[key]
+                db.execute("INSERT INTO deliveries VALUES (?, ?, ?)", (row_id, key, payload))
+                db.commit()
+            elif row[0] != payload:
+                return "CONFLICT"
+
+        result = check_writer(assign_id)
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual([s["row_ids"] for s in result["steps"]], [[85], [85], [36, 85], [36, 85]])
+
     def test_ack_cannot_hide_two_rows(self):
         def broken(db, key, payload):
             db.execute(INSERT, (key, payload))

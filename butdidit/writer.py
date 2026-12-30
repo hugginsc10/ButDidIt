@@ -81,7 +81,9 @@ def _judge(step, rows, changes, previous, expected, conflict):
         if step["delivery"] == 2 and sum(key == _FIRST[0] for _, key, _ in rows) > 1:
             return "duplicate_write"
         return "wrong_count"
-    if rows[:len(previous)] != previous or tuple(r[1:] for r in rows) != expected:
+    # A writer can assign an unused ID below the first one. Compare the records,
+    # not their positions. The count above rules out extra copies.
+    if not set(previous).issubset(rows) or {r[1:] for r in rows} != set(expected):
         return "changed_data"
     if changes != [("insert",)] * len(expected):
         return "extra_change"

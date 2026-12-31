@@ -30,7 +30,10 @@ except ImportError:
             mode = "overlap_demo" if mode == "demo" else "overlap"
         elif "--all" in sys.argv[1:]:
             mode = "writer_all"
-        print(json.dumps(dict(mode=mode, status="ERROR", reason="setup_error", hint=hint, steps=[])))
+        problem = dict(mode=mode, status="ERROR", reason="setup_error", hint=hint, steps=[])
+        if mode == "writer_all":
+            problem["checks"] = dict()
+        print(json.dumps(problem))
     else:
         print("Setup error. " + hint)
     raise SystemExit(2) from None
@@ -134,8 +137,10 @@ deliveries. B must attempt a write reservation or an insert during that pause.
 The test allows up to 500 ms for that attempt and 200 ms for B to finish
 before releasing A. Trace entries are attempts. A fresh connection checks the
 actual rows and trigger log afterward. AB means either input matched the row.
-Busy alone or an unobserved schedule gives UNKNOWN. Unrecognized SQL forms
-can miss the pause. Keep the trace and authorizer callbacks intact.
+Both callers must finish. A busy reply during confirmed overlap fails this
+policy with writer_busy. Without the overlap, a busy reply or an otherwise
+good outcome is UNKNOWN. Proven wrong rows or replies still fail. Some SQL
+forms such as a leading WITH can miss the pause. Keep the trace and authorizer callbacks intact.
 
 The default 3000 ms budget applies to the entire sequential group in --all,
 to each held-reader call and to each pair including both threads. Each unit

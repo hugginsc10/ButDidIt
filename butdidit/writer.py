@@ -127,6 +127,10 @@ def check_writer(write):
     The writer owns commit/rollback. Return 'CONFLICT' only for the changed payload.
     This is an in-process test, not isolation for arbitrary code or a production guarantee.
     """
+    return _exercise(write, details=False)
+
+
+def _exercise(write, *, details):
     steps = []
 
     def result(status, reason):
@@ -144,7 +148,7 @@ def check_writer(write):
                 step = dict(delivery=number, action=name, key=request[0],
                             expected_rows=len(expected), observed_rows=None, matching_rows=None, row_ids=[])
                 steps.append(step)
-                problem = None
+                problem = pending = reply = None
                 with closing(sqlite3.connect(path, timeout=1)) as db:
                     try:
                         reply = write(db, *request)
@@ -154,10 +158,21 @@ def check_writer(write):
                     except (Exception, SystemExit) as exc:
                         problem = "writer_error"
                         step["error_type"] = _error_type(exc)
+                    if details:
+                        if problem:
+                            try:
+                                pending = db.in_transaction
+                            except sqlite3.Error:
+                                pass
+                        observed = "CONFLICT" if type(reply) is str and reply == "CONFLICT" else "RETURN"
+                        step.update(open_transaction=pending, reply="ERROR" if problem else observed,
+                                    changes_match=None)
                 # A writer can raise *after* committing. Capture that evidence,
                 # without treating a missing reply as a successful callback.
                 count, matching, rows, changes = _read(path, request[0])
                 step.update(observed_rows=count, matching_rows=matching, row_ids=[row[0] for row in rows])
+                if details:
+                    step["changes_match"] = changes == [("insert",)] * len(expected)
                 if problem:
                     return result("ERROR", problem)
                 if pending:

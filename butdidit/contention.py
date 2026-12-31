@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import ModuleType
 import time
 
 if __package__:
@@ -19,7 +20,7 @@ if __package__:
                          lookup_first, reference_writer)
 else:  # writer_contention.py in the exported kit
     from writer_check import (WriterNotConnected, _SCHEMA, _error_type, check_writer,
-                         lookup_first, reference_writer)
+                              lookup_first, reference_writer)
 
 DEFAULT_MS = 3000
 _BUSY_MS = 150
@@ -104,9 +105,13 @@ def _load(job):
             raise ValueError
         sys.path.insert(0, str(script.parent))
         # Compile the very bytes checked above, with the entry point guarded.
-        scope = dict(__file__=str(script), __name__="<run_path>", __package__="", __spec__=None)
-        exec(compile(source, str(script), "exec"), scope)
-        write = scope["write"]
+        module = ModuleType("<run_path>")
+        module.__file__ = str(script)
+        module.__package__ = ""
+        sys.modules[module.__name__] = module
+        sys.argv[0] = str(script)
+        exec(compile(source, str(script), "exec"), vars(module))
+        write = module.write
         if not callable(write):
             raise TypeError
     # An exported script can import the portable copy when run via the zipapp.

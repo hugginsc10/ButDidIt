@@ -38,7 +38,7 @@ class _Schedule:
     def __init__(self):
         self.start_b = threading.Event()
         self.b_ready = threading.Event()
-        self.b_attempt = threading.Event()
+        self.b_wake = threading.Event()
         self.b_done = threading.Event()
         self.mutex = threading.Lock()
         self.paused = False
@@ -61,9 +61,8 @@ class _Schedule:
 
         def authorize(op, table, column, database, trigger):
             nonlocal inserting
-            if (op == sqlite3.SQLITE_INSERT and database == "main" and trigger is None
-                    and table.lower() == "deliveries"):
-                inserting = True
+            if op == sqlite3.SQLITE_INSERT and trigger is None:
+                inserting = database == "main" and table.lower() == "deliveries"
             return sqlite3.SQLITE_OK
 
         def trace(sql):
@@ -74,20 +73,22 @@ class _Schedule:
             operation = words[0].rstrip(";")
             if operation == "BEGIN" and len(words) > 1 and words[1].rstrip(";") in ("IMMEDIATE", "EXCLUSIVE"):
                 operation = "RESERVE"
-            if operation in ("INSERT", "REPLACE", "WITH") and inserting:
+            # A prepared statement may never step (empty executemany, bad
+            # bindings). Never transfer its INSERT signal to a later CTE read.
+            if operation in ("INSERT", "REPLACE") and inserting:
                 operation = "INSERT"
-                inserting = False
             elif operation not in ("RESERVE", "SELECT", "COMMIT", "ROLLBACK"):
-                # Includes repeated trigger traces, unsupported statements and comments.
                 if operation != "BEGIN":
                     inserting = False
                 return
+            if operation != "RESERVE":
+                inserting = False
             with self.mutex:
                 self.record(name + "." + operation)
                 if name == "B" and self.paused and operation in ("INSERT", "RESERVE"):
                     if self.overlap is None:
                         self.overlap = operation
-                        self.b_attempt.set()
+                        self.b_wake.set()
                 if name != "A" or seen or operation != "INSERT":
                     return
                 seen = self.paused = True
@@ -95,7 +96,7 @@ class _Schedule:
                 self.start_b.set()
             # Wait for a witnessed competing attempt, then let a free B finish.
             # A writer reservation can block B until we let A proceed.
-            if self.b_attempt.wait(.5):
+            if self.b_wake.wait(.5) and self.overlap is not None:
                 self.b_done.wait(_PAUSE_MS / 1000)
             with self.mutex:
                 self.paused = False
@@ -135,6 +136,7 @@ class _Schedule:
             finally:
                 self.b_ready.set()
                 self.b_done.set()
+                self.b_wake.set()
 
         with ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(second)
@@ -161,7 +163,7 @@ def _worker(job):
             except missing:
                 raise writer.WriterNotConnected from None
 
-        report = writer.check_writer(connected)
+        report = writer._exercise(connected, details=True)
     else:
         report = _Schedule().run(job["database"], write, missing, _PAIRS[job["case"]])
     report["elapsed"] = time.perf_counter_ns() - start
@@ -210,9 +212,9 @@ def _judge(step):
     if "ERROR" in replies.values():
         return "ERROR", "writer_error"
     if "BUSY" in replies.values():
-        return "UNKNOWN", "writer_busy"
-    if not step["competing_attempt"]:
-        return "UNKNOWN", "overlap_unobserved"
+        # This policy requires two completed calls during a confirmed race.
+        # Never infer a lock upgrade or its cause from elapsed time alone.
+        return ("FAIL" if step["competing_attempt"] else "UNKNOWN"), "writer_busy"
     if step["observed_rows"] != step["expected_rows"]:
         return "FAIL", "wrong_count"
     expected = {"A": "RETURN", "B": "RETURN"}
@@ -221,6 +223,8 @@ def _judge(step):
         expected["B" if winner == "A" else "A"] = "CONFLICT"
     if replies != expected:
         return "FAIL", "wrong_reply"
+    if not step["competing_attempt"]:
+        return "UNKNOWN", "overlap_unobserved"
     return "PASS", "matched"
 
 

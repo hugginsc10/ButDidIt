@@ -64,6 +64,10 @@ class Pairs(unittest.TestCase):
         self.assertEqual(same["matches"], ["AB", "AB"])
         self.assertEqual(changed["reason"], "duplicate_write")
         self.assertEqual(control["status"], "PASS")
+        for step in checks["sequential"]["steps"]:
+            self.assertFalse(step["open_transaction"])
+            self.assertTrue(step["changes_match"])
+            self.assertEqual(step["reply"], "CONFLICT" if step["delivery"] == 4 else "RETURN")
 
     def test_conflict_follows_winning_bytes_in_both_directions(self):
         for code, winner in [(SAFE, "A"), (ATOMIC, "B")]:
@@ -86,16 +90,47 @@ class Pairs(unittest.TestCase):
 
     def test_late_competitor_and_select_alone_do_not_pass(self):
         for body in ('import time\n        time.sleep(.75)',
-                     'db.execute("SELECT 1")\n        return'):
+                     'db.execute("SELECT 1")\n        return "CONFLICT"'):
             code = 'def write(db,key,payload):\n    if payload == b"changed":\n        ' + body
             pair = self.one(code + "\n" + SAFE[SAFE.index("    with db:"):], "changed_data")
             self.assertEqual(pair["reason"], "overlap_unobserved", pair)
+
+    def test_confirmed_data_loss_precedes_missing_overlap(self):
+        empty = self.one("def write(db, key, payload): pass")
+        self.assertEqual((empty["status"], empty["reason"]), ("FAIL", "wrong_count"))
+        self.assertEqual(empty["row_ids"], [])
+        partial = self.one(SAFE.replace("    with db:", '    if key=="parcel-8":return\n    with db:'),
+                           "different_keys")
+        self.assertEqual((partial["reason"], partial["row_ids"]), ("wrong_count", [1]))
+
+    def test_clean_deferred_upgrade_still_fails_the_pair(self):
+        data = overlap.check_all(self.connect(SAFE.replace("BEGIN IMMEDIATE", "BEGIN")))
+        self.assertEqual([c["status"] for c in data["checks"].values()], ["PASS", "PASS", "FAIL"])
+        for step in data["checks"]["overlap"]["steps"]:
+            self.assertEqual(step["reason"], "writer_busy")
+            self.assertTrue(all(c["open_transaction"] is False for c in step["calls"].values()))
+            self.assertFalse(step["duplicate_key"])
+
+    def test_early_failure_at_shortest_deadline_keeps_both_receipts(self):
+        code = SAFE.replace("    with db:", '    if payload==b"changed":raise ValueError\n    with db:')
+        pair = self.one(code, "changed_data", ms=500)
+        self.assertEqual(pair["reason"], "writer_error")
+        self.assertEqual(pair["calls"]["B"]["error_type"], "ValueError")
+
+    def test_unexecuted_insert_cannot_promote_a_cte_read_to_a_write(self):
+        code = SAFE.replace("    with db:", """    if payload == b"changed":
+        db.executemany("INSERT INTO deliveries(business_key,payload) VALUES(?,?)", [])
+        db.execute("WITH foo AS (SELECT 1) SELECT * FROM foo").fetchone()
+        db.rollback()
+        return "CONFLICT"
+    with db:""")
+        self.assertEqual(self.one(code, "changed_data")["reason"], "overlap_unobserved")
 
     def test_no_transaction_leak_after_a_busy_error(self):
         code = SAFE.replace("with db:", 'db.execute("PRAGMA busy_timeout=10")\n    with db:')
         busy = self.one(code)
         self.assertEqual((busy["status"], busy["reason"], busy["calls"]["B"]["reply"]),
-                         ("UNKNOWN", "writer_busy", "BUSY"))
+                         ("FAIL", "writer_busy", "BUSY"))
         self.assertFalse(busy["calls"]["B"]["open_transaction"])
         self.assertEqual(busy["row_ids"], [1])
         leaking = self.one(SAFE.replace("with db:", "if True:"))
@@ -153,6 +188,7 @@ class Pairs(unittest.TestCase):
         self.assertEqual((report["mode"], report["status"]), ("writer_all", "PASS"))
         (self.folder / "writer_overlap.py").unlink()
         self.assertEqual(self.launch(script, "--overlap", status=2)["reason"], "setup_error")
+        self.assertEqual(self.launch(script, "--all", status=2)["checks"], {})
 
     def test_zipapp_demo_and_cli_checks(self):
         archive = self.folder / "BDI kit.pyz"

@@ -64,14 +64,24 @@ def _error_type(exc):
 
 
 def reference_writer(db, key, payload):
-    """Example for this fixture. Serialize the lookup and insert on one connection."""
-    db.execute("BEGIN IMMEDIATE")
-    row = db.execute("SELECT payload FROM deliveries WHERE business_key = ?", (key,)).fetchone()
-    if row is None:
+    """Serialize the decision. Release unchanged work without committing a write lock."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT payload FROM deliveries WHERE business_key = ?", (key,)).fetchone()
+        if row is not None:
+            db.rollback()
+            return "CONFLICT" if row[0] != payload else None
         db.execute("INSERT INTO deliveries (business_key, payload) VALUES (?, ?)", (key, payload))
-    db.commit()
-    if row is not None and row[0] != payload:
-        return "CONFLICT"
+
+
+def lookup_first(db, key, payload):
+    """Intentionally unsafe diagnostic. The lookup can go stale before INSERT."""
+    with db:
+        row = db.execute("SELECT payload FROM deliveries WHERE business_key = ?", (key,)).fetchone()
+        if row is not None:
+            db.rollback()
+            return "CONFLICT" if row[0] != payload else None
+        db.execute("INSERT INTO deliveries (business_key, payload) VALUES (?, ?)", (key, payload))
 
 
 def _append(db, key, payload):

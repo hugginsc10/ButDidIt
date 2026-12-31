@@ -115,7 +115,7 @@ def writer_kit(launcher):
         folder = Path(tmp) / "writer"
         subprocess.run([sys.executable, "-IBS", launcher, "writer", "init", folder],
                        stdout=subprocess.PIPE, check=True, timeout=30)
-        names = {"try_writer.py", "writer_check.py", "writer_contention.py", "README.md", "LICENSE"}
+        names = {"try_writer.py", "writer_check.py", "writer_contention.py", "writer_overlap.py", "README.md", "LICENSE"}
         if {f.name for f in folder.iterdir()} != names:
             raise ValueError("Unexpected writer kit inventory")
         return {name: (folder / name).read_bytes() for name in names}

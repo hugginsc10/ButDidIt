@@ -36,6 +36,7 @@ butdidit/git_tree.py
 butdidit/hidden_backup.py
 butdidit/lab.py
 butdidit/lab_world.py
+butdidit/overlap.py
 butdidit/pilot.py
 butdidit/pilot_html.py
 butdidit/pilot_report.py
@@ -105,6 +106,7 @@ tests/test_inventory.py
 tests/test_lab.py
 tests/test_lab_compare.py
 tests/test_lab_sessions.py
+tests/test_overlap.py
 tests/test_pilot_report.py
 tests/test_pilot_run.py
 tests/test_procedure.py

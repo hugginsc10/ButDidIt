@@ -1,4 +1,4 @@
-"""Try a SQLite retry, check reader contention or export an editable writer test."""
+"""Check sequential retries, a held reader and overlapping SQLite writers."""
 
 import argparse
 from importlib.resources import files
@@ -7,6 +7,7 @@ from pathlib import Path
 from . import __version__
 from .contention import DEFAULT_MS, deadline_arg, run_cli
 from .writer import demo
+from . import overlap
 
 _STARTER = '''"""ButDidIt {version} • Run python3 try_writer.py --demo before connecting your code."""
 
@@ -17,12 +18,18 @@ try:
     from writer_check import WriterNotConnected, main
     if "--contention" in sys.argv[1:]:
         from writer_contention import portable
+    elif "--all" in sys.argv[1:] or "--overlap" in sys.argv[1:]:
+        from writer_overlap import portable
 except ImportError:
-    hint = "Keep all three Python files together. Use Python 3.10+ with SQLite and local imports enabled."
+    hint = "Keep all four Python files together. Use Python 3.10+ with SQLite and local imports enabled."
     if "--json" in sys.argv[1:]:
         mode = "demo" if "--demo" in sys.argv[1:] else "writer"
         if "--contention" in sys.argv[1:]:
             mode = "contention_demo" if mode == "demo" else "contention"
+        elif "--overlap" in sys.argv[1:]:
+            mode = "overlap_demo" if mode == "demo" else "overlap"
+        elif "--all" in sys.argv[1:]:
+            mode = "writer_all"
         print(json.dumps(dict(mode=mode, status="ERROR", reason="setup_error", hint=hint, steps=[])))
     else:
         print("Setup error. " + hint)
@@ -42,10 +49,11 @@ def write(db, key, payload):
 
 
 if __name__ == "__main__":
-    if "--contention" in sys.argv[1:]:
+    if set(sys.argv[1:]) & {{"--contention", "--all", "--overlap"}}:
         raise SystemExit(portable(__file__))
     if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
-        print("For the separate reader-lock policy use --contention [--deadline-ms 3000] [--demo] [--json].")
+        print("Check your writer with --all, --contention or --overlap [--deadline-ms 3000] [--json].")
+        print("Add --demo to --contention or --overlap for the synthetic examples.")
     raise SystemExit(main(write))
 '''
 
@@ -60,7 +68,7 @@ The demo exits 0 if it reproduced both results. It skips your callback.
 
 1. Open `try_writer.py`. Replace the body of `write(db, key, payload)`.
    Call your trusted code with the supplied connection, text key and bytes.
-   Keep `writer_check.py`, `writer_contention.py` and LICENSE next to the script.
+   Keep the three helper modules and LICENSE next to the script.
 2. Write to `deliveries(id INTEGER PRIMARY KEY AUTOINCREMENT, business_key TEXT NOT NULL,
    payload BLOB NOT NULL)`. The table allows repeats. Finish every transaction and
    leave the connection open. Return the string `CONFLICT` only if the key exists with
@@ -106,6 +114,35 @@ transaction state is unknown. Exit 0 means this policy passed, 1 a mismatch
 and 2 an error or missing evidence. Require mode `contention` and status
 `PASS` in CI. The default four-call test is separate and has no deadline.
 
+## Two writers at once
+
+Run `python3 try_writer.py --demo --overlap`. Both examples pass the sequential
+and reader checks. Look for two rows under the same key with `lookup_first`.
+The working `reference_writer` in writer_check.py reserves the transaction
+before reading, and rolls back unchanged work. Its changed-data caller gets
+`CONFLICT`. Both examples are specific to this table and SQLite settings.
+
+Connect your own function, then run `python3 try_writer.py --all --json`.
+Require exit 0, mode `writer_all` and status `PASS`. Inspect the sequential,
+contention and overlap results separately. Exit 2 includes missing evidence,
+errors and deadlines. Exit 1 signals a demonstrated failure when all checks
+are conclusive. For the pairs alone, use `--overlap` and require mode `overlap`.
+
+Each pair shares one fresh file across two threads with separate connections
+and a 1000 ms SQLite busy timeout. A pauses on its first traced insert into
+deliveries. B must attempt a write reservation or an insert during that pause.
+The test allows up to 500 ms for that attempt and 200 ms for B to finish
+before releasing A. Trace entries are attempts. A fresh connection checks the
+actual rows and trigger log afterward. AB means either input matched the row.
+Busy alone or an unobserved schedule gives UNKNOWN. Unrecognized SQL forms
+can miss the pause. Keep the trace and authorizer callbacks intact.
+
+The default 3000 ms budget applies to the entire sequential group in --all,
+to each held-reader call and to each pair including both threads. Each unit
+has up to ten more seconds for setup. Keep your script free of top-level
+side effects. Only the script itself is pinned across worker loads, so keep
+its imports unchanged. The ordinary sequential command stays in-process.
+
 ## Scope
 
 Each run starts with a new temporary database. A fresh connection checks committed
@@ -113,7 +150,7 @@ rows after the first write, an identical retry, a different key and a changed pa
 under the first key. The test stops on the first problem. Counts cover the whole table.
 Triggers help detect replacement even if the writer reuses an ID.
 
-Only use trusted test code. Both modes run with your permissions. The optional
+Only use trusted test code. All checks run with your permissions. The optional
 workers discard their own stdout and stderr. They are not a security boundary.
 Use the supplied database, keep the fixture schema and triggers intact, and leave
 production services disconnected. These fixtures cannot verify other schedules,
@@ -146,11 +183,12 @@ SOFTWARE.
 
 
 def kit_files():
-    """The website ZIP and 'writer init' use the same five files."""
+    """The website ZIP and 'writer init' use the same six files."""
     return {
         "try_writer.py": _STARTER.format(version=__version__).encode(),
         "writer_check.py": files("butdidit").joinpath("writer.py").read_bytes(),
         "writer_contention.py": files("butdidit").joinpath("contention.py").read_bytes(),
+        "writer_overlap.py": files("butdidit").joinpath("overlap.py").read_bytes(),
         "README.md": _README.format(version=__version__).encode(),
         "LICENSE": _LICENSE.encode(),
     }
@@ -160,23 +198,34 @@ def main(argv):
     parser = argparse.ArgumentParser(prog="butdidit writer", description=__doc__, allow_abbrev=False)
     sub = parser.add_subparsers(dest="action", required=True)
     show = sub.add_parser("demo", help="run built-in examples", allow_abbrev=False)
-    show.add_argument("--contention", action="store_true", help="compare three writers under a read lock")
-    held = sub.add_parser("contention", help="test a trusted Python script with a reader holding a lock",
-                          allow_abbrev=False)
-    held.add_argument("script", type=Path, help="trusted .py file defining write(db, key, payload)")
-    for command in (held, show):
+    kind = show.add_mutually_exclusive_group()
+    kind.add_argument("--overlap", action="store_true", help="compare two writers on a shared file")
+    kind.add_argument("--contention", action="store_true", help="compare three writers under a read lock")
+    held = sub.add_parser("contention", help="test against a held reader", allow_abbrev=False)
+    pair = sub.add_parser("overlap", help="test two simultaneous deliveries", allow_abbrev=False)
+    combined = sub.add_parser("check", help="test your writer under all three policies", allow_abbrev=False)
+    combined.add_argument("--all", action="store_true", required=True,
+                          help="include the sequential, reader and overlap checks")
+    for command in (held, pair, combined):
+        command.add_argument("script", type=Path, help="trusted .py file defining write(db, key, payload)")
+    for command in (held, pair, combined, show):
         command.add_argument("--json", action="store_true", help="print the report as JSON")
         command.add_argument("--deadline-ms", type=deadline_arg,
-                             help="contention only, 500 to 60000 ms per call (default 3000)")
+                             help="500 to 60000 ms per reader call, pair or sequential group (default 3000)")
     start = sub.add_parser("init", help="create a new folder for your own writer")
     start.add_argument("folder", type=Path, help="new folder in a trusted location")
     args = parser.parse_args(argv)
     if args.action == "demo":
+        if args.overlap:
+            return overlap.run_cli(None, args.json, args.deadline_ms or DEFAULT_MS)
         if args.contention:
             return run_cli(None, args.json, args.deadline_ms or DEFAULT_MS)
         if args.deadline_ms is not None:
-            parser.error("--deadline-ms requires --contention for the demo.")
+            parser.error("--deadline-ms requires --contention or --overlap for the demo.")
         return demo(args.json)
+    if args.action in ("overlap", "check"):
+        return overlap.run_cli(args.script, args.json, args.deadline_ms or DEFAULT_MS,
+                               all_checks=args.action == "check")
     if args.action == "contention":
         return run_cli(args.script, args.json, args.deadline_ms or DEFAULT_MS)
     try:
@@ -191,5 +240,5 @@ def main(argv):
         parser.error("Could not finish the writer kit. Check the parent folder and try a new name.")
     print("In the new folder, run python3 try_writer.py --demo to see the two examples.")
     print("Replace write() in try_writer.py, then run python3 try_writer.py to test your code.")
-    print("Optional reader-lock check after connecting your writer: python3 try_writer.py --contention")
+    print("Run python3 try_writer.py --all for retries, a held reader and overlapping writers.")
     return 0

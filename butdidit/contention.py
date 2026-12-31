@@ -8,7 +8,6 @@ from contextlib import closing, nullcontext
 from hashlib import sha256
 import json
 from pathlib import Path
-import runpy
 import sqlite3
 import subprocess
 import sys
@@ -16,9 +15,11 @@ from tempfile import TemporaryDirectory
 import time
 
 if __package__:
-    from .writer import WriterNotConnected, _SCHEMA, _error_type, check_writer
+    from .writer import (WriterNotConnected, _SCHEMA, _error_type, check_writer,
+                         lookup_first, reference_writer)
 else:  # writer_contention.py in the exported kit
-    from writer_check import WriterNotConnected, _SCHEMA, _error_type, check_writer
+    from writer_check import (WriterNotConnected, _SCHEMA, _error_type, check_writer,
+                         lookup_first, reference_writer)
 
 DEFAULT_MS = 3000
 _BUSY_MS = 150
@@ -85,24 +86,41 @@ def _save(path, value):
     tmp.replace(path)
 
 
-def _worker(job):
-    folder = Path(job["folder"])
+def _target(path):
+    script = Path(path).resolve(strict=True)
+    if not script.is_file() or script.suffix.lower() != ".py":
+        raise ValueError
+    return dict(file=str(script), digest=sha256(script.read_bytes()).hexdigest())
+
+
+def _load(job):
     if "example" in job:
-        write = _EXAMPLES[job["example"]]
+        examples = dict(_EXAMPLES, lookup_first=lookup_first, reference=reference_writer)
+        write = examples[job["example"]]
     else:
         script = Path(job["file"])
-        if sha256(script.read_bytes()).hexdigest() != job["digest"]:
-            return
+        source = script.read_bytes()
+        if sha256(source).hexdigest() != job["digest"]:
+            raise ValueError
         sys.path.insert(0, str(script.parent))
-        write = runpy.run_path(str(script)).get("write")
+        # Compile the very bytes checked above, with the entry point guarded.
+        scope = dict(__file__=str(script), __name__="<run_path>", __package__="", __spec__=None)
+        exec(compile(source, str(script), "exec"), scope)
+        write = scope["write"]
         if not callable(write):
-            return
+            raise TypeError
     # An exported script can import the portable copy when run via the zipapp.
     missing = (WriterNotConnected,)
     for module in ("writer_check", "butdidit.writer"):
         placeholder = getattr(sys.modules.get(module), "WriterNotConnected", None)
         if isinstance(placeholder, type) and issubclass(placeholder, Exception):
             missing += (placeholder,)
+    return write, missing
+
+
+def _worker(job):
+    folder = Path(job["folder"])
+    write, missing = _load(job)
     key, payload = ("inv-103", b"d") if job["case"] in ("baseline", "conflict") else _NEW
     with closing(sqlite3.connect(job["database"], timeout=_BUSY_MS / 1000)) as db:
         statements = dict(BEGIN=0, COMMIT=0, ROLLBACK=0)
@@ -156,12 +174,12 @@ def _launch(request):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def _invoke(job, deadline_ms):
+def _invoke(job, deadline_ms, *, module=__name__):
     """Limit setup separately. Never infer pre-termination state from a closed file."""
     folder = Path(job["folder"])
     marker = folder / "started"
     receipt = folder / "receipt"
-    job.update(module=__name__, paths=[p for p in sys.path if isinstance(p, str)])
+    job.update(module=module, paths=[p for p in sys.path if isinstance(p, str)])
     request = folder / "request"
     request.write_text(json.dumps(job), encoding="ascii")
     with request.open("rb") as stream, _launch(stream) as process:
@@ -286,11 +304,8 @@ def _run(target, deadline_ms):
     report = dict(mode="contention", deadline_ms=deadline_ms, busy_timeout_ms=_BUSY_MS,
                   journal="DELETE", steps=steps, status="ERROR", reason="setup_error")
     try:
-        if "file" in target:
-            script = Path(target["file"]).resolve(strict=True)
-            if not script.is_file() or script.suffix.lower() != ".py":
-                return report
-            target = dict(file=str(script), digest=sha256(script.read_bytes()).hexdigest())
+        if "file" in target and "digest" not in target:
+            target = _target(target["file"])
         with TemporaryDirectory(prefix="butdidit-reader-") as tmp:
             folder = Path(tmp).resolve()
             for case in ("conflict", "insert"):

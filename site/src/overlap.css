@@ -13,7 +13,7 @@
 .pair-toolbar {justify-content:space-between;padding:16px var(--pad);border-bottom:1px solid #333940;flex-wrap:wrap}
 .pair-toolbar h2 {font-size:clamp(20px,1.85vw,25px);letter-spacing:-.04em}
 .pair-tabs {gap:4px;background:#080b0d;border:1px solid #343b41;border-radius:12px;padding:4px}
-.pair-tabs button {padding:6px clamp(10px,1.2vw,18px);border-radius:8px;min-height:42px;color:var(--gray);font-weight:560}
+.pair-tabs button {padding:6px clamp(10px,1.2vw,18px);border-radius:8px;min-height:44px;color:var(--gray);font-weight:560}
 .pair-tabs [aria-pressed=true] {background:#30373f;color:var(--white);box-shadow:inset 0 0 0 1px #535d67}
 .pair-tabs button:hover,.pair-progress button:hover {color:var(--lime)}
 .pair-compare {display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:var(--pad) var(--pad) 0}
@@ -75,7 +75,7 @@
 .pair-proof summary::marker {color:var(--lime)}
 .pair-demo .pair-proof p {font-size:16px;line-height:1.56;margin:0 0 18px;max-width:80ch}
 @media(max-width:950px) {
-  .pair-mark small {display:none}
+  .pair-mark svg {display:none}
   .pair-flow {grid-template-columns:1.45fr 1fr}
   .pair-compare button {gap:9px}
 }
@@ -83,7 +83,7 @@
   .pair-flow {grid-template-columns:1fr}
   .pair-compare button {display:grid;grid-template-columns:auto 1fr}
   .pair-mark {margin:0;grid-column:2}
-  .pair-mark small {display:block}
+  .pair-mark svg {display:block}
   .pair-tabs {width:100%;display:grid;grid-template-columns:1fr 1fr 1fr}
   .pair-caption {align-items:start;flex-direction:column;gap:15px}
   .pair-caption>div {width:100%}
@@ -98,7 +98,7 @@
   .pair-compare {gap:8px}
   .pair-compare button {display:flex;flex-direction:column;gap:7px;align-items:start;padding:12px}
   .pair-radio {display:none}
-  .pair-mark {font-size:14px}
+  .pair-mark {font-size:14px;margin-top:auto}
   .pair-method code {font-size:12px}
   .pair-method b {font-size:16px}
   .pair-lane b {font-size:14px}
@@ -113,7 +113,7 @@
 @media(max-width:385px) {
   .pair-compare button {padding:9px}
   .pair-tabs button,.pair-progress button {font-size:13px}
-  .pair-mark small,.pair-wire {display:none}
+  .pair-mark svg,.pair-wire {display:none}
   .pair-lane {justify-content:space-between}
   .pair-lane strong {max-width:6em}
 }

@@ -8,7 +8,7 @@ ButDidIt is a free, open-source Python CLI and library. It compares an agent's c
 
 **New demo · [Two callers. One delivery. Two rows?](https://hugginsc10.github.io/ButDidIt/overlap/)** Both versions of a SQLite writer passed the retry and reader checks. When two callers raced, one version saved the same delivery twice. Step through the recorded calls, then [check your own Python function](GATE.md#test-two-overlapping-writers).
 
-**Live repairs · [Would a more detailed bug report help?](GATE.md#forty-repair-attempts)** Four agents tried to fix five broken writers twice. All 39 returned functions passed the sequential retry check. Only 35 passed every check.
+**Live repairs · [Would a more detailed bug report help?](GATE.md#forty-repair-attempts)** Four agents tried to fix five broken writers twice. All 39 returned functions passed sequential retries. Across 40 attempts, 35 passed every check, one gave a lock error, three lacked clear evidence of overlap and one timed out without an answer.
 
 **Reader demo · [No rows changed. Why the lock error?](https://hugginsc10.github.io/ButDidIt/contention/)** All 47 saved, agent-written SQLite functions passed the retry test. With a reader holding a snapshot, 23 raised a lock error on a conflicting key. Try three synthetic examples, then [inspect the offline replay](GATE.md#the-47-writer-replay).
 

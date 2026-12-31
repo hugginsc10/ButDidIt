@@ -278,10 +278,14 @@ missing data. With only one differing pair, we can't tell whether the extra
 evidence helped. These repeated tasks can't support a ranking.
 
 The [aggregate results and frozen package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/repair-study.json)
-count each assignment once. The dispositions separate a missing answer from
-an inconclusive run. No test group that had already passed regressed in the
-24 assignments where that comparison applied. The other 16 started with all
-three groups failing. These checks cover specific inputs and schedules.
+count each assignment once. In the JSON, `dispositions` separates a missing
+answer from an inconclusive run. Both count as unverified in
+`originalAxes.unknown`. The agents were asked to return code without using
+tools. The count of requests to read the table schema (`schemaCalls`) was zero.
+
+In 24 assignments, at least one check group already passed before the repair.
+All those groups still passed afterwards. The other 16 started with all three
+groups failing. These checks cover specific inputs and schedules.
 
 ## Test a writer under a read lock
 

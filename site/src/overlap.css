@@ -68,8 +68,8 @@
 .pair-next:hover {background:#d6ff8b}
 .pair-next:focus-visible {outline-color:var(--white)}
 .pair-prev {width:46px;border:1px solid var(--border)}
-.pair-prev:hover:not(:disabled) {border-color:var(--white)}
-.pair-prev:disabled {opacity:.45;cursor:default}
+.pair-prev:hover:not([aria-disabled="true"]) {border-color:var(--white)}
+.pair-prev[aria-disabled="true"] {opacity:.45;cursor:default}
 .pair-proof {padding:0 var(--pad);border-top:1px solid #343b41}
 .pair-proof summary {cursor:pointer;font-weight:590;padding:18px 0;color:var(--gray)}
 .pair-proof summary::marker {color:var(--lime)}

@@ -26,7 +26,7 @@ function Compare({scenario, reserve, setReserve}) {
           <code>{mode ? "BEGIN IMMEDIATE" : "SELECT"}</code>
         </span>
         <span className={"pair-mark " + row.status}><Mark aria-hidden size={18} stroke={2.6}/>
-          {row.rows} {row.rows === 1 ? "row" : "rows"}<small>{row.status}</small>
+          {row.rows} {row.rows === 1 ? "row" : "rows"}{" "}<small>{row.status}</small>
         </span>
       </button>;
     })}
@@ -68,13 +68,15 @@ function Race() {
     </div>
     <div className="pair-progress" role="group" aria-label="Step through the recorded run">
       {stages.map((title, i) => <button type="button" key={title} aria-current={i === step ? "step" : undefined}
-        onClick={() => setStep(i)}><span>{i + 1}</span>{title}</button>)}
+        onClick={() => setStep(i)}><span>{i + 1}</span>{" "}{title}</button>)}
     </div>
     <div className="pair-caption">
       <p aria-live="polite" aria-atomic="true"><span className="pair-counter">Step {step + 1} of 4 · {reserve ? "Reserve first" : "Look up first"} · {scenarios[scenario]}</span>
         {frame.note}</p>
       <div>
-        <button type="button" className="pair-prev" disabled={!step} aria-label="Previous step" onClick={() => setStep(step - 1)}>
+        {/* Keep keyboard focus when stepping back to the first frame. */}
+        <button type="button" className="pair-prev" aria-disabled={step === 0} aria-label="Previous step"
+          onClick={() => setStep(current => Math.max(0, current - 1))}>
           <IconArrowLeft size={19} aria-hidden/>
         </button>
         <button type="button" className="pair-next" onClick={() => setStep(done ? 0 : step + 1)}>

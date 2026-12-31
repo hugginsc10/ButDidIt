@@ -48,6 +48,10 @@ test("HTML exposes an outcome, comparison, test commands and attachments before 
     assert.equal((markup.match(/aria-pressed="true"/g) ?? []).length, 2);
     assert.match(markup, /aria-live="polite"/);
     assert.match(markup, /aria-current="step"/);
+    assert.match(markup, /class="pair-prev" aria-disabled="false" aria-label="Previous step"/);
+    const labels = markup.replace(/<[^>]*>/g, "");
+    assert.ok(labels.includes("2 rows FAIL") && labels.includes("1 row PASS"));
+    assert.ok(labels.includes("1 A checks") && labels.includes("4 Read back"));
     for (const cli of [command, checkCommand, "python3 try_writer.py --all"]) assert.ok(markup.includes("Copy " + cli));
     for (const file of ["butdidit.pyz", "writer.zip"]) assert.ok(markup.includes('href="./files/' + file + '"'));
     assert.ok(markup.includes('href="#contention"'));

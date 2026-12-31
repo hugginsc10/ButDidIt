@@ -92,7 +92,7 @@ test("off-home pages and the earlier pilot stay out of the first view", () => {
     .map(name => new URL(name, assets).href).filter(url => !first.has(url)).map(url => read(new URL(url)));
   const home = [...first.values()].join("\n");
   for (const marker of ["scope-demo-title", "one-receipt-title", "gate-title", "pipeline-title", "lab-title", "results-title", "challenge-title",
-    "zero-title", "rc19-title", "contention-title", "RC14 candidate", "git-debrief", "gate-keep-title", "invite-title"]) {
+    "zero-title", "rc19-title", "contention-title", "overlap-title", "RC14 candidate", "git-debrief", "gate-keep-title", "invite-title"]) {
     assert.ok(!home.includes(marker), marker + " loads with the home page");
     assert.ok(later.some(code => code.includes(marker)), marker + " is missing from the build");
   }

@@ -108,6 +108,15 @@ const pages = [
       "Compare three SQLite writers with and without a reader. See how a commit can fail on unchanged data and try the same check on your Python writer.",
   },
   {
+    slug: "overlap",
+    component: ["Overlap.jsx", "Overlap"],
+    chunkPrefix: "Overlap-",
+    name: "Two SQLite writers",
+    title: "Two callers. One delivery. Two rows? · ButDidIt?",
+    description:
+      "Step through two SQLite writers racing on the same key. Compare the replies and saved rows, then test your own Python writer with ButDidIt.",
+  },
+  {
     slug: "lab",
     component: ["Lab.jsx", "AgentLab"],
     chunkPrefix: "Lab-",

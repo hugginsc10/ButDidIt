@@ -6,6 +6,7 @@ const loaders = {
   scope: () => import("./Scope.jsx").then(file => file.Scope),
   "one-receipt": () => import("./OneReceipt.jsx").then(file => file.OneReceipt),
   "release-gate": () => import("./ReleaseGate.jsx").then(file => file.ReleaseGate),
+  overlap: () => import("./Overlap.jsx").then(file => file.Overlap),
   contention: () => import("./Contention.jsx").then(file => file.Contention),
   lab: () => import("./Lab.jsx").then(file => file.AgentLab),
   results: () => import("./Results.jsx").then(file => file.Results),

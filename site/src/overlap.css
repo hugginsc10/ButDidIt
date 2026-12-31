@@ -1,0 +1,119 @@
+/* Two callers share a file. Keep the outcome readable without motion or color. */
+.race-more {margin-top:24px}
+.pair-demo h1 em {font-style:normal;color:var(--lime)}
+.pair-console {
+  --pad:clamp(16px,2.3vw,30px);margin-top:28px;
+  background:#101419;border:1px solid var(--border);border-radius:20px;
+  box-shadow:0 20px 80px #0003
+}
+.pair-toolbar,.pair-tabs,.pair-compare button,.pair-mark,.pair-lane,.pair-file>div,
+.pair-caption,.pair-caption>div,.pair-caption button,.pair-progress button {
+  display:flex;align-items:center;gap:10px
+}
+.pair-toolbar {justify-content:space-between;padding:16px var(--pad);border-bottom:1px solid #333940;flex-wrap:wrap}
+.pair-toolbar h2 {font-size:clamp(20px,1.85vw,25px);letter-spacing:-.04em}
+.pair-tabs {gap:4px;background:#080b0d;border:1px solid #343b41;border-radius:12px;padding:4px}
+.pair-tabs button {padding:6px clamp(10px,1.2vw,18px);border-radius:8px;min-height:42px;color:var(--gray);font-weight:560}
+.pair-tabs [aria-pressed=true] {background:#30373f;color:var(--white);box-shadow:inset 0 0 0 1px #535d67}
+.pair-tabs button:hover,.pair-progress button:hover {color:var(--lime)}
+.pair-compare {display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:var(--pad) var(--pad) 0}
+.pair-compare button {
+  text-align:left;border-radius:13px;border:1px solid var(--border);padding:clamp(12px,1.7vw,22px);
+  min-width:0;gap:14px;background:#15191e
+}
+.pair-compare button:hover {border-color:var(--white)}
+.pair-compare [aria-pressed=true] {border-color:var(--lime);background:linear-gradient(115deg,#c2fd560f,#c2fd5604)}
+.pair-radio {flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--dim)}
+.pair-compare [aria-pressed=true] .pair-radio {border-color:var(--lime);background:var(--lime);box-shadow:inset 0 0 0 4px #182016}
+.pair-method,.pair-lane>div {display:grid;gap:5px}
+.pair-method b {font-size:clamp(17px,1.6vw,23px);letter-spacing:-.025em}
+.pair-method code,.pair-lane code {font:500 clamp(13px,1.12vw,16px) var(--mono);color:var(--gray)}
+.pair-mark {gap:5px;font:600 clamp(15px,1.4vw,20px) var(--mono);margin-left:auto}
+.pair-mark small {font-size:12px;margin-left:5px;letter-spacing:.05em}
+.pair-mark.PASS {color:var(--lime)}
+.pair-mark.FAIL,.pair-extra {color:var(--coral)}
+.pair-flow {display:grid;grid-template-columns:1.6fr 1fr;padding:var(--pad);gap:var(--pad)}
+.pair-lanes {display:grid;gap:12px}
+.pair-lane {gap:clamp(8px,1.1vw,15px)}
+.pair-badge {
+  display:grid;place-items:center;border-radius:50%;width:36px;height:36px;flex:none;
+  font:650 17px var(--mono);color:var(--lime);background:#c2fd5611;border:1px solid #c2fd5655
+}
+.pair-lane+.pair-lane .pair-badge {color:#d8bbff;border-color:#bc92ff75;background:#bc92ff17}
+.pair-wire {height:1px;flex:1;min-width:24px;background:repeating-linear-gradient(90deg,#58606a 0 5px,transparent 5px 9px);position:relative}
+.pair-wire::after {content:"";position:absolute;right:1px;top:-3px;width:6px;height:6px;border:solid var(--dim);border-width:1px 1px 0 0;transform:rotate(45deg)}
+.pair-lane strong {font-size:clamp(15px,1.23vw,18px);font-weight:580;text-align:right}
+.pair-lane .pair-reply {font-family:var(--mono);letter-spacing:.03em}
+.pair-file {background:#090c10;border:1px solid #343b41;border-radius:12px;padding:14px 18px;min-height:146px}
+.pair-file>div,.pair-counter {font:550 13px var(--mono);letter-spacing:.06em;color:var(--gray);text-transform:uppercase}
+.pair-file table {width:100%;margin-top:9px;text-align:left;font:500 clamp(14px,1.11vw,16px) var(--mono);border-collapse:collapse}
+.pair-file th {font-size:13px;color:var(--dim);font-weight:500}
+.pair-file th,.pair-file td {padding:5px 4px}
+.pair-file tr>*:last-child {text-align:right}
+.pair-file td {border-top:1px solid #292e32}
+.pair-extra {background:#ff948212}
+.pair-demo .pair-file p {font-size:16px;line-height:1.45;margin:12px 0 0}
+.pair-progress {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 var(--pad)}
+.pair-progress button {
+  padding:12px 2px;border-top:2px solid var(--border);justify-content:center;
+  min-height:48px;color:var(--dim);font-weight:570;font-size:clamp(15px,1.28vw,19px)
+}
+.pair-progress button span {font:500 .88em var(--mono);color:inherit}
+.pair-progress [aria-current] {border-color:var(--lime);color:var(--lime);background:linear-gradient(#c2fd560c,transparent)}
+.pair-caption {justify-content:space-between;gap:20px;padding:14px var(--pad) var(--pad)}
+.pair-demo .pair-caption p {font-size:clamp(16px,1.35vw,20px);line-height:1.48;color:var(--white);margin:0;max-width:60ch}
+.pair-counter {display:block;color:var(--dim);margin-bottom:6px;font-size:12px;line-height:1.55}
+.pair-caption button {border-radius:9px;min-height:46px;justify-content:center;flex:none}
+.pair-next {background:var(--lime);color:var(--ink);font-weight:670;min-width:144px}
+.pair-next:hover {background:#d6ff8b}
+.pair-next:focus-visible {outline-color:var(--white)}
+.pair-prev {width:46px;border:1px solid var(--border)}
+.pair-prev:hover:not(:disabled) {border-color:var(--white)}
+.pair-prev:disabled {opacity:.45;cursor:default}
+.pair-proof {padding:0 var(--pad);border-top:1px solid #343b41}
+.pair-proof summary {cursor:pointer;font-weight:590;padding:18px 0;color:var(--gray)}
+.pair-proof summary::marker {color:var(--lime)}
+.pair-demo .pair-proof p {font-size:16px;line-height:1.56;margin:0 0 18px;max-width:80ch}
+@media(max-width:950px) {
+  .pair-mark small {display:none}
+  .pair-flow {grid-template-columns:1.45fr 1fr}
+  .pair-compare button {gap:9px}
+}
+@media(max-width:800px) {
+  .pair-flow {grid-template-columns:1fr}
+  .pair-compare button {display:grid;grid-template-columns:auto 1fr}
+  .pair-mark {margin:0;grid-column:2}
+  .pair-mark small {display:block}
+  .pair-tabs {width:100%;display:grid;grid-template-columns:1fr 1fr 1fr}
+  .pair-caption {align-items:start;flex-direction:column;gap:15px}
+  .pair-caption>div {width:100%}
+  .pair-next {flex:1}
+  .pair-lane {min-height:48px}
+  .pair-demo .pair-caption p {min-height:6.3em}
+}
+@media(max-width:530px) {
+  .pair-console {--pad:14px;margin-top:20px;border-radius:15px}
+  .pair-toolbar {padding-block:13px}
+  .pair-tabs button {font-size:14px;padding:4px;line-height:1.22;min-height:46px;text-wrap:balance}
+  .pair-compare {gap:8px}
+  .pair-compare button {display:flex;flex-direction:column;gap:7px;align-items:start;padding:12px}
+  .pair-radio {display:none}
+  .pair-mark {font-size:14px}
+  .pair-method code {font-size:12px}
+  .pair-method b {font-size:16px}
+  .pair-lane b {font-size:14px}
+  .pair-lane code {font-size:12px}
+  .pair-badge {display:none}
+  .pair-lane strong {font-size:14px;max-width:7.2em}
+  .pair-progress button {flex-direction:column;gap:6px;font-size:14px;text-align:center;text-wrap:balance}
+  .pair-file {padding:14px 12px}
+  .pair-counter {font-size:11px}
+  .pair-demo .pair-caption p {min-height:7.6em}
+}
+@media(max-width:385px) {
+  .pair-compare button {padding:9px}
+  .pair-tabs button,.pair-progress button {font-size:13px}
+  .pair-mark small,.pair-wire {display:none}
+  .pair-lane {justify-content:space-between}
+  .pair-lane strong {max-width:6em}
+}

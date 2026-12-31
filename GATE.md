@@ -87,7 +87,7 @@ retries the write. The test uses a new, disposable SQLite database. It requires 
 
 **Start with an example.** Extract [writer.zip](https://hugginsc10.github.io/ButDidIt/files/writer.zip)
 and run `python3 try_writer.py --demo` in the extracted folder. You can also use the
-CLI to see the examples and create the same five files in a new folder.
+CLI to see the examples and create the same six files in a new folder.
 
 ```sh
 python3 butdidit.pyz writer demo
@@ -120,7 +120,7 @@ as supplied. Commit or roll back and leave the connection open for the harness t
 
 No other return value proves a write. For an application that signals a conflict with an
 exception, translate only that specific condition to `CONFLICT` in your wrapper. See
-`reference_writer` in `writer_check.py` for a sequential example. Keep all three Python files
+`reference_writer` in `writer_check.py` for a working example across the three policies. Keep all four Python files
 and the license together in your repository.
 
 **Run your check.** From that folder, use `python3 try_writer.py` or
@@ -150,6 +150,90 @@ runs in the same Python process with your permissions. Use trusted code that lea
 fixture schema and triggers intact. Keep production connections and external services
 out of the callback. The test checks one sequential delivery pattern. It does not
 establish safety under concurrency, test a live service or verify an agent's report.
+
+## Test two overlapping writers
+
+[Step through a race](https://hugginsc10.github.io/ButDidIt/overlap/) or run
+`python3 butdidit.pyz writer demo --overlap`. Both built-in writers passed the
+sequential and held-reader tests. Both callers return normally on an identical
+delivery. One implementation saves it twice.
+
+### Check your code
+
+Use a **trusted** file defining `write(db, key, payload)` with the [same table and
+callback contract](#test-your-own-writer). Guard the program entry point.
+Disconnect external services. Workers have your permissions. The deadline limits
+worker lifetime and provides no isolation from untrusted code.
+
+```sh
+python3 butdidit.pyz writer check my_writer.py --all --json
+```
+
+The [editable kit](https://hugginsc10.github.io/ButDidIt/files/writer.zip) has the
+same test. Replace the placeholder and run `python3 try_writer.py --all --json`.
+To try the working example first, replace the raise line with
+`from writer_check import reference_writer` followed by
+`return reference_writer(db, key, payload)` at the same indentation.
+`lookup_first` is an intentionally faulty diagnostic in the same module.
+
+- CI should require exit 0, mode `writer_all` and status `PASS`. Inspect
+  `checks.sequential`, `checks.contention` and `checks.overlap` independently.
+  A failure exits 1. Errors or incomplete evidence exit 2. `ERROR` takes
+  priority over `UNKNOWN`, then `FAIL`. Look at every result, including
+  failures behind an inconclusive summary. Missing output must stop a build.
+- Run just the pairs with `python3 butdidit.pyz writer overlap my_writer.py`
+  or `python3 try_writer.py --overlap`. Require mode `overlap` for that JSON.
+  The demo runs only synthetic examples. Its exit 0 means the expected
+  duplicate and both controls were reproduced.
+- In Python, import `check_all` and `check_overlap` from `butdidit.overlap`.
+  Each takes a local Python file path and optional `deadline_ms=3000`.
+  Both return dictionaries. In the portable kit use `writer_overlap`.
+
+### What counts as a pass
+
+Each pair uses a new file with DELETE journaling, no unique key constraint,
+and two threads in one child process. They use separate SQLite connections
+with a 1,000 ms busy timeout. A pauses on the first recognized insert into
+deliveries. B gets up to 500 ms to attempt a write reservation or an insert.
+After seeing that attempt the test allows another 200 ms for B to finish,
+then lets A continue. If B returns sooner, A resumes sooner.
+
+| Input | Required committed rows | Required replies |
+| --- | --- | --- |
+| Same key and bytes | One matching row | Both return normally |
+| Same key, different bytes | One row with either caller's bytes | Winner returns normally, other caller returns `CONFLICT` |
+| Different keys and identical bytes | One per key | Both return normally |
+
+The supervisor reads the file using a fresh connection after worker exit.
+It checks row IDs, keys and bytes, the insert count in the trigger history,
+schema and journal. `matches` gives the inputs matching each saved row.
+`AB` means both inputs match. IDs show at most the first five rows.
+`RETURN` groups ordinary replies other than the exact string `CONFLICT`.
+Each transaction must already be closed when the callback returns or raises.
+
+A trace shows **attempts**. A lock reservation may still be waiting. Only a
+witnessed competing attempt while A is paused can pass the overlap check.
+An unsupported SQL form such as an insert starting with a CTE, or a callback
+that changes the trace hooks, can leave the result unknown. A confirmed
+overlap needs both calls to complete. A busy exception during that overlap
+fails this policy as `writer_busy`, distinct from a duplicate. Without a
+confirmed overlap, a busy reply or an otherwise valid result is unknown.
+Proven wrong rows or wrong normal replies still fail.
+Keep the SQLite trace and authorizer hooks, schema and triggers intact.
+The event list is capped at 48 entries per pair. Check `trace_truncated`.
+
+The default `--deadline-ms 3000` applies to each pair including both threads,
+each held-reader call and the entire sequential group with `--all`. Choose
+500 to 60000 ms. Each worker has a separate ten-second setup limit. A timeout
+stops the worker. A final file read cannot recover its transaction state at
+interruption. Worker stdout and stderr are discarded. The same script bytes
+are required for each fresh load. Keep imported dependencies unchanged.
+The original in-process sequential command stays separate and unbounded.
+
+The example `reference_writer` starts a write transaction before reading,
+rolls back unchanged work and lets the connection context manager roll back a
+failed commit. Other approaches can satisfy the checks. Passing these cases
+only establishes what happened for these inputs and this forced schedule.
 
 ## Test a writer under a read lock
 
@@ -274,7 +358,7 @@ The earlier tickets set no deadline. No historical grade changed. Both package
 formats produced identical reports on two Macs with Python 3.13.18, SQLite
 3.55.0 and the settings above. These are offline observations of saved code.
 The sample cannot support model rankings or an estimate of failure rates in production.
-Only [group counts and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/contention-replay.json) are public.
+Only [group counts and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/contention-replay.json) are public.
 
 ## Keep a retry as a test
 

@@ -28,7 +28,7 @@ MACOS_ONLY = [[f"{test} ({owner.format(test)}) ... skipped 'macOS sandbox requir
               for owner in ("test_agent.Versions", "test_agent.Versions.{}")]
 
 
-SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "contention",
+SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "contention", "overlap",
             "lab", "results", "one-receipt", "scope")
 
 
@@ -97,6 +97,11 @@ def verify_indexable_seo(root, home_html):
                         and 'href="#scope/stop-study"' in html and 'id="scope-stop-study"' in html
                         and 'scope demo stop' in html and 'download="stop-retried.json"' in html
                         and 'href="../files/butdidit.pyz"' in html, "missing scope demo or CLI")
+            if slug == "overlap":
+                require('href="../files/butdidit.pyz"' in html and 'href="../files/writer.zip"' in html
+                        and "writer demo --overlap" in html and "writer check my_writer.py --all" in html
+                        and "Two callers." in html and "BEGIN IMMEDIATE" in html,
+                        "missing paired SQLite demonstration or downloads")
             if slug == "contention":
                 require('href="../files/butdidit.pyz"' in html and 'href="../files/writer.zip"' in html
                         and "writer demo --contention" in html and "contention-replay.json" in html,
@@ -238,6 +243,8 @@ def verify_writer(base, root):
             "Wrong writer module")
     require(members["writer_contention.py"] == (SITE.parent / "butdidit/contention.py").read_bytes(),
             "Wrong contention module")
+    require(members["writer_overlap.py"] == (SITE.parent / "butdidit/overlap.py").read_bytes(),
+            "Wrong overlap module")
     require(members["LICENSE"] == (SITE.parent / "LICENSE").read_bytes(), "Wrong writer license")
     out, _ = run(folder, ["try_writer.py", "--demo", "--json"])
     demo = json.loads(out)
@@ -255,6 +262,18 @@ def verify_writer(base, root):
             held["examples"]["rollback"]["contention"]["status"] == "PASS", "Reader-lock examples")
     out, _ = run(folder, ["try_writer.py", "--contention", "--json"], 2)
     require(json.loads(out)["reason"] == "not_connected", "Unconnected reader-lock check passed")
+    out, _ = run(folder, ["try_writer.py", "--overlap", "--demo", "--json"])
+    record = runpy.run_path(str(SITE / "scripts/package.py"))["overlap_recording"]
+    require(record(json.loads(out)) == json.loads((SITE / ".generated/overlap.json").read_bytes()),
+            "Two-writer recording differs from the downloaded kit")
+    out, _ = run(folder, ["try_writer.py", "--all", "--json"], 2)
+    require(json.loads(out)["reason"] == "not_connected", "Unconnected combined check passed")
+    connected = folder / "my_writer.py"
+    connected.write_text("from writer_check import reference_writer as write\n", encoding="utf8")
+    out, _ = run(folder, [str(base / "butdidit.pyz"), "writer", "check", "my_writer.py", "--all", "--json"])
+    result = json.loads(out)
+    require(result["status"] == "PASS" and set(result["checks"]) == {"sequential", "contention", "overlap"}
+            and result["mode"] == "writer_all", "CLI could not verify the exported reference writer")
 
 
 def verify_retries(base, root, version):
@@ -448,7 +467,7 @@ def verify_source(base, root, records):
                  src / "PILOT.md", src / "CI.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
-                          SITE_URL + "contention/", SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
+                          SITE_URL + "overlap/", SITE_URL + "contention/", SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
                           SITE_URL + "scope/#scope/receipts", SITE_URL + "scope/#scope/study",
                           SITE_URL + "scope/#scope/stop", SITE_URL + "scope/#scope/stop-study",
                           SITE_URL + "scope/#scope/buried", SITE_URL + "scope/#scope/block",
@@ -467,6 +486,7 @@ def verify_source(base, root, records):
                           release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
                               "CONTRIBUTING.md", "GATE.md", "GATE.md#test-your-own-writer",
                               "GATE.md#test-a-writer-under-a-read-lock", "site/src/contention-replay.json",
+                              "GATE.md#test-two-overlapping-writers", "site/src/repair-study.json",
                               "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md",
                               "SCOPE.md#boolean-options-in-python", "SCOPE.md#live-study-design",
                               "SCOPE.md#check-an-immediate-stop", "SCOPE.md#immediate-stop-study",

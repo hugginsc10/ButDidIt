@@ -10,6 +10,7 @@ import "./comparison.css";
 import "./lab.css";
 import "./release-gate.css";
 import "./contention.css";
+import "./overlap.css";
 import "./results.css";
 import "./pipeline.css";
 import "./rc19.css";

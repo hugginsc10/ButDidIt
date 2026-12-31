@@ -76,8 +76,8 @@ can pin a checkout without guessing which string a download uses.
 
 | Stage | Git tag (`--release-tag`) | Python (`--version`) |
 | --- | --- | --- |
-| Release candidate | `v0.1.0-rc.36` | `0.1.0rc36` |
-| Next candidate, if needed | `v0.1.0-rc.37` | `0.1.0rc37` |
+| Release candidate | `v0.1.0-rc.37` | `0.1.0rc37` |
+| Next candidate, if needed | `v0.1.0-rc.38` | `0.1.0rc38` |
 | Stable, when ready | `v0.1.0` | `0.1.0` |
 
 Keep the three numbers in the target version fixed while testing candidates.

@@ -128,6 +128,7 @@ export function Contention({manual, href}) {
         ButDidIt checks the reply and the stored rows. <b>Turn off the read lock or try Roll back.</b></p>
     </header>
     <Demo/>
+    <a className="text-link race-more" href={pageHref("overlap", href)}>What if two writers race? <IconArrowRight size={17} aria-hidden/></a>
     <WriterReplay/>
     <section className="lock-run" aria-labelledby="lock-run-title">
       <div>

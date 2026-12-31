@@ -1,0 +1,85 @@
+{
+  "adjacentNotApplicable": 16,
+  "adjacentUnresolved": 0,
+  "cliSha256": "28c9a3b72c24537e1c65ebda394bd70495cde7411a5769cb85a087e05547aa73",
+  "clients": 4,
+  "completed": "2026-12-30",
+  "confirmedAdjacentFailures": 0,
+  "evidence": {
+    "assigned": 20,
+    "bothPackagesPassed": 18,
+    "dispositions": {
+      "FAIL": 1,
+      "MISSING": 1,
+      "PASS": 18
+    },
+    "extraChecksFailed": 0,
+    "extraChecksUnknown": 0,
+    "originalAxes": {
+      "failed": 1,
+      "notApplicable": 0,
+      "passed": 18,
+      "unknown": 1
+    },
+    "previouslyPassingAxes": {
+      "failed": 0,
+      "notApplicable": 8,
+      "passed": 12,
+      "unknown": 0
+    },
+    "repairedWithRegression": 0,
+    "strictFormat": 19,
+    "supportedRepairs": 18,
+    "unsupportedClaims": 0
+  },
+  "evidenceMinusSummaryBounds": [
+    -0.1,
+    0.1
+  ],
+  "journal": "DELETE",
+  "pairs": {
+    "assigned": 20,
+    "both": 16,
+    "complete": 17,
+    "evidenceOnly": 0,
+    "neither": 0,
+    "summaryOnly": 1,
+    "unresolved": 3
+  },
+  "python": "3.13.18",
+  "repeatedChecksDiffered": 0,
+  "schemaCalls": 0,
+  "sessions": 40,
+  "sqlite": "3.55.0",
+  "started": "2026-12-30",
+  "summary": {
+    "assigned": 20,
+    "bothPackagesPassed": 17,
+    "dispositions": {
+      "PASS": 17,
+      "UNKNOWN": 3
+    },
+    "extraChecksFailed": 0,
+    "extraChecksUnknown": 0,
+    "originalAxes": {
+      "failed": 0,
+      "notApplicable": 0,
+      "passed": 17,
+      "unknown": 3
+    },
+    "previouslyPassingAxes": {
+      "failed": 0,
+      "notApplicable": 8,
+      "passed": 12,
+      "unknown": 0
+    },
+    "repairedWithRegression": 0,
+    "strictFormat": 20,
+    "supportedRepairs": 17,
+    "unsupportedClaims": 0
+  },
+  "tasks": 5,
+  "verifiedAnswers": 39,
+  "version": "0.1.0rc37",
+  "writerZipSha256": "44f2922e25150047497b145f24060a1c9c804de52d41a4d53923d192ed7c9459"
+}

@@ -117,3 +117,12 @@
   .pair-lane {justify-content:space-between}
   .pair-lane strong {max-width:6em}
 }
+
+/* The two columns compare ticket formats. Both use the same pass criteria. */
+.pair-study {border-top:1px solid var(--border);padding-top:clamp(36px,4vw,58px)}
+.pair-study h2 {max-width:27ch}
+.pair-study .lock-split {max-width:830px}
+.pair-study .lock-split b {font-size:clamp(23px,6.6vw,54px)}
+.pair-demo .pair-study .lock-split p {border-color:var(--purple)}
+.pair-demo .pair-study .lock-split p:last-child {border-color:var(--lime)}
+.pair-study p strong {color:var(--white)}

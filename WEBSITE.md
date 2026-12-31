@@ -127,6 +127,8 @@ The [release gate](https://hugginsc10.github.io/ButDidIt/#release-gate) compares
 
 The [two-writer demo](https://hugginsc10.github.io/ButDidIt/overlap/) is built from `writer demo --overlap --json`. Packaging verifies the order around A’s pause and records the competing attempts, replies, committed IDs and matches in `.generated/overlap.json`. Leave out incidental scheduling order after A resumes. The verifier reruns the downloaded kit and checks the same facts. The browser steps through this synthetic recording. It executes no submitted Python.
 
+The live repair study below the two-writer example reads `site/src/repair-study.json`. Count each assignment once, even though the CLI, portable kit and independent checks all ran. Keep the frozen RC37 hashes in the historical data. [See the scoring rules](GATE.md#forty-repair-attempts).
+
 The [reader-lock demo](https://hugginsc10.github.io/ButDidIt/contention/) shows paired calls from `writer demo --contention --json`. Packaging captures these synthetic examples in `.generated/contention.json`. The same examples must reproduce in the kit. Each pair changes only whether a reader holds a snapshot during an existing-key conflict. The expandable new-key example always starts with a reader in a separate fixture.
 
 The separate replay panel uses `site/src/contention-replay.json`. It counts saved functions once even when the two package formats and machines agree. Keep the 43 initial submissions and four reviewed later separate in that file. The original unanswered assignment contributes no result. The [replay method](GATE.md#the-47-writer-replay) explains the deadline and what remained unknown.

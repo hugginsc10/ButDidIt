@@ -236,6 +236,53 @@ rolls back unchanged work and lets the connection context manager roll back a
 failed commit. Other approaches can satisfy the checks. Passing these cases
 only establishes what happened for these inputs and this forced schedule.
 
+### Forty repair attempts
+
+On December 30, 2026, four coding agents each tried to fix five broken SQLite
+functions twice. We used fresh sessions and randomized which ticket came first,
+balancing order across agents and tasks. Both tickets contained the same code,
+contract and failure summary. One added the observed calls, replies, transaction
+state and saved rows. Neither included the fix. These were synthetic tasks run
+with live agents, separate from [the earlier offline replay](#the-47-writer-replay).
+
+We froze the checks, assignment order, scoring rules and additional test cases
+before the first request. We scored the functions without the agent names or
+ticket labels, then joined the scores to those labels. A pass required success
+on all three checks in both the CLI and the editable kit, plus separate checks
+with inputs the agents never saw. We ran unedited, screened code in isolated
+workers with Python 3.13.18, SQLite 3.55.0 and DELETE journaling. The public
+CLI runs with your permissions. Use trusted test code only.
+
+| Ticket | Assigned | Passed all | Failed | Unknown | No answer |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Failure summary | 20 | 17 | 0 | 3 | 0 |
+| Same summary plus observations | 20 | 18 | 1 | 0 | 1 |
+
+All 39 returned functions passed the sequential check. One gave a lock error
+when the held reader should still have allowed a conflict reply. That writer
+preserved the row. The other 38 passed the reader check.
+
+All 39 returned functions left the expected row counts in the paired cases.
+For three, we couldn't observe the second write attempt during the pause.
+Those results stayed unknown. The other 36 passed the overlap check.
+One request timed out without returning code. We kept all 40 assignments and
+made no replacement requests.
+
+**Did the observations help?** Only 17 of 20 pairs had a conclusive outcome
+on both tickets. In 16, both repairs passed. In one, only the summary repair
+passed. Two more passes with observations were paired with unknowns. The
+remaining pair had an unknown and a timeout. All three incomplete pairs
+involved the same agent. Resolving the gaps either way could leave the
+observations group 10 percentage points behind or ahead. That range describes
+missing data. With only one differing pair, we can't tell whether the extra
+evidence helped. These repeated tasks can't support a ranking.
+
+The [aggregate results and frozen package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/repair-study.json)
+count each assignment once. The dispositions separate a missing answer from
+an inconclusive run. No test group that had already passed regressed in the
+24 assignments where that comparison applied. The other 16 started with all
+three groups failing. These checks cover specific inputs and schedules.
+
 ## Test a writer under a read lock
 
 Two functions can both preserve the original row and still give the caller different

@@ -14,6 +14,12 @@ python3 butdidit.pyz writer demo --overlap
 - Compare identical deliveries, changed bytes and different keys. A pass requires an observed competing write attempt while the first caller is paused. Review the [evidence and time limits](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/GATE.md#test-two-overlapping-writers).
 - The [writer kit](https://hugginsc10.github.io/ButDidIt/files/writer.zip) includes a working reference and a deliberately faulty example. Replace the placeholder, then run `python3 try_writer.py --all`. Use only trusted code with production services disconnected.
 
+### Four agents, 40 repair attempts
+
+Each agent tried five broken SQLite functions with two versions of the same ticket. All 39 returned functions passed sequential retries. **35 passed all checks.** One gave a lock error instead of a conflict. Three saved the expected row counts without a confirmed overlap. One request timed out without an answer.
+
+Only 17 pairs had two conclusive outcomes. Sixteen passed both ways. One passed only with the summary. We couldn't tell whether adding records of the calls and database state helped. [Read the method](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/GATE.md#forty-repair-attempts) or [inspect the counts and hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/repair-study.json).
+
 ## No rows changed. Why did the writer hit a lock?
 
 RC36 introduced a separate [SQLite contention check](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/GATE.md#test-a-writer-under-a-read-lock). [Try the interactive demo](https://hugginsc10.github.io/ButDidIt/contention/) or run it offline.

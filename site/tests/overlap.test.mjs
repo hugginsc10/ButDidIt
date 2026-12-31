@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import study from "../src/repair-study.json" with {type: "json"};
 import {test} from "node:test";
 import {command, checkCommand, frames, observation, scenarios, stages} from "../src/overlap.js";
 import {pageHref, readPage, site} from "../src/links.js";
@@ -69,4 +71,39 @@ test("route, fallback, campaign and shared links preserve the two launch destina
   const page = built("overlap/");
   assert.ok(page.includes('<link rel="canonical" href="' + site + 'overlap/"'));
   for (const target of ["files/writer.zip", "files/butdidit.pyz", "contention/"]) assert.ok(page.includes('href="../'+target+'"'));
+});
+
+test("the RC37 repair study accounts for every assignment and pins the packages tested", () => {
+  const {pairs, summary, evidence, sessions} = study;
+  assert.equal(study.version, "0.1.0rc37");
+  assert.equal(sessions, 40);
+  assert.equal(pairs.assigned, study.clients * study.tasks);
+  assert.equal(pairs.assigned * 2, sessions);
+  assert.equal(pairs.complete + pairs.unresolved, pairs.assigned);
+  assert.equal(pairs.both + pairs.summaryOnly + pairs.evidenceOnly + pairs.neither, pairs.complete);
+  for (const [group, only] of [[summary, pairs.summaryOnly], [evidence, pairs.evidenceOnly]]) {
+    const counts = Object.values(group.dispositions);
+    assert.ok(counts.every(x => Number.isSafeInteger(x) && x >= 0));
+    assert.equal(counts.reduce((sum, n) => sum + n, 0), group.assigned);
+    assert.equal(group.assigned, pairs.assigned);
+    assert.equal(group.supportedRepairs, group.dispositions.PASS ?? 0);
+    const outside = group.supportedRepairs - pairs.both - only;
+    assert.ok(outside >= 0 && outside <= pairs.unresolved);
+  }
+  assert.deepEqual(pairs, {"assigned": 20, "both": 16, "complete": 17, "evidenceOnly": 0, "neither": 0, "summaryOnly": 1, "unresolved": 3});
+  assert.deepEqual([summary.supportedRepairs, evidence.supportedRepairs, study.verifiedAnswers], [17, 18, 39]);
+  // Keep historical hashes intact after the next release changes the downloads.
+  const meta = JSON.parse(readFileSync(new URL("../.generated/toolkit.json", import.meta.url), "utf8"));
+  for (const [file, digest] of [["butdidit.pyz", study.cliSha256], ["writer.zip", study.writerZipSha256]]) {
+    assert.match(digest, /^[a-f0-9]{64}$/);
+    if (meta.tag === "v0.1.0-rc.37") {
+      const bytes = readFileSync(new URL("../public/files/" + file, import.meta.url));
+      assert.equal(createHash("sha256").update(bytes).digest("hex"), digest);
+    }
+  }
+  const html = readFileSync(new URL("../dist/indexable/overlap/index.html", import.meta.url), "utf8");
+  assert.ok(html.includes('aria-labelledby="repair-title"'));
+  const words = html.replace(/<!--.*?-->/g, "").replace(/\s+/g, " ");
+  assert.ok(words.includes("17 repairs passed with the summary and 16 passed with the extra evidence"));
+  assert.ok(html.includes('/blob/' + meta.tag + '/site/src/repair-study.json'));
 });

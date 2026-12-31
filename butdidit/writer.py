@@ -39,6 +39,7 @@ _STEPS = (
 _HINTS = {
     "not_connected": "Replace write() in try_writer.py with your SQLite writer.",
     "writer_error": "Check the callback, table names and transaction handling. No pass recorded.",
+    "connection_unavailable": "Leave the supplied connection open so its transaction can be checked.",
     "evidence_error": "Check the fixture and its read access. No pass recorded.",
     "open_transaction": "Finish the transaction before returning. Pending changes were rolled back.",
     "duplicate_write": "Reuse the committed row when the business key and payload match.",
@@ -130,7 +131,7 @@ def check_writer(write):
     return _exercise(write, details=False)
 
 
-def _exercise(write, *, details):
+def _exercise(write, *, details, temp_root=None):
     steps = []
 
     def result(status, reason):
@@ -139,7 +140,7 @@ def _exercise(write, *, details):
     if not callable(write):
         return result("ERROR", "not_connected")
     try:
-        with TemporaryDirectory(prefix="butdidit-writer-") as folder:
+        with TemporaryDirectory(prefix="butdidit-writer-", dir=temp_root) as folder:
             path = Path(folder).resolve() / "fixture.db"
             with closing(sqlite3.connect(path)) as db:
                 db.executescript(_SCHEMA)
@@ -152,21 +153,22 @@ def _exercise(write, *, details):
                 with closing(sqlite3.connect(path, timeout=1)) as db:
                     try:
                         reply = write(db, *request)
-                        pending = db.in_transaction
+                        if not details:
+                            pending = db.in_transaction
                     except WriterNotConnected:
                         problem = "not_connected"
                     except (Exception, SystemExit) as exc:
                         problem = "writer_error"
                         step["error_type"] = _error_type(exc)
                     if details:
-                        if problem:
-                            try:
-                                pending = db.in_transaction
-                            except sqlite3.Error:
-                                pass
+                        try:
+                            pending = db.in_transaction
+                        except sqlite3.Error:
+                            pass
                         observed = "CONFLICT" if type(reply) is str and reply == "CONFLICT" else "RETURN"
-                        step.update(open_transaction=pending, reply="ERROR" if problem else observed,
-                                    changes_match=None)
+                        if problem:
+                            observed = "NOT_CONNECTED" if problem == "not_connected" else "ERROR"
+                        step.update(open_transaction=pending, reply=observed, changes_match=None)
                 # A writer can raise *after* committing. Capture that evidence,
                 # without treating a missing reply as a successful callback.
                 count, matching, rows, changes = _read(path, request[0])
@@ -175,6 +177,8 @@ def _exercise(write, *, details):
                     step["changes_match"] = changes == [("insert",)] * len(expected)
                 if problem:
                     return result("ERROR", problem)
+                if pending is None:
+                    return result("UNKNOWN", "connection_unavailable")
                 if pending:
                     return result("FAIL", "open_transaction")
                 conflict = type(reply) is str and reply == "CONFLICT"

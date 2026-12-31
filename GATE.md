@@ -224,7 +224,8 @@ The event list is capped at 48 entries per pair. Check `trace_truncated`.
 
 The default `--deadline-ms 3000` applies to each pair including both threads,
 each held-reader call and the entire sequential group with `--all`. Choose
-500 to 60000 ms. Each worker has a separate ten-second setup limit. A timeout
+500 to 60000 ms. A short limit can expire during normal lock waits. Keep
+the default for the demo. Each worker has a separate ten-second setup limit. A timeout
 stops the worker. A final file read cannot recover its transaction state at
 interruption. Worker stdout and stderr are discarded. The same script bytes
 are required for each fresh load. Keep imported dependencies unchanged.

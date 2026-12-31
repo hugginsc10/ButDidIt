@@ -328,6 +328,8 @@ def _run(target, deadline_ms):
     issue = next((s for status in ("ERROR", "UNKNOWN", "FAIL") for s in steps
                   if s["status"] == status), None)
     report.update(status=issue["status"] if issue else "PASS", reason=issue["reason"] if issue else "matched")
+    if not issue and [s["case"] for s in steps] != ["conflict", "insert", "retry"]:
+        report.update(status="UNKNOWN", reason="missing_result")
     return report
 
 

@@ -101,6 +101,7 @@ function MoreDemos({href}) {
   return <div className="demo-path">
     <a className="count-jump" href={pageHref("hidden-backup", href)}>Find the backup <span aria-hidden>↘</span></a>
     <a className="count-jump" href={pageHref("right-count", href)}>Count the reads <span aria-hidden>↘</span></a>
+    <a className="count-jump" href={pageHref("contention", href)}>Hold a read lock <span aria-hidden>↘</span></a>
     <a className="gate-jump" href={pageHref("challenge", href)}>Take the challenge <span aria-hidden>→</span></a>
     <a className="gate-jump" href={pageHref("release-gate", href)}>Try the release gate <span aria-hidden>→</span></a>
   </div>;

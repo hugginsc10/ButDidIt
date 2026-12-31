@@ -103,6 +103,25 @@ class Pairs(unittest.TestCase):
                            "different_keys")
         self.assertEqual((partial["reason"], partial["row_ids"]), ("wrong_count", [1]))
 
+    def test_unobserved_busy_cannot_hide_the_completed_call(self):
+        def judge(case, matches, reply, busy="B"):
+            calls = {name: dict(reply="BUSY" if name == busy else reply, open_transaction=False)
+                     for name in "AB"}
+            return overlap._judge(dict(case=case, matches=matches, calls=calls, schema_intact=True,
+                                       duplicate_key=False, changes_match=True, competing_attempt=None,
+                                       observed_rows=len(matches), expected_rows=1 + (case == "different_keys")))
+
+        unknown = ("UNKNOWN", "writer_busy")
+        self.assertEqual(judge("same_data", [], "BUSY"), unknown)
+        self.assertEqual(judge("same_data", [], "RETURN"), ("FAIL", "wrong_count"))
+        self.assertEqual(judge("same_data", ["AB"], "RETURN"), unknown)
+        self.assertEqual(judge("same_data", ["AB"], "CONFLICT"), ("FAIL", "wrong_reply"))
+        self.assertEqual(judge("changed_data", ["B"], "CONFLICT"), unknown)
+        self.assertEqual(judge("changed_data", ["B"], "RETURN"), ("FAIL", "wrong_reply"))
+        self.assertEqual(judge("changed_data", ["B"], "CONFLICT", "A"), ("FAIL", "wrong_reply"))
+        self.assertEqual(judge("different_keys", ["B"], "RETURN"), ("FAIL", "wrong_count"))
+        self.assertEqual(judge("different_keys", ["B"], "RETURN", "A"), unknown)
+
     def test_clean_deferred_upgrade_still_fails_the_pair(self):
         data = overlap.check_all(self.connect(SAFE.replace("BEGIN IMMEDIATE", "BEGIN")))
         self.assertEqual([c["status"] for c in data["checks"].values()], ["PASS", "PASS", "FAIL"])
@@ -149,6 +168,29 @@ class Pairs(unittest.TestCase):
         pair = self.one(code, ms=900)
         self.assertEqual((pair["reason"], pair["calls"], pair["row_ids"]), ("timeout", None, [1]))
         self.assertEqual(pair["status"], "UNKNOWN")
+
+    def test_sequential_database_is_removed_when_worker_dies(self):
+        marker = self.folder / "opened.txt"
+        for code, why in [("os._exit(1)", "worker_error"), ("time.sleep(10)", "timeout")]:
+            script = self.connect(f'''import os, time
+from pathlib import Path
+def write(db, key, payload):
+    name = db.execute("PRAGMA database_list").fetchone()[2]
+    Path({str(marker)!r}).write_text(name, encoding="utf-8")
+    {code}
+''')
+            report = overlap._sequential(overlap._bind(script, 900), 900)
+            self.assertEqual((report["status"], report["reason"]), ("UNKNOWN", why))
+            db = Path(marker.read_text(encoding="utf-8"))
+            self.assertEqual(db.name, "fixture.db")
+            self.assertFalse(db.parent.exists())
+            marker.unlink()
+
+    def test_grouped_sequential_reports_connection_loss(self):
+        script = self.connect("def write(db, key, payload): db.close()")
+        check = overlap._sequential(overlap._bind(script, 3000), 3000)
+        self.assertEqual((check["status"], check["reason"]), ("UNKNOWN", "connection_unavailable"))
+        self.assertIsNone(check["steps"][0]["open_transaction"])
 
     def test_extra_delete_reinsert_is_not_a_valid_one_row(self):
         code = SAFE.replace("            db.rollback()", """            db.execute("DELETE FROM deliveries")
@@ -199,6 +241,18 @@ class Pairs(unittest.TestCase):
         args = ("-I", archive, "writer")
         demo = self.launch(*args, "demo", "--overlap")
         self.assertEqual((demo["mode"], demo["reproduced"]), ("overlap_demo", True))
+        for name, report in demo["examples"].items():
+            for step in report["checks"]["overlap"]["steps"]:
+                original = step["events"]
+                if name == "reference":
+                    step["events"] = [e for e in original if e != "A.RETURN"] + ["A.RETURN"]
+                    self.assertTrue(overlap._reproduced(name, report))
+                for index in range(len(original)):
+                    step["events"] = original[:index] + original[index+1:]
+                    self.assertFalse(overlap._reproduced(name, report))
+                step["events"] = original + ["B.COMMIT"]
+                self.assertFalse(overlap._reproduced(name, report))
+                step["events"] = original
         self.assertEqual(self.launch(*args, "overlap", self.connect(RACY), status=1)["status"], "FAIL")
         result = self.launch(*args, "check", self.connect(SAFE), "--all")
         self.assertEqual((result["mode"], result["status"]), ("writer_all", "PASS"))

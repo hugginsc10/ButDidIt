@@ -163,7 +163,8 @@ def _worker(job):
             except missing:
                 raise writer.WriterNotConnected from None
 
-        report = writer._exercise(connected, details=True)
+        # Keep the DB inside the supervisor's tree, even if this process dies.
+        report = writer._exercise(connected, details=True, temp_root=folder)
     else:
         report = _Schedule().run(job["database"], write, missing, _PAIRS[job["case"]])
     report["elapsed"] = time.perf_counter_ns() - start
@@ -214,7 +215,21 @@ def _judge(step):
     if "BUSY" in replies.values():
         # This policy requires two completed calls during a confirmed race.
         # Never infer a lock upgrade or its cause from elapsed time alone.
-        return ("FAIL" if step["competing_attempt"] else "UNKNOWN"), "writer_busy"
+        if step["competing_attempt"]:
+            return "FAIL", "writer_busy"
+        # Missing schedule evidence cannot erase the other caller's obligations.
+        if step["observed_rows"] > step["expected_rows"]:
+            return "FAIL", "wrong_count"
+        for caller, reply in replies.items():
+            if reply == "BUSY":
+                continue
+            matches = step["matches"]
+            if not matches or (step["case"] == "different_keys" and caller not in matches):
+                return "FAIL", "wrong_count"
+            lost = step["case"] == "changed_data" and matches != [caller]
+            if reply != ("CONFLICT" if lost else "RETURN"):
+                return "FAIL", "wrong_reply"
+        return "UNKNOWN", "writer_busy"
     if step["observed_rows"] != step["expected_rows"]:
         return "FAIL", "wrong_count"
     expected = {"A": "RETURN", "B": "RETURN"}
@@ -332,6 +347,21 @@ def check_all(writer_file, *, deadline_ms=reader.DEFAULT_MS):
     return _all(_bind(writer_file, deadline_ms), deadline_ms)
 
 
+def _demo_order(events, fixed, case):
+    if not fixed:
+        return events == ["A.SELECT", "A.INSERT", "A.PAUSE", "B.SELECT", "B.INSERT",
+                          "B.COMMIT", "B.RETURN", "A.RESUME", "A.COMMIT", "A.RETURN"]
+    prefix = ["A.RESERVE", "A.SELECT", "A.INSERT", "A.PAUSE", "B.RESERVE", "A.RESUME", "A.COMMIT"]
+    tail = events[len(prefix):]
+    # B may proceed after A commits, even before the first callback returns.
+    if events[:len(prefix)] != prefix or tail.count("A.RETURN") != 1:
+        return False
+    other = [event for event in tail if event != "A.RETURN"]
+    if case == "different_keys":
+        return other == ["B.SELECT", "B.INSERT", "B.COMMIT", "B.RETURN"]
+    return other == ["B.SELECT", "B.ROLLBACK", "B.CONFLICT" if case == "changed_data" else "B.RETURN"]
+
+
 def _reproduced(name, report):
     fixed = name == "reference"
     checks = report["checks"]
@@ -357,14 +387,7 @@ def _reproduced(name, report):
                 or any(call["open_transaction"] is not False for call in step["calls"].values())
                 or step["trace_truncated"]):
             return False
-        # Verify the partial order shown in the walk-through. Scheduling the
-        # first return vs the second SELECT after A's COMMIT need not be stable.
-        order = (["A.RESERVE", "A.SELECT", "A.INSERT", "A.PAUSE", "B.RESERVE",
-                  "A.RESUME", "A.COMMIT", "B.SELECT"] if fixed else
-                 ["A.SELECT", "A.INSERT", "A.PAUSE", "B.SELECT", "B.INSERT", "B.COMMIT",
-                  "B.RETURN", "A.RESUME", "A.COMMIT"])
-        events = iter(step["events"])
-        if not all(event in events for event in order):
+        if not _demo_order(step["events"], fixed, case):
             return False
     return True
 

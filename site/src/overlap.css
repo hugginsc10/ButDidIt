@@ -105,7 +105,7 @@
   .pair-lane code {font-size:12px}
   .pair-badge {display:none}
   .pair-lane strong {font-size:14px;max-width:7.2em}
-  .pair-progress button {flex-direction:column;gap:6px;font-size:14px;text-align:center;text-wrap:balance}
+  .pair-progress button {flex-direction:column;justify-content:flex-start;gap:6px;font-size:14px;text-align:center;text-wrap:balance}
   .pair-file {padding:14px 12px}
   .pair-counter {font-size:11px}
   .pair-demo .pair-caption p {min-height:7.6em}

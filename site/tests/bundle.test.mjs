@@ -104,7 +104,8 @@ test("every page that replaces the home page has a loader and a failed load can 
     .map(match => match[1]).sort();
   const pages = keys(source("App.jsx").split("const pages = {")[1].split("};")[0], "\\[");
   const code = source("Pages.jsx");
-  assert.equal(pages.length, 10);
+  assert.equal(pages.length, 11);
+  assert.ok(pages.includes("overlap"));
   assert.deepEqual(keys(code, "\\(\\) => import\\("), pages);
   assert.match(code, /role="alert"/);
   assert.match(code, /window\.location\.reload\(\)/);

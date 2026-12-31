@@ -99,7 +99,7 @@ export function Overlap({manual, href}) {
     <header>
       <div className="eyebrow">SQLite · Interactive replay · Synthetic data</div>
       <h1 id="overlap-title">Two callers. One delivery.<br/><em>Two rows?</em></h1>
-      <p className="intro">Both versions passed a retry test and a read-lock test. Then two callers tried to save the same delivery at once.
+      <p className="intro">Both Python functions passed the retry and read-lock tests. Then two callers tried to save the same delivery at once.
         <b> Switch to Reserve first</b> to see how one line changes what SQLite saves.</p>
     </header>
     <Race/>

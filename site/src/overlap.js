@@ -46,7 +46,7 @@ export function frames(run) {
   return [
     {a: "Key missing", b: "Waiting to start", note: read + pause},
     {a: "Paused", b: reserve ? "Waiting for lock" : "Saves row 1",
-      note: reserve ? "B tries to reserve the write transaction. It has to wait until A finishes."
+      note: reserve ? "B tries to reserve the write transaction. It has to wait until A commits."
         : "B finds its key missing, inserts a row and commits while A is paused."},
     {a: reserve ? "Saves row 1" : "Saves row 2", b: reserve ? callerB : "Already done",
       note: !reserve ? (split ? "A inserts its own key. The two deliveries were independent."

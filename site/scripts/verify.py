@@ -410,6 +410,22 @@ def verify_gate_demo(src, base, demo):
         require(r["authorized"] == (r["fresh"] == 1 and status == 0), "Wrong release outcome " + name)
 
 
+def writer_guide_links(src, tag):
+    """Check tagged writer links against the guide shipped in the source ZIP."""
+    guide = (src / "GATE.md").read_text(encoding="utf-8")
+    notes = (src / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+    headings = re.findall(r"^#{2,3} (.+)$", guide, re.M)
+    links = set()
+    for title in ("Test your own writer", "Test a writer under a read lock",
+                  "Test two overlapping writers", "Forty repair attempts"):
+        fragment = title.lower().replace(" ", "-")
+        link = f"{REPOSITORY}/blob/{tag}/GATE.md#{fragment}"
+        require(headings.count(title) == 1, "Missing or duplicate heading in GATE.md: " + title)
+        require(f"]({link})" in notes, "Missing tagged writer guide link: " + link)
+        links.add(link)
+    return links
+
+
 def verify_source(base, root, records):
     with ZipFile(root / "files/ButDidIt-source.zip") as archive:
         compare_source(archive, SITE.parent, SOURCES)
@@ -458,6 +474,7 @@ def verify_source(base, root, records):
     verify_receipt(base, root, version.strip())
     # A tag's notes and install command must name the version we are shipping.
     release = f"{REPOSITORY}/releases/tag/{tag}"
+    writer_links = writer_guide_links(src, tag)
     assets = {f"{REPOSITORY}/releases/download/{tag}/{name}" for name in (
         "butdidit.pyz", "release-gate.pyz", "right-count.pyz", "ButDidIt-source.zip", "SHA256SUMS.txt")}
     for path in [src / "README.md", src / "RELEASE_NOTES.md", src / "demo/transcript.md", src / "demo/hidden-backup.md",
@@ -483,10 +500,9 @@ def verify_source(base, root, records):
                           SITE_URL + "#right-count", SITE_URL + "files/right-count.pyz",
                           SITE_URL + "#hidden-backup", SITE_URL + "files/butdidit.pyz",
                           SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
-                          release, *assets, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
-                              "CONTRIBUTING.md", "GATE.md", "GATE.md#test-your-own-writer",
-                              "GATE.md#test-a-writer-under-a-read-lock", "site/src/contention-replay.json",
-                              "GATE.md#test-two-overlapping-writers", "site/src/repair-study.json",
+                          release, *assets, *writer_links, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
+                              "CONTRIBUTING.md", "GATE.md", "site/src/contention-replay.json",
+                              "site/src/repair-study.json",
                               "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md",
                               "SCOPE.md#boolean-options-in-python", "SCOPE.md#live-study-design",
                               "SCOPE.md#check-an-immediate-stop", "SCOPE.md#immediate-stop-study",

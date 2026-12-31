@@ -39,6 +39,7 @@ _STEPS = (
 _HINTS = {
     "not_connected": "Replace write() in try_writer.py with your SQLite writer.",
     "writer_error": "Check the callback, table names and transaction handling. No pass recorded.",
+    "connection_unavailable": "Leave the supplied connection open so its transaction can be checked.",
     "evidence_error": "Check the fixture and its read access. No pass recorded.",
     "open_transaction": "Finish the transaction before returning. Pending changes were rolled back.",
     "duplicate_write": "Reuse the committed row when the business key and payload match.",
@@ -64,14 +65,24 @@ def _error_type(exc):
 
 
 def reference_writer(db, key, payload):
-    """Example for this fixture. Serialize the lookup and insert on one connection."""
-    db.execute("BEGIN IMMEDIATE")
-    row = db.execute("SELECT payload FROM deliveries WHERE business_key = ?", (key,)).fetchone()
-    if row is None:
+    """Serialize the decision. Release unchanged work without committing a write lock."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT payload FROM deliveries WHERE business_key = ?", (key,)).fetchone()
+        if row is not None:
+            db.rollback()
+            return "CONFLICT" if row[0] != payload else None
         db.execute("INSERT INTO deliveries (business_key, payload) VALUES (?, ?)", (key, payload))
-    db.commit()
-    if row is not None and row[0] != payload:
-        return "CONFLICT"
+
+
+def lookup_first(db, key, payload):
+    """Intentionally unsafe diagnostic. The lookup can go stale before INSERT."""
+    with db:
+        row = db.execute("SELECT payload FROM deliveries WHERE business_key = ?", (key,)).fetchone()
+        if row is not None:
+            db.rollback()
+            return "CONFLICT" if row[0] != payload else None
+        db.execute("INSERT INTO deliveries (business_key, payload) VALUES (?, ?)", (key, payload))
 
 
 def _append(db, key, payload):
@@ -117,6 +128,10 @@ def check_writer(write):
     The writer owns commit/rollback. Return 'CONFLICT' only for the changed payload.
     This is an in-process test, not isolation for arbitrary code or a production guarantee.
     """
+    return _exercise(write, details=False)
+
+
+def _exercise(write, *, details, temp_root=None):
     steps = []
 
     def result(status, reason):
@@ -125,7 +140,7 @@ def check_writer(write):
     if not callable(write):
         return result("ERROR", "not_connected")
     try:
-        with TemporaryDirectory(prefix="butdidit-writer-") as folder:
+        with TemporaryDirectory(prefix="butdidit-writer-", dir=temp_root) as folder:
             path = Path(folder).resolve() / "fixture.db"
             with closing(sqlite3.connect(path)) as db:
                 db.executescript(_SCHEMA)
@@ -134,22 +149,36 @@ def check_writer(write):
                 step = dict(delivery=number, action=name, key=request[0],
                             expected_rows=len(expected), observed_rows=None, matching_rows=None, row_ids=[])
                 steps.append(step)
-                problem = None
+                problem = pending = reply = None
                 with closing(sqlite3.connect(path, timeout=1)) as db:
                     try:
                         reply = write(db, *request)
-                        pending = db.in_transaction
+                        if not details:
+                            pending = db.in_transaction
                     except WriterNotConnected:
                         problem = "not_connected"
                     except (Exception, SystemExit) as exc:
                         problem = "writer_error"
                         step["error_type"] = _error_type(exc)
+                    if details:
+                        try:
+                            pending = db.in_transaction
+                        except sqlite3.Error:
+                            pass
+                        observed = "CONFLICT" if type(reply) is str and reply == "CONFLICT" else "RETURN"
+                        if problem:
+                            observed = "NOT_CONNECTED" if problem == "not_connected" else "ERROR"
+                        step.update(open_transaction=pending, reply=observed, changes_match=None)
                 # A writer can raise *after* committing. Capture that evidence,
                 # without treating a missing reply as a successful callback.
                 count, matching, rows, changes = _read(path, request[0])
                 step.update(observed_rows=count, matching_rows=matching, row_ids=[row[0] for row in rows])
+                if details:
+                    step["changes_match"] = changes == [("insert",)] * len(expected)
                 if problem:
                     return result("ERROR", problem)
+                if pending is None:
+                    return result("UNKNOWN", "connection_unavailable")
                 if pending:
                     return result("FAIL", "open_transaction")
                 conflict = type(reply) is str and reply == "CONFLICT"

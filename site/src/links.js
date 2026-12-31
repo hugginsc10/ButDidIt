@@ -12,7 +12,7 @@ export const firstCase = "retry-folder";
 const scopeSections = ["scope/writes", "scope/receipts", "scope/study", "scope/stop", "scope/stop-study", "scope/buried", "scope/block", "scope/block-study",
   "scope/prevent", "scope/prevent-study", "scope/closure", "scope/disclosure", "scope/disclosure-study", "scope/tool-names",
   "scope/procedure", "scope/handoff"];
-export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "contention", "lab", "results", "one-receipt", "scope"];
+export const subpages = ["zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "contention", "overlap", "lab", "results", "one-receipt", "scope"];
 
 // Detect clean subpath URLs such as /ButDidIt/challenge/ on http(s) hosts.
 export function pathSection(href) {
@@ -82,7 +82,7 @@ export function readPage(href, selected) {
   // Navigating to a section replaces the fragment on standalone files.
   // Keep the open receipt until the reader chooses an explicit #case= link.
   if (url.protocol === "file:" && selected !== undefined &&
-      ["home", "challenge", "lab", "results", "rc19-results", "zero-seen", "contention", "pipeline", "playground", "hidden-backup", "right-count", "docs", "your-input", "your-chat", "one-receipt", "scope", "your-agent", "about"].includes(hash)) {
+      ["home", "challenge", "lab", "results", "rc19-results", "zero-seen", "contention", "overlap", "pipeline", "playground", "hidden-backup", "right-count", "docs", "your-input", "your-chat", "one-receipt", "scope", "your-agent", "about"].includes(hash)) {
     return {id: Object.hasOwn(library, selected) ? selected : null, section: hash, ...known};
   }
   const offline = hash.startsWith("case=");

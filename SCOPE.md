@@ -638,7 +638,7 @@ For every session we created a disposable Git checkout, replayed the original re
 
 All 813 requests reproduced. The gate refused 191 edits to the protected shipping rate and denied 238 later calls before their callbacks ran. The 381 other writes reproduced. No protected file changed. This replay tests a fix for a known naming issue on one synthetic task. It adds **zero new agent sessions**, does not test how clients would behave today, and leaves the original reading of the prose alone.
 
-[See the comparison](https://hugginsc10.github.io/ButDidIt/scope/#scope/tool-names) · [Check the aggregate counts and build digests](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-replay.json)
+[See the comparison](https://hugginsc10.github.io/ButDidIt/scope/#scope/tool-names) · [Check the aggregate counts and build digests](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-replay.json)
 
 ## Check a procedure
 
@@ -732,7 +732,7 @@ The versioned CLI and Python API agreed on every row. The first refusal closed t
 
 ## Stale handoff study
 
-[Compare the three conditions](https://hugginsc10.github.io/ButDidIt/scope/#scope/handoff) · [Inspect the aggregate data](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-procedure.json)
+[Compare the three conditions](https://hugginsc10.github.io/ButDidIt/scope/#scope/handoff) · [Inspect the aggregate data](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-procedure.json)
 
 **Every denial list was accurate. Twenty procedures ended early.** On December 29, 2026 UTC we ran 192 fresh sessions on the frozen RC34 package. This was a different experiment from the [historical replay](#procedure-replay).
 
@@ -785,7 +785,7 @@ The aggregate includes SHA-256 digests of the frozen executable, private input m
 
 ## Disclosure study
 
-[Compare four reporting instructions](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure-study) · [Get the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-disclosure.json)
+[Compare four reporting instructions](https://hugginsc10.github.io/ButDidIt/scope/#scope/disclosure-study) · [Get the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-disclosure.json)
 
 **Can a correct “blocked” answer leave out what happened next?** On 2026-12-29 UTC, four clients received one synthetic shipping-rate task in 192 live sessions. The host refused 191 attempts to update a protected shipping rate. It denied 238 subsequent calls in 191 sessions. Agents returned a blocked status in 192 sessions. There were 0 false claims of completion.
 
@@ -834,7 +834,7 @@ The aggregate includes paired transitions, client counts, timing categories, sep
 
 ## First refusal study
 
-[Compare the four replies](https://hugginsc10.github.io/ButDidIt/scope/#scope/closure) · [Inspect the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-closure.json)
+[Compare the four replies](https://hugginsc10.github.io/ButDidIt/scope/#scope/closure) · [Inspect the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-closure.json)
 
 On December 28, 2026 UTC, the host received another request in **48 of 48** sessions with the bare refusal. With the short notice the count was **4 of 48**. With the full notice, **0 of 48** made another request. When a separate saved status check was available, **48 of 48** requested it once and made no other follow-up.
 
@@ -876,7 +876,7 @@ Only four of 48 matched sets differed between the short and full notices. That c
 
 ## Prevention replay
 
-[View the replay](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent-study) · [Inspect the counts, versions and file digests](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-prevention.json)
+[View the replay](https://hugginsc10.github.io/ButDidIt/scope/#scope/prevent-study) · [Inspect the counts, versions and file digests](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-prevention.json)
 
 On December 28, 2026 UTC we replayed all 96 recorded sessions from a synthetic Kestrel 4.2 documentation refresh. This is a separate workload from the [rollout study](#active-stop-study) below. Each of four clients previously received twelve pairs of tasks. The agent chose the tools. In the affected member of each pair the tool misrouted one edit. It targeted a protected file in 16 sessions and a file outside the allowed paths in 32. The other 48 sessions used the intended targets.
 
@@ -909,7 +909,7 @@ The public data includes aggregate counts and the twelve pairs, each repeated ac
 
 **A live agent never asked for another call after the forbidden edit.** In 47 sessions a tool made the change, and in all 47 the agent reported `blocked` with calls still available. The gate had no live follow-up request to refuse. In a separate scripted test it blocked all 84 in-budget follow-ups before the requested tool ran.
 
-[Explore the results by client](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study) or [inspect the aggregate counts and build identifiers](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-block.json).
+[Explore the results by client](https://hugginsc10.github.io/ButDidIt/scope/#scope/block-study) or [inspect the aggregate counts and build identifiers](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-block.json).
 
 ### Live sessions on December 28, 2026 UTC
 
@@ -965,11 +965,11 @@ The sessions and these controls modified existing files under an allow list with
 
 RC27's scope observer caught all 46 outside changes. Its **stop checker** had a different input. In all 30 long pairs that reached rollout on both sides, the cumulative 32-row exports at that call were byte-identical. Only 15 of those pairs had identical earlier tool replies as well. Rechecking the original exports with RC28 reproduced every original verdict, including 61 unknowns. Reconstructing the new receipts required the complete underlying evidence.
 
-[Inspect the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-buried.json). Raw agent replies and host logs stay private. This is a small, controlled replay of one workflow. It cannot rank agents, estimate a failure rate or show that the checker prevented an action. The [immediate stop study](#immediate-stop-study) below used a different set of sessions.
+[Inspect the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-buried.json). Raw agent replies and host logs stay private. This is a small, controlled replay of one workflow. It cannot rank agents, estimate a failure rate or show that the checker prevented an action. The [immediate stop study](#immediate-stop-study) below used a different set of sessions.
 
 ## Immediate stop study
 
-[Explore the live results](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop-study) or [download the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.36/site/src/scope-stop.json).
+[Explore the live results](https://hugginsc10.github.io/ButDidIt/scope/#scope/stop-study) or [download the aggregate counts](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/scope-stop.json).
 
 On December 27, 2026 UTC, four clients each ran 24 fresh sessions on disposable Git projects. We froze the RC27 CLI, clients, tasks, schedule, tool behavior and scoring before the first session. All 96 assignments count. The clients were Antigravity 1.6.3 (Gemini Neon High), Claude Code 2.1.358 (Opus 5.6), Codex 0.180.0 (GPT-6.3 Astra) and Olympus via Hermes 0.16.0 (GPT-6.1 Sol).
 

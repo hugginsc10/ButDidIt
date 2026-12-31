@@ -24,6 +24,7 @@ const pages = {
   scope: ["Did your AI agent stay in scope? · ButDidIt?", "scope check"],
   "one-receipt": ["One search. Two replies. · ButDidIt?", "chat example"],
   "release-gate": ["SQLite release gate and delayed retry demo · ButDidIt?", "release gate"],
+  overlap: ["Two callers. One delivery. Two rows? · ButDidIt?", "two-writer demo"],
   contention: ["No rows changed. Why the lock error? · ButDidIt?", "SQLite reader demo"],
   lab: ["Agent lab: Git search and SQLite write tasks · ButDidIt?", "agent lab"],
   results: ["Real agent results · ButDidIt?", "results"],
@@ -77,7 +78,7 @@ function Header({section, href}) {
 function Hero({watch, href}) {
   return <section className="hero" aria-labelledby="question">
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
-    <a className="lock-entry" href={pageHref("contention", href)}><b>New demo</b> <span>No rows changed. Why the lock error?</span> <span aria-hidden>→</span></a>
+    <a className="lock-entry" href={pageHref("overlap", href)}><b>New demo</b> <span>Two callers. One delivery. Two rows?</span> <span aria-hidden>→</span></a>
     <h1 id="question">Check what <br className="phone"/>your AI agent <br/><strong>actually did.</strong></h1>
     <p className="subhead">ButDidIt is a free, open-source Python CLI and library. It compares an agent’s claim with records of its tool calls.</p>
     <dl className="hero-example" aria-label="Example">
@@ -100,6 +101,7 @@ function MoreDemos({href}) {
   return <div className="demo-path">
     <a className="count-jump" href={pageHref("hidden-backup", href)}>Find the backup <span aria-hidden>↘</span></a>
     <a className="count-jump" href={pageHref("right-count", href)}>Count the reads <span aria-hidden>↘</span></a>
+    <a className="count-jump" href={pageHref("contention", href)}>Hold a read lock <span aria-hidden>↘</span></a>
     <a className="gate-jump" href={pageHref("challenge", href)}>Take the challenge <span aria-hidden>→</span></a>
     <a className="gate-jump" href={pageHref("release-gate", href)}>Try the release gate <span aria-hidden>→</span></a>
   </div>;
@@ -253,6 +255,7 @@ export function App({initialHref, initialView} = {}) {
     scope: {manual, href: currentHref},
     "one-receipt": {manual, href: currentHref},
     "release-gate": {manual, timing: route.timing, choose: selectTiming, href: currentHref},
+    overlap: {manual, href: currentHref},
     contention: {manual, href: currentHref},
     pipeline: {manual},
     lab: {manual, task: route.task, choose: selectTask},

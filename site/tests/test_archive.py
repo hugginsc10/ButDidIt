@@ -2,6 +2,7 @@
 
 from io import BytesIO
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -35,6 +36,44 @@ class IndexableSite(unittest.TestCase):
 
 
 class SourceArchive(unittest.TestCase):
+    @staticmethod
+    def release_tag():
+        return subprocess.check_output(
+            [sys.executable, "-B", "-m", "butdidit", "--release-tag"],
+            cwd=SCRIPTS.parents[1], text=True,
+        ).strip()
+
+    def test_guide_links_use_the_current_release_tag(self):
+        root = SCRIPTS.parents[1]
+        tag = self.release_tag()
+        prefix = re.escape(verify["REPOSITORY"] + "/blob/")
+        for name in verify["SOURCES"]:
+            if name.endswith(".md"):
+                with self.subTest(guide=name):
+                    text = (root / name).read_text(encoding="utf-8")
+                    for version in re.findall(prefix + r"(v[0-9][^/ ]*)/", text):
+                        self.assertEqual(version, tag)
+
+    def test_tagged_writer_links_require_the_archived_headings_and_current_tag(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            guide = root / "GATE.md"
+            notes = root / "RELEASE_NOTES.md"
+            original = (SCRIPTS.parents[1] / guide.name).read_text(encoding="utf-8")
+            guide.write_text(original, encoding="utf-8")
+            notes.write_bytes((SCRIPTS.parents[1] / notes.name).read_bytes())
+            tag = self.release_tag()
+            check = verify["writer_guide_links"]
+            link = f"{verify['REPOSITORY']}/blob/{tag}/GATE.md#forty-repair-attempts"
+            self.assertIn(link, check(root, tag))
+            with self.assertRaisesRegex(ValueError, "Missing tagged writer guide link"):
+                check(root, "stale-tag")
+            for invalid in (original.replace("### Forty repair attempts", "### Renamed"),
+                            original + "\n### Forty repair attempts\n"):
+                guide.write_text(invalid, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "heading in GATE.md"):
+                    check(root, tag)
+
     def test_toolkit_build_matches_both_manifests_without_node(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

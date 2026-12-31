@@ -115,10 +115,33 @@ def writer_kit(launcher):
         folder = Path(tmp) / "writer"
         subprocess.run([sys.executable, "-IBS", launcher, "writer", "init", folder],
                        stdout=subprocess.PIPE, check=True, timeout=30)
-        names = {"try_writer.py", "writer_check.py", "writer_contention.py", "README.md", "LICENSE"}
+        names = {"try_writer.py", "writer_check.py", "writer_contention.py", "writer_overlap.py", "README.md", "LICENSE"}
         if {f.name for f in folder.iterdir()} != names:
             raise ValueError("Unexpected writer kit inventory")
         return {name: (folder / name).read_bytes() for name in names}
+
+
+def overlap_recording(demo):
+    """Keep the witnessed dependencies and states, never an incidental thread order."""
+    if demo.get("mode") != "overlap_demo" or demo.get("reproduced") is not True:
+        raise ValueError("Two-writer examples did not reproduce")
+    output = {}
+    for name in ("lookup_first", "reference"):
+        checks = demo["examples"][name]["checks"]
+        cases = {}
+        for step in checks["overlap"]["steps"]:
+            events = step["events"]
+            gap = events[events.index("A.PAUSE") + 1:events.index("A.RESUME")]
+            if "B." + step["competing_attempt"] not in gap:
+                raise ValueError("No competing attempt inside A's pause")
+            cases[step["case"]] = dict(
+                during=gap, rows=step["observed_rows"], ids=step["row_ids"], matches=step["matches"],
+                replies=[step["calls"][who]["reply"] for who in "AB"],
+                closed=all(call["open_transaction"] is False for call in step["calls"].values()),
+                status=step["status"], reason=step["reason"])
+        output[name] = dict(sequential=checks["sequential"]["status"],
+                            reader=checks["contention"]["status"], cases=cases)
+    return output
 
 
 def retry_kits(gate, version, license_text):
@@ -236,6 +259,11 @@ def website(public):
     if not json.loads(contention)["reproduced"]:
         raise ValueError("Reader-lock demo did not reproduce")
     (metadata / "contention.json").write_bytes(contention)
+    paired = subprocess.check_output([
+        sys.executable, "-IBS", launcher, "writer", "demo", "--overlap", "--json",
+    ], timeout=60)
+    (metadata / "overlap.json").write_text(json.dumps(overlap_recording(json.loads(paired))) + "\n",
+                                            encoding="utf-8")
     for name in ("right-count", "release-gate"):
         recording = subprocess.check_output([
             sys.executable, "-IBS", files / (name + ".pyz"), "--json",

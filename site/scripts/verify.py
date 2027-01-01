@@ -28,7 +28,7 @@ MACOS_ONLY = [[f"{test} ({owner.format(test)}) ... skipped 'macOS sandbox requir
               for owner in ("test_agent.Versions", "test_agent.Versions.{}")]
 
 
-SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "contention", "overlap",
+SUBPAGES = ("zero-seen", "rc19-results", "challenge", "pipeline", "release-gate", "contention", "overlap", "conflict",
             "lab", "results", "one-receipt", "scope")
 
 
@@ -97,6 +97,12 @@ def verify_indexable_seo(root, home_html):
                         and 'href="#scope/stop-study"' in html and 'id="scope-stop-study"' in html
                         and 'scope demo stop' in html and 'download="stop-retried.json"' in html
                         and 'href="../files/butdidit.pyz"' in html, "missing scope demo or CLI")
+            if slug == "conflict":
+                require('href="../files/butdidit.pyz"' in html and 'href="../files/writer.zip"' in html
+                        and "writer demo --writer-lock" in html and "writer check my_writer.py --all" in html
+                        and "writer check my_writer.py --writer-lock" in html and "writer-lock-replay.json" in html
+                        and "CONFLICT" in html and "BUSY" in html and "COMMIT" in html,
+                        "missing SQLite conflict replay, check or downloads")
             if slug == "overlap":
                 require('href="../files/butdidit.pyz"' in html and 'href="../files/writer.zip"' in html
                         and "writer demo --overlap" in html and "writer check my_writer.py --all" in html
@@ -428,7 +434,8 @@ def writer_guide_links(src, tag):
     headings = re.findall(r"^#{2,3} (.+)$", guide, re.M)
     links = set()
     for title in ("Test your own writer", "Test a writer under a read lock",
-                  "Test two overlapping writers", "Forty repair attempts"):
+                  "Test two overlapping writers", "Forty repair attempts",
+                  "Check existing keys under a writer lock", "Replaying 48 writers"):
         fragment = title.lower().replace(" ", "-")
         link = f"{REPOSITORY}/blob/{tag}/GATE.md#{fragment}"
         require(headings.count(title) == 1, "Missing or duplicate heading in GATE.md: " + title)
@@ -495,7 +502,7 @@ def verify_source(base, root, records):
                  src / "PILOT.md", src / "CI.md"]:
         for target in re.findall(r"\]\(([^)]+)\)", path.read_text(encoding="utf-8")):
             if target in (WORKFLOW, WORKFLOW + "/badge.svg?branch=main",
-                          SITE_URL + "overlap/", SITE_URL + "contention/", SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
+                          SITE_URL + "conflict/", SITE_URL + "overlap/", SITE_URL + "contention/", SITE_URL + "scope/", SITE_URL + "scope/#scope/writes",
                           SITE_URL + "scope/#scope/receipts", SITE_URL + "scope/#scope/study",
                           SITE_URL + "scope/#scope/stop", SITE_URL + "scope/#scope/stop-study",
                           SITE_URL + "scope/#scope/buried", SITE_URL + "scope/#scope/block",
@@ -513,7 +520,7 @@ def verify_source(base, root, records):
                           SITE_URL + "#pipeline", SITE_URL + "#zero-seen", SITE_URL + "#rc19-results",
                           release, *assets, *writer_links, *(f"{REPOSITORY}/blob/{tag}/{guide}" for guide in (
                               "CONTRIBUTING.md", "GATE.md", "site/src/contention-replay.json",
-                              "site/src/repair-study.json",
+                              "site/src/repair-study.json", "site/src/writer-lock-replay.json",
                               "README.md", "EXAMPLES.md", "SCOPE.md", "SECURITY.md",
                               "SCOPE.md#boolean-options-in-python", "SCOPE.md#live-study-design",
                               "SCOPE.md#check-an-immediate-stop", "SCOPE.md#immediate-stop-study",

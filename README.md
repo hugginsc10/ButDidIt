@@ -6,7 +6,7 @@
 
 ButDidIt is a free, open-source Python CLI and library. It compares an agent's claim with records of its tool calls. An agent can report no backups after a search that stopped early. ButDidIt shows that the search never finished.
 
-**New demo · [CONFLICT vs BUSY](https://hugginsc10.github.io/ButDidIt/conflict/)** A SQLite writer reaches `return "CONFLICT"`. The caller gets a lock error. Step through the return, then move the lock to another writer. Same three rows, two different points of failure. [Run it on your machine](GATE.md#conflict-vs-busy).
+**New demo · [CONFLICT vs BUSY](https://hugginsc10.github.io/ButDidIt/conflict/)** A SQLite writer reaches `return "CONFLICT"`. The caller gets a lock error. Step through the return, then move the lock to another writer. Same three rows, two different points of failure. [Run it on your machine](GATE.md#conflict-vs-busy). In a [replay of 48 saved submissions](GATE.md#replaying-48-writers), 13 of the 23 standard passes hit BUSY under another writer’s reservation.
 
 **Two writers · [Two callers. One delivery. Two rows?](https://hugginsc10.github.io/ButDidIt/overlap/)** Both versions of a SQLite writer passed the retry and reader checks. When two callers raced, one version saved the same delivery twice. Step through the recorded calls, then [check your own Python function](GATE.md#test-two-overlapping-writers).
 

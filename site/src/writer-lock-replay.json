@@ -1,0 +1,29 @@
+{
+  "agents": 4,
+  "assignments": 48,
+  "cliSha256": "22488fdda2b725904c268e0b418818c842bb313cd1d75697eec7977d41557b6a",
+  "distinctSources": 37,
+  "groupCounts": {
+    "both": 10,
+    "neither": 13,
+    "reservationOnly": 12,
+    "standardOnly": 13
+  },
+  "kitSha256": "8a458a618c783b7756703f7f1a8927ff3daec9a28ca3f456871a00e52b926c1f",
+  "outcomes": {
+    "duplicateKeys": 0,
+    "inconclusive": 0,
+    "overlapBusy": 12,
+    "readerBusy": 13,
+    "sequentialPass": 48,
+    "standardPass": 23,
+    "writerLockPass": 22
+  },
+  "packages": 2,
+  "repetitions": 3,
+  "replayDateUTC": "2027-01-01",
+  "sourceVersion": "0.1.0rc37",
+  "studyDate": "2026-12-31",
+  "ticketsPerAgent": 12,
+  "version": "0.1.0rc38"
+}

@@ -1,0 +1,111 @@
+/* SQLite calls. The outcome stays visible while the reader steps through the trace. */
+.reply-demo h1 em {color:var(--coral);font-style:normal}
+.reply-demo h1 span {color:var(--dim);font-size:.72em;font-weight:500}
+.reply-demo .intro code {white-space:normal;color:var(--lime);font:540 .92em var(--mono)}
+.reply-board {--pad:clamp(15px,2.1vw,26px);margin-top:26px;border-radius:20px;background:#101419;
+  border:1px solid var(--border);box-shadow:0 24px 90px #0003}
+.reply-head,.reply-locks,.reply-outcome,.reply-store,.reply-line,.reply-foot,.reply-foot button,.reply-more {
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px
+}
+.reply-head {justify-content:space-between;padding:15px var(--pad);border-bottom:1px solid #343942}
+.reply-head h2 {font-size:clamp(19px,1.7vw,23px);letter-spacing:-.035em;margin:0}
+.reply-board button {cursor:pointer;border:1px solid var(--border);border-radius:10px;min-height:44px;color:var(--gray);
+  font-weight:560;padding:8px 14px;background:#13181d}
+.reply-board button:hover {border-color:var(--white)}
+.reply-board button:focus-visible {outline:3px solid var(--purple);outline-offset:3px}
+.reply-locks {gap:6px}
+.reply-locks button {font-size:clamp(14px,1.13vw,17px)}
+.reply-locks [aria-pressed=true],.reply-line [aria-current=step] {text-decoration:underline;text-underline-offset:.22em}
+.reply-locks [aria-pressed=true],.reply-foot button {background:var(--lime);color:var(--ink);border-color:var(--lime)}
+.reply-body {display:grid;grid-template-columns:minmax(310px,.86fr) minmax(0,1.5fr)}
+.reply-methods {display:grid;align-content:center;gap:10px;padding:var(--pad);border-right:1px solid #343942}
+.reply-methods button {display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;
+  border-radius:14px;text-align:left;padding:20px 13px;min-width:0}
+.reply-methods b,.reply-methods code {display:block}
+.reply-methods b {font-size:clamp(15px,1.27vw,18px);font-weight:600;letter-spacing:-.035em;color:var(--white)}
+.reply-methods code {margin-top:3px;font:500 clamp(12px,1vw,15px) var(--mono);color:var(--dim)}
+.reply-methods [aria-pressed=true] {border-color:var(--lime);background:#1c251a}
+.reply-dot {width:15px;height:15px;border-radius:50%;border:1.5px solid var(--gray)}
+.reply-methods [aria-pressed=true] .reply-dot {background:var(--lime);border-color:var(--lime);box-shadow:inset 0 0 0 3px #17200f}
+.reply-flag {font:650 clamp(12px,1vw,14px) var(--mono)}
+.reply-board .PASS {color:var(--lime)}
+.reply-board .FAIL,.reply-line button.failed {color:var(--coral)}
+.reply-side {min-width:0;padding:var(--pad);align-self:center}
+.reply-outcome {justify-content:space-around;flex-wrap:nowrap}
+.reply-outcome span {text-transform:uppercase;font:540 clamp(12px,1vw,15px) var(--mono);color:var(--gray);letter-spacing:.09em}
+.reply-outcome strong {display:block;margin-top:5px;letter-spacing:-.055em;font:660 clamp(27px,3.1vw,44px)/1.1 var(--mono)}
+.reply-outcome svg {color:var(--dim);flex-shrink:0;margin-top:20px}
+.reply-store {justify-content:center;margin:14px 0 16px;border-block:1px solid #343942;padding:11px 0;color:var(--gray);font-size:15px}
+.reply-store span+span {border-left:1px solid var(--border);padding-left:11px}
+.reply-line {gap:5px}
+.reply-line button {font:570 clamp(12px,.96vw,14px) var(--mono);padding:6px 9px;border-radius:8px}
+.reply-line [aria-current=step] {border-color:var(--purple);background:#2a2138;color:var(--white)}
+.reply-detail {margin:16px 0;min-height:6em}
+.reply-detail b {color:var(--purple);font:600 14px var(--mono)}
+.reply-demo .reply-detail p {font-size:clamp(16px,1.25vw,19px);color:var(--white);margin:4px 0;line-height:1.45;text-wrap:pretty}
+.reply-foot {justify-content:space-between;gap:8px}
+.reply-foot button {font-size:16px}
+.reply-foot button:hover {background:#daff93}
+.reply-foot span {font:550 14px var(--mono)}
+.reply-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.reply-about {margin:0;padding:4px var(--pad);border-top:1px solid #343942}
+.reply-about summary {justify-content:space-between;line-height:1.35;font-size:16px}
+.reply-about svg {flex-shrink:0}
+.reply-lesson {margin:clamp(42px,6vw,76px) 0}
+.reply-lesson>div,.reply-totals {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.reply-lesson h2,.reply-demo .lock-run h2 {margin:10px 0 22px;line-height:1.1;letter-spacing:-.04em;text-wrap:balance}
+.reply-lesson h3 {margin:0 0 6px;font-size:clamp(20px,1.8vw,26px);letter-spacing:-.025em}
+.reply-demo article p,.reply-demo .lock-run>div:first-child p {font-size:clamp(16px,1.26vw,19px);margin:0 0 14px;line-height:1.56}
+.reply-lesson article {padding:16px 0 0;border-top:2px solid var(--purple)}
+.reply-demo .lock-run {padding-top:44px;border-top:1px solid var(--border)}
+.reply-totals {gap:12px;list-style:none;margin:24px 0;padding:0}
+.reply-totals li {border:1px solid var(--border);border-radius:14px;padding:18px;background:#101419;
+  line-height:1.4;display:flex;gap:18px;align-items:center;color:var(--gray)}
+.reply-totals b {font:630 clamp(26px,3vw,46px) var(--mono);color:var(--white);letter-spacing:-.045em}
+.reply-totals li:nth-child(2) b {color:var(--coral)}
+.reply-more {gap:26px}
+@media(forced-colors:active) {
+  .reply-methods [aria-pressed=true] .reply-dot {border:5px solid Highlight}
+  .reply-board [aria-pressed=true],.reply-line [aria-current=step] {border-color:Highlight}
+  .reply-board button:focus-visible {outline:3px dashed ButtonText}
+}
+@media(max-width:960px) {
+  .reply-body {display:block}
+  .reply-methods {border-right:0;padding-bottom:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .reply-methods button {grid-template-columns:auto 1fr;padding:14px}
+  .reply-methods code {display:none}
+  .reply-flag {grid-column:2}
+  .reply-outcome {justify-content:center;gap:clamp(12px,5vw,44px)}
+  .reply-outcome strong {font-size:clamp(21px,5.7vw,40px)}
+  .reply-detail {min-height:5em}
+}
+@media(max-width:690px) {
+  .reply-head {align-items:stretch;flex-direction:column;gap:8px;padding:14px var(--pad)}
+  .reply-locks {display:grid;grid-template-columns:repeat(3,1fr)}
+  .reply-locks button {padding:6px 3px;line-height:1.22}
+  .reply-methods,.reply-totals,.reply-lesson>div {grid-template-columns:100%}
+  .reply-methods {gap:6px}
+  .reply-methods button {grid-template-columns:auto 1fr auto;padding:9px 11px;border-radius:9px}
+  .reply-flag {grid-column:3}
+  .reply-demo .reply-store {font-size:13px;gap:6px}
+  .reply-board .reply-store span+span {padding-left:7px}
+  .reply-detail {min-height:6em}
+  .reply-foot button {padding:8px 10px;font-size:15px;gap:5px}
+  .reply-foot span {font-size:12px}
+  .reply-demo h1 {font-size:clamp(27px,8.6vw,48px)}
+  .reply-demo h2:not(.reply-head h2) {font-size:clamp(28px,7vw,37px)}
+  .reply-outcome {gap:10px}
+  .reply-outcome span {letter-spacing:.045em}
+  .reply-demo .text-link {white-space:normal}
+}
+@media(max-width:390px) {
+  .reply-board {--pad:11px}
+  .reply-outcome strong {font-size:clamp(18px,5.35vw,23px)}
+  .reply-outcome svg {width:16px}
+  .reply-store svg {display:none}
+  .reply-demo .reply-store span+span {border:0;padding:0}
+  .reply-demo .reply-store {display:grid;justify-items:center;gap:2px}
+  .reply-demo .reply-methods b {font-size:14px}
+  .reply-board .reply-foot {flex-direction:column;align-items:stretch;text-align:center}
+  .reply-foot button {justify-content:center}
+}

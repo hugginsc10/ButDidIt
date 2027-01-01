@@ -229,6 +229,39 @@ Some services deliberately return busy and retry later. Decide if this extra pol
   stop the remaining calls. Keep both policies' reports. For example, a
   `writer_busy` on the extra check can coexist with a pass on `--all`.
 
+### Replaying 48 writers
+
+In a December 31, 2026 exercise, four coding agents each received 12 editing tickets
+on one working SQLite writer. Six pairs of tickets asked for general simplification or
+SQL cleanup. The starting query left an extra result unread after the first fetch.
+The participants could see the code and its contract. The test schedule was hidden.
+The original contract did not require a reply during another writer's reservation.
+
+We froze RC38 and replayed **all 48 submissions** (37 distinct source texts)
+on 2027-01-01 UTC. Each got the standard checks and the extra check, even after
+an earlier failure. All 48 passed sequential retries. No tested same-key race
+stored two rows. Here's what the callers saw.
+
+| Standard checks | Existing-key check | Submissions | Caller outcome |
+| --- | --- | ---: | --- |
+| Pass | Pass | 10 | All required replies arrived |
+| Pass | Fail | 13 | A writer reservation blocked replies to matching and changed payloads |
+| Fail | Pass | 12 | An overlapping write needed a retry |
+| Fail | Fail | 13 | A held reader blocked a conflict reply. A writer reservation also blocked existing-key replies |
+
+**13 of the 23 standard passes hit BUSY** on all six reserved calls. All six
+unreserved calls worked for every submission. The extra check alone passed 22
+submissions, including 12 that failed the overlap check. Use both commands if you
+require both behaviors.
+
+We ran each submission three times in the CLI and three times in the portable kit
+on each of two computers. We compared replies, transaction state and rows read
+after the workers exited. These outcomes agreed across repetitions, tools and computers.
+Repeating a check adds no new assignments. One starter and a fixed
+schedule cannot establish an agent ranking or predict a production failure rate.
+The [demo](https://hugginsc10.github.io/ButDidIt/conflict/) uses separate,
+hand-written examples. See the [counts and package hashes](site/src/writer-lock-replay.json).
+
 ## Test two overlapping writers
 
 [Step through a race](https://hugginsc10.github.io/ButDidIt/overlap/) or run

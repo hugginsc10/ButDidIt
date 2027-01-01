@@ -117,6 +117,15 @@ const pages = [
       "Step through two SQLite writers racing on the same key. Compare the replies and saved rows, then test your own Python writer with ButDidIt.",
   },
   {
+    slug: "conflict",
+    component: ["Conflict.jsx", "Conflict"],
+    chunkPrefix: "Conflict-",
+    name: "CONFLICT vs BUSY",
+    title: "CONFLICT vs BUSY in SQLite · ButDidIt?",
+    description:
+      "Why can a Python function reach return and still raise a SQLite lock error? Change the lock, compare nine calls and test your own writer with ButDidIt.",
+  },
+  {
     slug: "lab",
     component: ["Lab.jsx", "AgentLab"],
     chunkPrefix: "Lab-",

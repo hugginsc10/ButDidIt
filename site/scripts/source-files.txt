@@ -60,6 +60,7 @@ butdidit/wire.py
 butdidit/write_gate.py
 butdidit/writer.py
 butdidit/writer_cli.py
+butdidit/writer_lock.py
 demo/ButDidIt.mp4
 demo/ButDidIt.vtt
 demo/hidden-backup.jpg
@@ -125,4 +126,5 @@ tests/test_two_zeros.py
 tests/test_verify.py
 tests/test_write_gate.py
 tests/test_writer.py
+tests/test_writer_lock.py
 two_zeros.py

@@ -115,7 +115,8 @@ def writer_kit(launcher):
         folder = Path(tmp) / "writer"
         subprocess.run([sys.executable, "-IBS", launcher, "writer", "init", folder],
                        stdout=subprocess.PIPE, check=True, timeout=30)
-        names = {"try_writer.py", "writer_check.py", "writer_contention.py", "writer_overlap.py", "README.md", "LICENSE"}
+        names = {"try_writer.py", "writer_check.py", "writer_contention.py", "writer_overlap.py",
+                 "writer_lock.py", "README.md", "LICENSE"}
         if {f.name for f in folder.iterdir()} != names:
             raise ValueError("Unexpected writer kit inventory")
         return {name: (folder / name).read_bytes() for name in names}
@@ -259,6 +260,13 @@ def website(public):
     if not json.loads(contention)["reproduced"]:
         raise ValueError("Reader-lock demo did not reproduce")
     (metadata / "contention.json").write_bytes(contention)
+    reservation = subprocess.check_output([
+        sys.executable, "-IBS", launcher, "writer", "demo", "--writer-lock", "--json",
+    ], timeout=60)
+    result = json.loads(reservation)
+    if result.get("mode") != "writer_lock_demo" or result.get("reproduced") is not True:
+        raise ValueError("CONFLICT vs BUSY demo did not reproduce")
+    (metadata / "writer-lock.json").write_bytes(reservation)
     paired = subprocess.check_output([
         sys.executable, "-IBS", launcher, "writer", "demo", "--overlap", "--json",
     ], timeout=60)

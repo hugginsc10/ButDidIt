@@ -236,7 +236,7 @@ def main(argv=None):
     parser.add_argument("--release-tag", action="version", version=release_tag(__version__),
                         help="print the expected Git tag for this package version")
     sub = parser.add_subparsers(dest="command")
-    sub.add_parser("writer", help="test SQLite retries, reader locks and concurrent writers or export a kit")
+    sub.add_parser("writer", help="test SQLite retries, locks and overlapping writers or export a kit")
     sub.add_parser("chat", help="let any chat judge a search receipt by copy and paste")
     sub.add_parser("scope", help="check which files and fields changed against your instructions")
     sub.add_parser("compare", help="compare replies to the same evidence side by side")

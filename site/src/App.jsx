@@ -14,7 +14,7 @@ import { PendingPage, usePage } from "./Pages.jsx";
 import { scheduleRouteFocus } from "./routeFocus.js";
 import { loadProgress, saveProgress } from "./progress.js";
 import {
-  labRoute, localCaseRoute, pageHref, pathSection, readPage, repository, restorePage, resultRoute,
+  detailTarget, labRoute, localCaseRoute, pageHref, pathSection, readPage, repository, restorePage, resultRoute,
   site, siteRootPrefix, subpages,
 } from "./links.js";
 
@@ -24,6 +24,7 @@ const pages = {
   scope: ["Did your AI agent stay in scope? · ButDidIt?", "scope check"],
   "one-receipt": ["One search. Two replies. · ButDidIt?", "chat example"],
   "release-gate": ["SQLite release gate and delayed retry demo · ButDidIt?", "release gate"],
+  conflict: ["CONFLICT vs BUSY in SQLite · ButDidIt?", "SQLite conflict demo"],
   overlap: ["Two callers. One delivery. Two rows? · ButDidIt?", "two-writer demo"],
   contention: ["No rows changed. Why the lock error? · ButDidIt?", "SQLite reader demo"],
   lab: ["Agent lab: Git search and SQLite write tasks · ButDidIt?", "agent lab"],
@@ -78,7 +79,7 @@ function Header({section, href}) {
 function Hero({watch, href}) {
   return <section className="hero" aria-labelledby="question">
     <img className="waves" src={waves} alt="" width="2156" height="729" fetchPriority="high"/>
-    <a className="lock-entry" href={pageHref("overlap", href)}><b>New demo</b> <span>Two callers. One delivery. Two rows?</span> <span aria-hidden>→</span></a>
+    <a className="lock-entry" href={pageHref("conflict", href)}><b>New demo</b> <span>CONFLICT vs BUSY</span> <span aria-hidden>→</span></a>
     <h1 id="question">Check what <br className="phone"/>your AI agent <br/><strong>actually did.</strong></h1>
     <p className="subhead">ButDidIt is a free, open-source Python CLI and library. It compares an agent’s claim with records of its tool calls.</p>
     <dl className="hero-example" aria-label="Example">
@@ -101,6 +102,7 @@ function MoreDemos({href}) {
   return <div className="demo-path">
     <a className="count-jump" href={pageHref("hidden-backup", href)}>Find the backup <span aria-hidden>↘</span></a>
     <a className="count-jump" href={pageHref("right-count", href)}>Count the reads <span aria-hidden>↘</span></a>
+    <a className="count-jump" href={pageHref("overlap", href)}>Race two writers <span aria-hidden>↘</span></a>
     <a className="count-jump" href={pageHref("contention", href)}>Hold a read lock <span aria-hidden>↘</span></a>
     <a className="gate-jump" href={pageHref("challenge", href)}>Take the challenge <span aria-hidden>→</span></a>
     <a className="gate-jump" href={pageHref("release-gate", href)}>Try the release gate <span aria-hidden>→</span></a>
@@ -227,36 +229,21 @@ export function App({initialHref, initialView} = {}) {
     }
     if (route.jump === false || (!route.section && route.jump !== true)) return;
     // Deep links focus the requested evidence after its page has loaded.
-    const detail = page === "results" && route.task ? "result-run"
-      : page === "scope" && route.receipts ? "scope-receipts"
-      : page === "scope" && route.study ? "scope-study"
-      : page === "scope" && route.procedure ? "scope-procedure"
-      : page === "scope" && route.handoff ? "scope-handoff"
-      : page === "scope" && route["tool-names"] ? "scope-tool-names"
-      : page === "scope" && route["disclosure-study"] ? "scope-disclosure-study"
-      : page === "scope" && route.disclosure ? "scope-disclosure"
-      : page === "scope" && route.closure ? "scope-closure"
-      : page === "scope" && route.prevent ? "scope-prevent"
-      : page === "scope" && route["prevent-study"] ? "scope-prevent-study"
-      : page === "scope" && route.block ? "scope-block"
-      : page === "scope" && route["block-study"] ? "scope-block-study"
-      : page === "scope" && route.buried ? "scope-buried"
-      : page === "scope" && route.stop ? "scope-stop"
-      : page === "scope" && route["stop-study"] ? "scope-stop-study"
-      : page === "scope" && route.writes ? "scope-writes" : null;
-    const destination = View && detail;
+    const destination = View && detailTarget(route);
     return scheduleRouteFocus({
       id: destination || route.section || "home",
       top: (page && !destination) || !route.section || route.section === "home",
       route, placed,
     });
   }, [route, page, title, View]);
+  const standard = {manual, href: currentHref};
   const props = {
-    scope: {manual, href: currentHref},
-    "one-receipt": {manual, href: currentHref},
+    scope: standard,
+    "one-receipt": standard,
     "release-gate": {manual, timing: route.timing, choose: selectTiming, href: currentHref},
-    overlap: {manual, href: currentHref},
-    contention: {manual, href: currentHref},
+    conflict: standard,
+    overlap: standard,
+    contention: standard,
     pipeline: {manual},
     lab: {manual, task: route.task, choose: selectTask},
     results: {task: route.task, choose: selectResult, href: currentHref},

@@ -157,6 +157,7 @@ export function Overlap({manual, href}) {
       </div>
     </section>
     <RepairStudy/>
+    <a className="text-link" href={pageHref("conflict", href)}>What if the caller never gets CONFLICT? <IconArrowRight size={17} aria-hidden/></a><br/>
     <a className="text-link" href={pageHref("contention", href)}>What if a reader holds the lock? <IconArrowRight size={17} aria-hidden/></a>
   </section>;
 }

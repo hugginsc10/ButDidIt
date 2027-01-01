@@ -245,6 +245,8 @@ def verify_writer(base, root):
             "Wrong contention module")
     require(members["writer_overlap.py"] == (SITE.parent / "butdidit/overlap.py").read_bytes(),
             "Wrong overlap module")
+    require(members["writer_lock.py"] == (SITE.parent / "butdidit/writer_lock.py").read_bytes(),
+            "Wrong reservation module")
     require(members["LICENSE"] == (SITE.parent / "LICENSE").read_bytes(), "Wrong writer license")
     out, _ = run(folder, ["try_writer.py", "--demo", "--json"])
     demo = json.loads(out)
@@ -262,6 +264,15 @@ def verify_writer(base, root):
             held["examples"]["rollback"]["contention"]["status"] == "PASS", "Reader-lock examples")
     out, _ = run(folder, ["try_writer.py", "--contention", "--json"], 2)
     require(json.loads(out)["reason"] == "not_connected", "Unconnected reader-lock check passed")
+    out, _ = run(folder, ["try_writer.py", "--writer-lock", "--demo", "--json"])
+    report = json.loads(out)
+    require(report == json.loads((SITE / ".generated/writer-lock.json").read_bytes()),
+            "CONFLICT vs BUSY recording differs from the downloaded kit")
+    require(report["mode"] == "writer_lock_demo" and report["reproduced"] is True
+            and report["examples"]["context"][1]["reply"] == "BUSY"
+            and report["examples"]["recheck"][2]["reply"] == "CONFLICT", "Writer-lock examples")
+    out, _ = run(folder, ["try_writer.py", "--writer-lock", "--json"], 2)
+    require(json.loads(out)["reason"] == "not_connected", "Unconnected reservation check passed")
     out, _ = run(folder, ["try_writer.py", "--overlap", "--demo", "--json"])
     record = runpy.run_path(str(SITE / "scripts/package.py"))["overlap_recording"]
     require(record(json.loads(out)) == json.loads((SITE / ".generated/overlap.json").read_bytes()),

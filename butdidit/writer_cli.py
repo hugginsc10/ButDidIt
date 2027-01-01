@@ -1,4 +1,4 @@
-"""Check sequential retries, a held reader and overlapping SQLite writers."""
+"""Check SQLite retries, reader locks, competing reservations and overlapping writes."""
 
 import argparse
 from importlib.resources import files
@@ -7,7 +7,7 @@ from pathlib import Path
 from . import __version__
 from .contention import DEFAULT_MS, deadline_arg, run_cli
 from .writer import demo
-from . import overlap
+from . import overlap, writer_lock
 
 _STARTER = '''"""ButDidIt {version} • Run python3 try_writer.py --demo before connecting your code."""
 
@@ -16,15 +16,19 @@ import sys
 
 try:
     from writer_check import WriterNotConnected, main
-    if "--contention" in sys.argv[1:]:
+    if "--writer-lock" in sys.argv[1:]:
+        from writer_lock import portable
+    elif "--contention" in sys.argv[1:]:
         from writer_contention import portable
     elif "--all" in sys.argv[1:] or "--overlap" in sys.argv[1:]:
         from writer_overlap import portable
 except ImportError:
-    hint = "Keep all four Python files together. Use Python 3.10+ with SQLite and local imports enabled."
+    hint = "Keep all five Python files together. Use Python 3.10+ with SQLite and local imports enabled."
     if "--json" in sys.argv[1:]:
         mode = "demo" if "--demo" in sys.argv[1:] else "writer"
-        if "--contention" in sys.argv[1:]:
+        if "--writer-lock" in sys.argv[1:]:
+            mode = "writer_lock_demo" if mode == "demo" else "writer_lock"
+        elif "--contention" in sys.argv[1:]:
             mode = "contention_demo" if mode == "demo" else "contention"
         elif "--overlap" in sys.argv[1:]:
             mode = "overlap_demo" if mode == "demo" else "overlap"
@@ -52,11 +56,11 @@ def write(db, key, payload):
 
 
 if __name__ == "__main__":
-    if set(sys.argv[1:]) & {{"--contention", "--all", "--overlap"}}:
+    if set(sys.argv[1:]) & {{"--contention", "--all", "--overlap", "--writer-lock"}}:
         raise SystemExit(portable(__file__))
     if "--help" in sys.argv[1:] or "-h" in sys.argv[1:]:
-        print("Check your writer with --all, --contention or --overlap [--deadline-ms 3000] [--json].")
-        print("Add --demo to --contention or --overlap for the synthetic examples.")
+        print("Check your writer with --all, --writer-lock, --contention or --overlap [--deadline-ms 3000] [--json].")
+        print("Add --demo to --writer-lock, --contention or --overlap for the synthetic examples.")
     raise SystemExit(main(write))
 '''
 
@@ -71,7 +75,7 @@ The demo exits 0 if it reproduced both results. It skips your callback.
 
 1. Open `try_writer.py`. Replace the body of `write(db, key, payload)`.
    Call your trusted code with the supplied connection, text key and bytes.
-   Keep the three helper modules and LICENSE next to the script.
+   Keep the four helper modules and LICENSE next to the script.
 2. Write to `deliveries(id INTEGER PRIMARY KEY AUTOINCREMENT, business_key TEXT NOT NULL,
    payload BLOB NOT NULL)`. The table allows repeats. Finish every transaction and
    leave the connection open. Return the string `CONFLICT` only if the key exists with
@@ -148,6 +152,33 @@ has up to ten more seconds for setup. Keep your script free of top-level
 side effects. Only the script itself is pinned across worker loads, so keep
 its imports unchanged. The ordinary sequential command stays in-process.
 
+## CONFLICT vs BUSY
+
+Run `python3 try_writer.py --demo --writer-lock` for nine synthetic calls.
+When the stored bytes differ, the caller expects CONFLICT. A reader can
+block a commit on the way out of a Python context. A second writer can
+block BEGIN IMMEDIATE before the lookup. The event labels mark attempts.
+The examples isolate the two cases and also show a read with no blocker.
+
+To require answers about existing keys while another connection holds
+BEGIN IMMEDIATE, run `python3 try_writer.py --writer-lock --json`. This
+optional policy is separate from `--all`. Require exit 0, mode
+`writer_lock` and status `PASS`. Use both commands to require both policies.
+
+Six calls with no competing lock and six with an idle writer reservation
+use fresh files with empty, binary and long values. Matching retries should
+return normally and changed bytes must return the literal string CONFLICT.
+The string BUSY fails either case. Real SQLite busy or locked exceptions
+also fail. Close each transaction without making changes, even temporary
+ones. A separate connection checks rows and triggers after each worker.
+The DELETE journal, 50 ms SQLite timeout and 3000 ms per-call budget
+(with up to ten more seconds for setup) define one test environment.
+
+This check never inserts through your writer. A function that skips all
+inserts could pass. Test inserts with --all. For immutable deliveries,
+`read_first` in writer_lock.py reads without reserving the writer. If
+the lookup misses, it reserves and looks again before inserting.
+
 ## Scope
 
 Each run starts with a new temporary database. A fresh connection checks committed
@@ -188,11 +219,12 @@ SOFTWARE.
 
 
 def kit_files():
-    """The website ZIP and 'writer init' use the same six files."""
+    """The website ZIP and 'writer init' use the same seven files."""
     return {
         "try_writer.py": _STARTER.format(version=__version__).encode(),
         "writer_check.py": files("butdidit").joinpath("writer.py").read_bytes(),
         "writer_contention.py": files("butdidit").joinpath("contention.py").read_bytes(),
+        "writer_lock.py": files("butdidit").joinpath("writer_lock.py").read_bytes(),
         "writer_overlap.py": files("butdidit").joinpath("overlap.py").read_bytes(),
         "README.md": _README.format(version=__version__).encode(),
         "LICENSE": _LICENSE.encode(),
@@ -204,30 +236,37 @@ def main(argv):
     sub = parser.add_subparsers(dest="action", required=True)
     show = sub.add_parser("demo", help="run built-in examples", allow_abbrev=False)
     kind = show.add_mutually_exclusive_group()
+    kind.add_argument("--writer-lock", action="store_true", help="show CONFLICT vs BUSY under two locks")
     kind.add_argument("--overlap", action="store_true", help="compare two writers on a shared file")
     kind.add_argument("--contention", action="store_true", help="compare three writers under a read lock")
     held = sub.add_parser("contention", help="test against a held reader", allow_abbrev=False)
     pair = sub.add_parser("overlap", help="test two simultaneous deliveries", allow_abbrev=False)
-    combined = sub.add_parser("check", help="test your writer under all three policies", allow_abbrev=False)
-    combined.add_argument("--all", action="store_true", required=True,
-                          help="include the sequential, reader and overlap checks")
+    combined = sub.add_parser("check", help="test a trusted writer against a policy", allow_abbrev=False)
+    policy = combined.add_mutually_exclusive_group(required=True)
+    policy.add_argument("--all", action="store_true", help="run sequential, reader and overlap checks")
+    policy.add_argument("--writer-lock", action="store_true",
+                        help="only test existing keys with and without a competing writer reservation")
     for command in (held, pair, combined):
         command.add_argument("script", type=Path, help="trusted .py file defining write(db, key, payload)")
     for command in (held, pair, combined, show):
         command.add_argument("--json", action="store_true", help="print the report as JSON")
         command.add_argument("--deadline-ms", type=deadline_arg,
-                             help="500 to 60000 ms per reader call, pair or sequential group (default 3000)")
+                             help="500 to 60000 ms per lock test call, pair or sequential group (default 3000)")
     start = sub.add_parser("init", help="create a new folder for your own writer")
     start.add_argument("folder", type=Path, help="new folder in a trusted location")
     args = parser.parse_args(argv)
     if args.action == "demo":
+        if args.writer_lock:
+            return writer_lock.run_cli(None, args.json, args.deadline_ms or DEFAULT_MS)
         if args.overlap:
             return overlap.run_cli(None, args.json, args.deadline_ms or DEFAULT_MS)
         if args.contention:
             return run_cli(None, args.json, args.deadline_ms or DEFAULT_MS)
         if args.deadline_ms is not None:
-            parser.error("--deadline-ms requires --contention or --overlap for the demo.")
+            parser.error("--deadline-ms requires --writer-lock, --contention or --overlap for the demo.")
         return demo(args.json)
+    if args.action == "check" and args.writer_lock:
+        return writer_lock.run_cli(args.script, args.json, args.deadline_ms or DEFAULT_MS)
     if args.action in ("overlap", "check"):
         return overlap.run_cli(args.script, args.json, args.deadline_ms or DEFAULT_MS,
                                all_checks=args.action == "check")
@@ -246,4 +285,5 @@ def main(argv):
     print("In the new folder, run python3 try_writer.py --demo to see the two examples.")
     print("Replace write() in try_writer.py, then run python3 try_writer.py to test your code.")
     print("Run python3 try_writer.py --all for retries, a held reader and overlapping writers.")
+    print("Run python3 try_writer.py --writer-lock separately to check existing keys under a reserved writer.")
     return 0

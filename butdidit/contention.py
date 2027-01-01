@@ -124,10 +124,15 @@ def _load(job):
 
 
 def _worker(job):
-    folder = Path(job["folder"])
     write, missing = _load(job)
     key, payload = ("inv-103", b"d") if job["case"] in ("baseline", "conflict") else _NEW
-    with closing(sqlite3.connect(job["database"], timeout=_BUSY_MS / 1000)) as db:
+    _call(job, write, missing, key, payload, _BUSY_MS)
+
+
+def _call(job, write, missing, key, payload, timeout_ms, *, events=None):
+    """Record one isolated call. Only built-in examples supply an event list."""
+    folder = Path(job["folder"])
+    with closing(sqlite3.connect(job["database"], timeout=timeout_ms / 1000)) as db:
         statements = dict(BEGIN=0, COMMIT=0, ROLLBACK=0)
 
         def observe(sql):
@@ -136,6 +141,8 @@ def _worker(job):
             token = words[0].rstrip(";").upper() if words else ""
             if token in statements:
                 statements[token] += 1
+            if events is not None and token in ("BEGIN", "SELECT", "COMMIT", "ROLLBACK"):
+                events.append(token)
 
         db.set_trace_callback(observe)
         pending = changes = error_type = None
@@ -144,6 +151,8 @@ def _worker(job):
         try:
             value = write(db, key, payload)
             reply = "CONFLICT" if type(value) is str and value == "CONFLICT" else "RETURN"
+            if job.get("writer_lock") and type(value) is str and value == "BUSY":
+                reply = "BUSY_VALUE"
         except missing:
             reply = "NOT_CONNECTED"
         except (Exception, SystemExit) as exc:
@@ -156,8 +165,11 @@ def _worker(job):
             changes = db.total_changes
         except sqlite3.Error:
             pass
-    _save(folder / "receipt", dict(reply=reply, open_transaction=pending, statements=statements,
-                                    total_changes=changes, error_type=error_type, elapsed=elapsed))
+    result = dict(reply=reply, open_transaction=pending, statements=statements,
+                  total_changes=changes, error_type=error_type, elapsed=elapsed)
+    if events is not None:
+        result["events"] = events
+    _save(folder / "receipt", result)
 
 
 def _launch(request):

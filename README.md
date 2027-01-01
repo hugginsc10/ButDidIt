@@ -6,7 +6,9 @@
 
 ButDidIt is a free, open-source Python CLI and library. It compares an agent's claim with records of its tool calls. An agent can report no backups after a search that stopped early. ButDidIt shows that the search never finished.
 
-**New demo · [Two callers. One delivery. Two rows?](https://hugginsc10.github.io/ButDidIt/overlap/)** Both versions of a SQLite writer passed the retry and reader checks. When two callers raced, one version saved the same delivery twice. Step through the recorded calls, then [check your own Python function](GATE.md#test-two-overlapping-writers).
+**New demo · [CONFLICT vs BUSY](https://hugginsc10.github.io/ButDidIt/conflict/)** A SQLite writer reaches `return "CONFLICT"`. The caller gets a lock error. Step through the return, then move the lock to another writer. Same three rows, two different points of failure. [Run it on your machine](GATE.md#conflict-vs-busy).
+
+**Two writers · [Two callers. One delivery. Two rows?](https://hugginsc10.github.io/ButDidIt/overlap/)** Both versions of a SQLite writer passed the retry and reader checks. When two callers raced, one version saved the same delivery twice. Step through the recorded calls, then [check your own Python function](GATE.md#test-two-overlapping-writers).
 
 **Live repairs · [Would a more detailed bug report help?](GATE.md#forty-repair-attempts)** Four agents tried to fix five broken writers twice. All 39 returned functions passed sequential retries. Across 40 attempts, 35 passed every check, one gave a lock error, three lacked clear evidence of overlap and one timed out without an answer.
 
@@ -54,19 +56,19 @@ Access restored    1 found   CONTRADICTED   WITHHOLD
 
 ## Quickstart
 
-With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc37. The first run needs a network connection.
+With [Git and uv](EXAMPLES.md#install-options) you can skip the download. This command stays on version 0.1.0rc38. The first run needs a network connection.
 
 ```sh
-uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.37 butdidit demo hidden-backup
+uvx --from git+https://github.com/hugginsc10/ButDidIt.git@v0.1.0-rc.38 butdidit demo hidden-backup
 ```
 
-**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.37/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.37/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
+**Or download that version.** Save [butdidit.pyz](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.38/butdidit.pyz) and [SHA256SUMS.txt](https://github.com/hugginsc10/ButDidIt/releases/download/v0.1.0-rc.38/SHA256SUMS.txt) in one folder and check the file before you run it. Expect `butdidit.pyz: OK`.
 
 ```sh
 shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 ```
 
-On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc37 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.37) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
+On Linux you can use `sha256sum` in place of `shasum -a 256`. The [0.1.0rc38 release](https://github.com/hugginsc10/ButDidIt/releases/tag/v0.1.0-rc.38) has every file, and the [release notes](RELEASE_NOTES.md) list what changed. ButDidIt is not on PyPI.
 
 **Search your own repository.** Point `scan` at the root of a local Git repository you trust.
 
@@ -289,6 +291,8 @@ The [release gate](GATE.md) reads the rows again and records the approval in the
 
 **Check a writer in one command.** Run `python3 butdidit.pyz writer demo --overlap` for the two built-in examples. For a trusted file defining `write(db, key, payload)`, run `python3 butdidit.pyz writer check my_writer.py --all`. You get separate results for retries, a held reader and overlapping writers. The [policy and limits](GATE.md#test-two-overlapping-writers) explain when ButDidIt can verify a result. These checks use temporary databases. Your code runs with your permissions. Disconnect production services.
 
+**Can a stored key still be checked while another writer holds the lock?** Run `python3 butdidit.pyz writer demo --writer-lock` for the examples. To require this behavior, run `python3 butdidit.pyz writer check my_writer.py --writer-lock` separately. The optional check only uses existing keys. Keep `--all` for retries, a held reader and overlapping inserts. [See the policy](GATE.md#check-existing-keys-under-a-writer-lock).
+
 **Test your writer under a read lock.** Run `python3 butdidit.pyz writer demo --contention` for three synthetic examples. The [optional contention check](GATE.md#test-a-writer-under-a-read-lock) tests conflict replies, cleanup on a busy insert and one retry after the reader releases its lock. A timeout leaves any unobserved transaction state unknown.
 
 **Make a duplicate fail your build.** [Download the writer kit](https://hugginsc10.github.io/ButDidIt/files/writer.zip) or create it with the CLI.
@@ -299,7 +303,7 @@ cd my-retry
 python3 try_writer.py --demo
 ```
 
-The demo shows a duplicate on delivery two and a safe retry. Replace `write()` in `try_writer.py` with your trusted SQLite code. Run `python3 try_writer.py` without the demo flag. A fresh connection checks committed rows after each delivery. Use `python3 try_writer.py --all` to add the reader and overlap checks. The untouched starter exits 2. [See all four checks and CI exit codes](GATE.md#test-your-own-writer).
+The demo shows a duplicate on delivery two and a safe retry. Replace `write()` in `try_writer.py` with your trusted SQLite code. Run `python3 try_writer.py` without the demo flag. A fresh connection checks committed rows after each delivery. Use `python3 try_writer.py --all` to add the reader and overlap checks. The untouched starter exits 2. [See the four deliveries and CI exit codes](GATE.md#test-your-own-writer).
 
 ## See how real agents did
 
@@ -359,6 +363,6 @@ Then open `pilot-demo/report/report.html`. With your own agent on macOS there ar
 | [Release gate](GATE.md) | Authorize a write in local SQLite |
 | [Format](FORMAT.md) | Read the evidence contract |
 | [Contributing](CONTRIBUTING.md#challenge-butdidit) | Challenge ButDidIt with a synthetic case or send a fix |
-| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc37 |
+| [Release notes](RELEASE_NOTES.md) | See what changed in 0.1.0rc38 |
 
 Built by [**Chas Huggins**](https://github.com/hugginsc10) · [MIT License](LICENSE)

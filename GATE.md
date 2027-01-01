@@ -87,7 +87,7 @@ retries the write. The test uses a new, disposable SQLite database. It requires 
 
 **Start with an example.** Extract [writer.zip](https://hugginsc10.github.io/ButDidIt/files/writer.zip)
 and run `python3 try_writer.py --demo` in the extracted folder. You can also use the
-CLI to see the examples and create the same six files in a new folder.
+CLI to see the examples and create the same seven files in a new folder.
 
 ```sh
 python3 butdidit.pyz writer demo
@@ -120,7 +120,7 @@ as supplied. Commit or roll back and leave the connection open for the harness t
 
 No other return value proves a write. For an application that signals a conflict with an
 exception, translate only that specific condition to `CONFLICT` in your wrapper. See
-`reference_writer` in `writer_check.py` for a working example across the three policies. Keep all four Python files
+`reference_writer` in `writer_check.py` for a working example for the three standard checks. Keep all five Python files
 and the license together in your repository.
 
 **Run your check.** From that folder, use `python3 try_writer.py` or
@@ -150,6 +150,84 @@ runs in the same Python process with your permissions. Use trusted code that lea
 fixture schema and triggers intact. Keep production connections and external services
 out of the callback. The test checks one sequential delivery pattern. It does not
 establish safety under concurrency, test a live service or verify an agent's report.
+
+## CONFLICT vs BUSY
+
+[Replay the recorded calls](https://hugginsc10.github.io/ButDidIt/conflict/) or run the synthetic
+examples locally. No agent, account or production database is involved.
+
+```sh
+python3 butdidit.pyz writer demo --writer-lock
+```
+
+A delivery already exists. Another caller submits the same key with different bytes. The
+expected answer is `CONFLICT`. Three versions of the function face three conditions each.
+A fresh connection checks the same three committed rows after every call.
+
+| Approach | No blocker | Reader active | Another writer reserved |
+| --- | --- | --- | --- |
+| Return inside a write transaction | CONFLICT | BUSY at commit | BUSY at BEGIN |
+| Roll back unchanged work first | CONFLICT | CONFLICT | BUSY at BEGIN |
+| Read first, reserve and recheck on a miss | CONFLICT | CONFLICT | CONFLICT |
+
+Python evaluates the return expression before leaving `with db:`. On an ordinary exit
+with an open transaction, the context manager tries to commit. In the first example,
+a held reader blocks that commit. The context manager rolls back and the caller receives
+a SQLite lock exception. The row is still correct. Check the caller's outcome too.
+
+For a reader, releasing the reservation on the read-only branch avoids the commit.
+For a second writer already holding `BEGIN IMMEDIATE`, the first two examples hit
+a lock before the lookup. If stored deliveries are immutable, try the `read_first`
+example in `writer_lock.py`. A miss must be rechecked **after** obtaining the
+reservation and **before** inserting, since another writer may have won the race.
+This shortcut makes assumptions about stable existing rows. Revisit them for mutable data.
+
+The demo's `RETURN_EXPRESSION` marker comes from the hand-written context example.
+It does not trace the Python flow of your code. SQL events show attempted statements.
+Demo exit 0 means the examples reproduced, including their expected failures.
+
+### Check existing keys under a writer lock
+
+If your contract requires existing-key replies during another write reservation,
+run this separately on a **trusted** Python file. All code runs with your permissions.
+Disconnect production services. Guard the entry point and keep imports unchanged.
+
+```sh
+python3 butdidit.pyz writer check my_writer.py --all --json
+python3 butdidit.pyz writer check my_writer.py --writer-lock --json
+```
+
+`--all` retains the three standard groups. The second command checks availability on
+previously committed keys. A callback that does nothing on a miss could pass this
+second check. Retain the first command for new inserts, retries and competing writes.
+Some services deliberately return busy and retry later. Decide if this extra policy fits yours.
+
+- The portable kit supports `python3 try_writer.py --writer-lock --json`. Add
+  `--demo` only to see the built-in examples. In Python use
+  `from butdidit.writer_lock import check_writer_lock`, then
+  `check_writer_lock("my_writer.py", deadline_ms=3000)` for the same dictionary.
+- Each call gets a disposable SQLite file with DELETE journaling, three stored
+  keys and no unique business-key constraint. Compare empty, binary and long
+  byte strings, then change each one. The long pair differs at its last byte.
+  Repeat all six while a different connection holds `BEGIN IMMEDIATE` without writing.
+- A matching retry must return normally. A different payload requires the exact
+  string `CONFLICT`. As in the other checks, an ordinary return is recorded as
+  `RETURN` regardless of its value, with two reserved strings in this policy.
+  A returned `BUSY` string records `BUSY_VALUE` and fails. `BUSY` in the report
+  denotes a SQLite busy or locked exception, which also fails here.
+- Leave the transaction closed and the connection available. The worker reports
+  transaction state and total changes before closing. Even rolled-back changes
+  counted by SQLite fail. A separate connection checks IDs, keys, bytes,
+  schema, journal mode, sequence and trigger history. These checks depend on
+  cooperative code that uses the supplied connection and preserves the fixture.
+- The initial SQLite timeout is 50 ms. `--deadline-ms` sets a separate limit for
+  each call including worker exit (500 to 60000, default 3000). Loading has a
+  separate ten-second budget. The worker is stopped on timeout. Missing evidence
+  can leave the transaction state unknown. Each worker reloads the same checked file.
+- In CI require exit 0, mode `writer_lock`, status `PASS` and all 12 steps.
+  Exit 1 reports a mismatch. Exit 2 covers errors and unknown results, which
+  stop the remaining calls. Keep both policies' reports. For example, a
+  `writer_busy` on the extra check can coexist with a pass on `--all`.
 
 ## Test two overlapping writers
 
@@ -277,7 +355,7 @@ observations group 10 percentage points behind or ahead. That range describes
 missing data. With only one differing pair, we can't tell whether the extra
 evidence helped. These repeated tasks can't support a ranking.
 
-The [aggregate results and frozen package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/repair-study.json)
+The [aggregate results and frozen package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.38/site/src/repair-study.json)
 count each assignment once. In the JSON, `dispositions` separates a missing
 answer from an inconclusive run. Both count as unverified in
 `originalAxes.unknown`. The agents were asked to return code without using
@@ -410,7 +488,7 @@ The earlier tickets set no deadline. No historical grade changed. Both package
 formats produced identical reports on two Macs with Python 3.13.18, SQLite
 3.55.0 and the settings above. These are offline observations of saved code.
 The sample cannot support model rankings or an estimate of failure rates in production.
-Only [group counts and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.37/site/src/contention-replay.json) are public.
+Only [group counts and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.38/site/src/contention-replay.json) are public.
 
 ## Keep a retry as a test
 

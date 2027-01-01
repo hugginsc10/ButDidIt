@@ -397,7 +397,7 @@ function lastModDate() {
   } catch {
     // Fall back when built from an archive outside Git.
   }
-  return "2026-12-26";
+  return "2027-01-01";
 }
 
 function writeRobotsAndSitemap() {

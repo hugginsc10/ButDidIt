@@ -61,6 +61,8 @@ test("prerendered UI labels the synthetic source, active controls, actual reply 
     assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 2);
     assert.equal((html.match(/aria-current="step"/g) ?? []).length, 1);
     assert.ok(html.includes('aria-live="polite"'));
+    assert.ok(html.includes('aria-label="COMMIT blocked"'));
+    assert.ok(html.includes('<span aria-hidden="true"> ×</span>'));
     for (const cmd of [...commands, "python3 try_writer.py --writer-lock", "python3 try_writer.py --all"]) {
       assert.ok(html.includes("Copy " + cmd), cmd);
     }

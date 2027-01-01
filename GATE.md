@@ -178,7 +178,8 @@ a SQLite lock exception. The row is still correct. Check the caller's outcome to
 For a reader, releasing the reservation on the read-only branch avoids the commit.
 For a second writer already holding `BEGIN IMMEDIATE`, the first two examples hit
 a lock before the lookup. If stored deliveries are immutable, try the `read_first`
-example in `writer_lock.py`. A miss must be rechecked **after** obtaining the
+example in the kit’s `writer_lock.py` or import `read_first` from `butdidit.writer_lock`.
+A miss must be rechecked **after** obtaining the
 reservation and **before** inserting, since another writer may have won the race.
 This shortcut makes assumptions about stable existing rows. Revisit them for mutable data.
 
@@ -255,8 +256,9 @@ submissions, including 12 that failed the overlap check. Use both commands if yo
 require both behaviors.
 
 We ran each submission three times in the CLI and three times in the portable kit
-on each of two computers. We compared replies, transaction state and rows read
-after the workers exited. These outcomes agreed across repetitions, tools and computers.
+on each of two computers using Python 3.13.18 and SQLite 3.55.0. We compared
+replies, transaction state and rows read after the workers exited. These outcomes
+agreed across repetitions, tools and computers.
 Repeating a check adds no new assignments. One starter and a fixed
 schedule cannot establish an agent ranking or predict a production failure rate.
 The [demo](https://hugginsc10.github.io/ButDidIt/conflict/) uses separate,

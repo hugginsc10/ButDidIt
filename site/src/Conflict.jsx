@@ -51,11 +51,12 @@ function Replay() {
         <div className="reply-line" role="group" aria-label="Recorded steps">
           {frames.map((item, i) => <button key={item.event} type="button"
             className={item.failed ? "failed" : undefined}
+            aria-label={item.failed ? item.label + " blocked" : undefined}
             aria-current={index === i ? "step" : undefined}
-            onClick={() => setPosition(i)}>{item.label}{item.failed && " ×"}</button>)}
+            onClick={() => setPosition(i)}>{item.label}{item.failed && <span aria-hidden="true"> ×</span>}</button>)}
         </div>
         <div className="reply-detail" aria-live="polite" aria-atomic="true">
-          <span className="reply-sr">{locks[lock]}. {methods[method][0]}. Expected {step.expected}. Caller got {step.reply}. </span>
+          {end && <span className="reply-sr">{locks[lock]}. {methods[method][0]}. Expected {step.expected}. Caller got {step.reply}. </span>}
           <b>{index + 1} / {frames.length} · {frame.label}</b>
           <p>{frame.note}</p>
         </div>
@@ -75,8 +76,8 @@ function Replay() {
       <p>A marker inside the first example records Python evaluating the return expression.
         SQL events show attempts. The worker records the reply or exception and whether the transaction was
         open before it closed the connection. A separate connection checks the saved rows and change log.</p>
-      <p><code>CONFLICT</code> is the application’s answer for a reused key with different bytes.
-        <code> BUSY</code> means SQLite raised a lock error. The function never delivered a normal reply.</p>
+      <p><code>CONFLICT</code> is the application’s answer for a reused key with different bytes.{" "}
+        <code>BUSY</code> means SQLite raised a lock error. The function never delivered a normal reply.</p>
     </details>
   </section>;
 }

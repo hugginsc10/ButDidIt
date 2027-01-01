@@ -208,7 +208,9 @@ jobs:
           test "$code" -eq 2
           code=0; python dist/butdidit.pyz writer check "$RUNNER_TEMP/writer/try_writer.py" --all --json > "$RUNNER_TEMP/missing-all.json" || code=$?
           test "$code" -eq 2
-          python - "$RUNNER_TEMP/missing-writer.json" "$RUNNER_TEMP/missing-all.json" <<'PY'
+          code=0; python "$RUNNER_TEMP/writer/try_writer.py" --writer-lock --json > "$RUNNER_TEMP/missing-reservation.json" || code=$?
+          test "$code" -eq 2
+          python - "$RUNNER_TEMP/missing-writer.json" "$RUNNER_TEMP/missing-all.json" "$RUNNER_TEMP/missing-reservation.json" <<'PY'
           import json, sys
           from pathlib import Path
           report = json.loads(Path(sys.argv[1]).read_bytes())
@@ -219,6 +221,9 @@ jobs:
               raise SystemExit("Expected the combined check to reject the placeholder")
           if set(grouped["checks"]) != {"sequential", "contention", "overlap"}:
               raise SystemExit("Expected all three writer checks")
+          reserved = json.loads(Path(sys.argv[3]).read_bytes())
+          if (reserved["mode"], reserved["status"], reserved["reason"]) != ("writer_lock", "ERROR", "not_connected"):
+              raise SystemExit("Expected the writer-lock check to reject the placeholder")
           PY
           python dist/butdidit.pyz scope demo stop
           python dist/butdidit.pyz scope demo buried

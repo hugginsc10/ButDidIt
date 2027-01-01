@@ -54,6 +54,17 @@ class SourceArchive(unittest.TestCase):
                     for version in re.findall(prefix + r"(v[0-9][^/ ]*)/", text):
                         self.assertEqual(version, tag)
 
+    def test_source_zip_writer_guides_link_to_results_at_the_release_tag(self):
+        # The website data lives in the tagged repository, outside the toolkit ZIP.
+        root = SCRIPTS.parents[1]
+        prefix = f"{verify['REPOSITORY']}/blob/{self.release_tag()}/site/src/"
+        for name in ("GATE.md", "RELEASE_NOTES.md"):
+            doc = (root / name).read_text(encoding="utf-8")
+            for record in ("contention-replay.json", "repair-study.json", "writer-lock-replay.json"):
+                with self.subTest(guide=name, record=record):
+                    self.assertIn(f"]({prefix}{record})", doc)
+                    self.assertNotIn(f"](site/src/{record})", doc)
+
     def test_tagged_writer_links_require_the_archived_headings_and_current_tag(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

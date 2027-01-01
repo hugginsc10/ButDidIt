@@ -61,7 +61,7 @@
 .reply-totals {gap:12px;list-style:none;margin:24px 0;padding:0}
 .reply-totals li {border:1px solid var(--border);border-radius:14px;padding:18px;background:#101419;
   line-height:1.4;display:flex;gap:18px;align-items:center;color:var(--gray)}
-.reply-totals b {font:630 clamp(26px,3vw,46px) var(--mono);color:var(--white);letter-spacing:-.045em}
+.reply-totals b {flex:none;white-space:nowrap;font:630 clamp(26px,3vw,46px) var(--mono);color:var(--white);letter-spacing:-.045em}
 .reply-totals li:nth-child(2) b {color:var(--coral)}
 .reply-more {gap:26px}
 @media(forced-colors:active) {

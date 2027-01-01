@@ -260,7 +260,7 @@ after the workers exited. These outcomes agreed across repetitions, tools and co
 Repeating a check adds no new assignments. One starter and a fixed
 schedule cannot establish an agent ranking or predict a production failure rate.
 The [demo](https://hugginsc10.github.io/ButDidIt/conflict/) uses separate,
-hand-written examples. See the [counts and package hashes](site/src/writer-lock-replay.json).
+hand-written examples. See the [counts and package hashes](https://github.com/hugginsc10/ButDidIt/blob/v0.1.0-rc.38/site/src/writer-lock-replay.json).
 
 ## Test two overlapping writers
 
